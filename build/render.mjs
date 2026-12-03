@@ -282,8 +282,8 @@ export const about = (pin) => `<article class="prose"><h1>About PrompTugal.news<
 <p>Our reader, the client <code>PrompTugalReader/0.1</code>, is described on <a href="reader/">About our reader</a>.</p>
 <p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p></article>`;
 
-// About our reader: only what is applied now: dados.gov.pt, Wikidata (P62, abp v1.7.144) and Wikipedia pt and en
-// (P67, in its scope). The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one
+// About our reader: only what is applied or about to apply: dados.gov.pt, Wikidata (P62, abp v1.7.144), Wikipedia pt
+// and en (P67, in its scope), and the PrompTugalVault/0.1 (P52, P58) and PrompTugalSources/0.1 clients (abp v1.7.157). The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one
 // outbound link the gate allows on this page.
 export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 export const aboutReader = () => `<article class="prose"><h1>About our reader</h1>
@@ -291,7 +291,11 @@ export const aboutReader = () => `<article class="prose"><h1>About our reader</h
 <p>It reads dados.gov.pt: one request at a time, at least 2 seconds apart, stopping at any refusal. It reads each item once, then only changes.</p>
 <p>It reads Wikidata's entity data (Special:EntityData), one request at a time, at least 10 seconds apart, plus about eight searches of Wikidata's API to find each municipality's item, and keeps up to date from Wikidata's incremental dumps, recording each item's revision id.</p>
 <p>It reads, through each wiki's API, the opening section of Portuguese and English Wikipedia articles as plain text, plus a check of each page's basic details, finding articles only through Wikidata's links; one request at a time, at least 30 seconds apart on each wiki. Wikipedia text is under CC BY-SA 4.0, and we credit it wherever we use it.</p>
-<p>To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. There is no email address. Issues there are public: please do not post private details.</p></article>`;
+<p id="contact">To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. There is no email address. Issues there are public: please do not post private details.</p>
+<h2 class="sec" id="vault">PrompTugalVault/0.1</h2>
+<p>The client <code>PrompTugalVault/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt first, then at most 40 documentation pages (.md) under sgit.ai/docs and sgit.ai/api, one request at a time, at least 2 seconds apart, with no login, each read once and then only when it changes; and one release file on raw.githubusercontent.com, at most once a day. To contact us about it, use the <a href="#contact">issues link above</a>.</p>
+<h2 class="sec" id="sources">PrompTugalSources/0.1</h2>
+<p>The client <code>PrompTugalSources/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt and the CAOP metadata PDF on www.dgterritorio.gov.pt once each, keeping only its licence line and no copy of the PDF. To contact us about it, use the <a href="#contact">issues link above</a>.</p></article>`;
 
 export const privacy = () => `<article class="prose"><h1>Privacy</h1>
 <p class="standfirst">This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images.</p>
