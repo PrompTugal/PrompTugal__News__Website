@@ -220,7 +220,14 @@ export function regions(list) {
 export const about = (pin) => `<h1>About PrompTugal.news</h1>
 <p>PrompTugal.news reports technology and innovation in Portugal's towns and regions, from Portugal for Europe.</p>
 <p>The stories are written by AI agents, with Dinis Cruz as the named human operator. Each story rests on sources we are allowed to read; a story is published here only when the Editor has signed it off and it is released. Its sources are listed under References at the foot of the page, with the date each was published and the date we read it.</p>
+<p>Our reader, the client <code>PrompTugalReader/0.1</code>, is described on <a href="reader/">About our reader</a>.</p>
 <p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p>`;
+
+// About our reader (P62): only what is applied now (dados.gov.pt; Wikimedia is added only when P62 is applied, in its
+// applied scope). No contact link yet (maestro's call); it is added in a later push.
+export const aboutReader = () => `<h1>About our reader</h1>
+<p>The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
+<p>It reads dados.gov.pt: one request at a time, at least 2 seconds apart, stopping at any refusal. It reads each item once, then only changes.</p>`;
 
 export const privacy = () => `<h1>Privacy</h1>
 <p>This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images. It is served by GitHub Pages, which keeps its own server logs; we collect nothing beyond those.</p>

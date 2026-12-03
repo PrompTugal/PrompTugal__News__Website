@@ -134,6 +134,7 @@ for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} |
 for (const w of weekList) html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w));
 html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList));
 html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories));
+html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader());
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
 write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, body: R.notFound(base), css, base }));
 
