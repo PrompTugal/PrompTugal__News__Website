@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPinned, checkStories } from './content.mjs';
+import { loadPinned, checkStories, fromArticles } from './content.mjs';
 import * as R from './render.mjs';
 
 const t0 = Date.now();
@@ -20,7 +20,8 @@ const contentDir = args['content-dir'] ? resolve(args['content-dir']) : null;
 if (out === root || !out.startsWith(root + '/')) throw new Error(`--out must be a folder inside the repository: ${out}`);
 
 const lock = JSON.parse(readFileSync(join(root, 'content.lock.json'), 'utf8'));
-const doc = await loadPinned(lock.stories, { root, contentDir });
+const raw = await loadPinned(lock.stories, { root, contentDir });
+const doc = lock.stories.shape === 'articles' ? fromArticles(raw) : raw;
 const { ready, held, lead } = checkStories(doc);
 const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
 
@@ -49,7 +50,9 @@ const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.n
 // Connected stories: other ready stories sharing an organisation, a place (not "national") or a dataset key.
 const keySet = (s) => new Set([...(s.keys?.orgs || []).map((k) => 'o:' + k), ...(s.keys?.places || []).filter((p) => p !== 'national').map((k) => 'p:' + k), ...(s.keys?.datasets || []).map((k) => 'd:' + k)]);
 const keys = new Map(ready.map((s) => [s, keySet(s)]));
-const connectedTo = (s) => ready.filter((o) => o !== s && [...keys.get(o)].some((k) => keys.get(s).has(k)));
+const connectedTo = (s) => s.connects_ids
+  ? ready.filter((o) => s.connects_ids.includes(o.id))
+  : ready.filter((o) => o !== s && [...keys.get(o)].some((k) => keys.get(s).has(k)));
 
 rmSync(out, { recursive: true, force: true });
 const files = [];
@@ -67,7 +70,7 @@ write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, 
 
 write('feed.json', JSON.stringify({
   version: 'https://jsonfeed.org/version/1.1', title: 'PrompTugal.news', home_page_url: base, feed_url: base + 'feed.json', language: 'en-GB',
-  items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.date}T00:00:00Z`, tags: [s.region, R.townName(s.town)] })),
+  items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.published_by_us || s.date}T00:00:00Z`, tags: [s.region, R.townName(s.town)] })),
 }, null, 1) + '\n');
 const pages = files.filter((f) => f.endsWith('index.html')).map((f) => base + f.replace(/index\.html$/, ''));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);

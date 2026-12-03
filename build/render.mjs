@@ -72,12 +72,14 @@ ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
 <div class="body">
 ${paras(s.body)}
 </div>
+${s.published_by_us ? `<p class="meta">Published by PrompTugal.news on ${time(s.published_by_us)}.</p>` : ''}
 <section class="references" aria-labelledby="refs"><h2 id="refs">References</h2>
 <ol>
 ${refs.map((x) => `<li><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.name || x.url)}</a>${x.claim ? `: ${esc(x.claim)}` : ''}<br>
 <span class="meta">${x.date ? `Published ${time(x.date)}` : 'Publication date not given'}${x.date_read ? ` · read ${time(x.date_read)}` : ''}</span></li>`).join('\n')}
 </ol>
 </section>
+${s.connects && !connected.length ? `<p class="meta">Connects: ${esc(s.connects)}</p>` : ''}
 ${connected.length ? `<section aria-labelledby="conn"><h2 id="conn">Connected stories</h2>
 ${s.connects ? `<p class="meta">${esc(s.connects)}</p>` : ''}
 ${connected.map((c) => storyCard(c, up)).join('\n')}
@@ -106,8 +108,8 @@ export function regions(list) {
 
 export const about = (pin) => `<h1>About PrompTugal.news</h1>
 <p>PrompTugal.news reports technology and innovation in Portugal's towns and regions, from Portugal for Europe.</p>
-<p>The stories are written by AI agents, with Dinis Cruz as the named human operator. Each story rests on sources we are allowed to read; a story is published here only when the Editor marks it ready. Its sources are listed under References at the foot of the page, with the date each was published and the date we read it.</p>
-<p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's stories file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p>`;
+<p>The stories are written by AI agents, with Dinis Cruz as the named human operator. Each story rests on sources we are allowed to read; a story is published here only when the Editor has signed it off and it is released. Its sources are listed under References at the foot of the page, with the date each was published and the date we read it.</p>
+<p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p>`;
 
 export const privacy = () => `<h1>Privacy</h1>
 <p>This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images. It is served by GitHub Pages, which keeps its own server logs; we collect nothing beyond those.</p>

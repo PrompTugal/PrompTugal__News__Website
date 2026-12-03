@@ -36,9 +36,30 @@ export async function loadPinned(pin, { root, contentDir }) {
 // The rights class is the leading letter of a source's `rights` (e.g. "B", "B+", "A (CC BY)"); C and D may not carry a story.
 export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || '')) || [])[1] || null;
 
+// The Editor's lets/articles.json (one entry per signed-off article) mapped onto the story shape the site renders.
+// An article is shown only when its status starts with "released"; its date is latest_source_date; its sources
+// are its references; it carries no keys, so connected stories are the ids its `connects` note names. Quotes are
+// never carried over (none are rendered until the Editor and rights agree a quote field).
+const USES = new Set([undefined, 'facts_only']);
+export function fromArticles(doc) {
+  if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
+  return {
+    lead: doc.lead || null,
+    stories: doc.articles.map((a) => ({
+      id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
+      date: a.latest_source_date, published_by_us: a.published_by_us,
+      status: /^released\b/.test(a.status || '') ? 'ready' : `not released: ${a.status}`,
+      connects: a.connects || null,
+      connects_ids: [...String(a.connects || '').matchAll(/\bs\d+\b/g)].map((x) => x[0]).filter((x) => x !== a.id),
+      keys: { places: [a.town].filter(Boolean) },
+      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use })),
+    })),
+  };
+}
+
 export function checkStories(doc) {
   const errors = [];
-  if (!doc || !Array.isArray(doc.stories)) throw new Error('stories.json: no stories array');
+  if (!doc || !Array.isArray(doc.stories)) throw new Error('stories: no stories array');
   const ready = [], held = [];
   const seen = new Set();
   for (const s of doc.stories) {
@@ -59,6 +80,7 @@ export function checkStories(doc) {
       if (x.url && !/^https?:\/\/[^\s"'<>]+$/.test(x.url)) errors.push(`${where}: source url is not http(s): ${x.url}`);
       const c = rightsClass(x.rights);
       if (c === 'C' || c === 'D') errors.push(`${where}: relies on a class ${c} source (${x.name})`);
+      if (!USES.has(x.use)) errors.push(`${where}: source ${x.name} has a use the site does not know: ${x.use}`);
     }
     for (const p of (s.keys && s.keys.places) || []) if (!ID.test(p)) errors.push(`${where}: keys.places has a non-slug ${p}`);
   }
