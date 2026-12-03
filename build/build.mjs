@@ -30,6 +30,7 @@ if (!lock.towns) throw new Error('content.lock.json: no towns pin (the Editor\'s
 const towns = (await loadPinned(lock.towns, { root, contentDir })).towns;
 if (!towns || typeof towns !== 'object') throw new Error('towns.json: no towns map');
 R.setTowns(towns);
+R.setNoPageRegions([towns.national && towns.national.region].filter(Boolean));
 const { ready, held, lead } = checkStories(doc, towns);
 const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
 
@@ -48,7 +49,10 @@ for (const t of townList) t.stories.sort((a, b) => ready.indexOf(a) - ready.inde
 
 const regions = new Map();
 // A story is listed on the page of every region it covers (regions); its town counts only in its own region.
-for (const s of ready) for (const name of s.regions || [s.region]) {
+// Portugal as a whole (towns.json "national", region "National") gets no region page: its stories appear on the
+// home, their week page and their own page only.
+const NATIONAL_REGION = towns.national && towns.national.region;
+for (const s of ready) for (const name of (s.regions || [s.region]).filter((x) => x !== NATIONAL_REGION)) {
   const r = regions.get(name) || { name, slug: R.slug(name), stories: [], towns: [] };
   r.stories.push(s);
   if (name === s.region && s.town !== 'national' && !r.towns.includes(s.town)) r.towns.push(s.town);

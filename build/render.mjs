@@ -56,6 +56,9 @@ ${script ? `<script>${script}</script>\n` : ''}</body>
 const storyLink = (s, up) => `${up}stories/${s.id}/`;
 const townLink = (t, up) => `${up}towns/${t}/`;
 const regionLink = (r, up) => `${up}regions/${slug(r)}/`;
+let NO_PAGE_REGIONS = [];
+export const setNoPageRegions = (list) => { NO_PAGE_REGIONS = list; };
+const regionLinks = (s, up) => (s.regions || [s.region]).map((r) => (NO_PAGE_REGIONS.includes(r) ? esc(r) : `<a href="${regionLink(r, up)}">${esc(r)}</a>`)).join(', ');
 // "Faro · Évora": every town a story is about, each linked to its page; "national" reads "Portugal" and has no page.
 const townLinks = (s, up) => (s.towns || [s.town]).map((t) => (t === 'national' ? esc(townName(t)) : `<a href="${townLink(t, up)}">${esc(townName(t))}</a>`)).join(' · ');
 
@@ -63,7 +66,7 @@ export function storyCard(s, up, { lead = false } = {}) {
   return `<article class="card${lead ? ' lead' : ''}">
 <h${lead ? 2 : 3}><a href="${storyLink(s, up)}">${esc(s.headline)}</a></h${lead ? 2 : 3}>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${time(s.date)} · ${townLinks(s, up)} · ${(s.regions || [s.region]).map((r) => `<a href="${regionLink(r, up)}">${esc(r)}</a>`).join(', ')}</p>
+<p class="meta">${time(s.date)} · ${townLinks(s, up)} · ${regionLinks(s, up)}</p>
 </article>`;
 }
 
@@ -99,7 +102,7 @@ export function story(s, connected) {
   return `<article class="story">
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${time(s.date)} · ${townLinks(s, up)} · ${(s.regions || [s.region]).map((r) => `<a href="${regionLink(r, up)}">${esc(r)}</a>`).join(', ')}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
+<p class="meta">${time(s.date)} · ${townLinks(s, up)} · ${regionLinks(s, up)}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
 <div class="body">
 ${paras(s.body)}
 </div>
