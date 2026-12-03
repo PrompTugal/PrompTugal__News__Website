@@ -108,6 +108,12 @@ const fromNames = (s) => {
   const list = names.length > 2 ? `${names.slice(0, 2).map(esc).join(', ')} and ${names.length - 2} more` : names.map(esc).join(', ');
   return list && vias.length ? `${list} (via ${vias.map(esc).join(', ')})` : list;
 };
+// A reference's licence: its name, linked to its Creative Commons deed when the Editor gives one (checked in content.mjs).
+const licenceSpan = (x) => ` <span class="licence">(${x.licence_url ? `<a href="${esc(x.licence_url)}" rel="license noopener">${esc(x.licence)}</a>` : esc(x.licence)})</span>`;
+// A reference's rights note, in References only: escaped text; a Creative Commons deed in it becomes that link, any
+// other address stays plain text.
+const CC_DEED = /^https:\/\/creativecommons\.org\/[A-Za-z0-9._\/-]*$/;
+const rightsNote = (note) => note.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:)])/).map((part, i) => (i % 2 && CC_DEED.test(part) ? `<a href="${esc(part)}" rel="license noopener">${esc(part)}</a>` : esc(part))).join('');
 const refCount = (s) => { const n = (s.sources || []).filter((x) => x.url).length; return `${n} reference${n === 1 ? '' : 's'}`; };
 
 export function storyCard(s, up, { lead = false } = {}) {
@@ -193,8 +199,8 @@ ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
 ${s.published_by_us ? `<p class="meta">Written by PrompTugal.news from the sources below; published ${timeShort(s.published_by_us)}.</p>` : ''}
 <section class="references" aria-labelledby="refs"><h2 id="refs" class="sec">References</h2>
 <ol>
-${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? ` <span class="licence">(${esc(x.licence)})</span>` : ''}${x.via ? ` <span class="via">via ${esc(x.via)}</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}
-<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${timeShort(x.date)}` : 'Date not given'}${x.source_updated ? ` · updated ${timeShort(x.source_updated)}` : ''}${x.date_read && !(x.date_kind === 'read' && x.date_read === x.date) ? ` · read ${timeShort(x.date_read)}` : ''}</span></li>`).join('\n')}
+${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? licenceSpan(x) : ''}${x.via ? ` <span class="via">via ${esc(x.via)}</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}
+<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${timeShort(x.date)}` : 'Date not given'}${x.source_updated ? ` · updated ${timeShort(x.source_updated)}` : ''}${x.date_read && !(x.date_kind === 'read' && x.date_read === x.date) ? ` · read ${timeShort(x.date_read)}` : ''}</span>${x.rights_note ? `\n<span class="rights">${rightsNote(x.rights_note)}</span>` : ''}</li>`).join('\n')}
 </ol>
 <p class="meta">Links lead to other websites, which have their own policies.</p>
 </section>

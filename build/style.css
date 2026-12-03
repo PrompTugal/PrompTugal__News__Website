@@ -92,3 +92,4 @@ svg .n{font-weight:400;fill:var(--ink2)}
 /* the gate keys on section.references and span.licence; they take the designer's .refs and .lic looks */
 .references ol{margin:0;padding-left:1.4em;font-size:16px}.references li{margin:0 0 12px;padding-left:4px}.references li .meta{display:block;margin-top:2px}
 .licence,.via{font:13px var(--sans);color:var(--ink2)}
+.rights{display:block;font:13px/1.4 var(--sans);color:var(--ink2);margin-top:2px}

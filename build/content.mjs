@@ -62,6 +62,8 @@ export const NEWS_KINDS = new Set(['published', 'dataset updated', 'first read']
 // table; an absent or unknown date_kind fails the build, and "read" is for our_record references only.
 // A reference's via: letters, digits, spaces, dots, hyphens and brackets, at most 40 characters (the gate uses the same rule).
 export const VIA = /^[\p{L}\p{N}][\p{L}\p{N} .()-]{0,39}$/u;
+// A licence link (Editor 9fe3e32) may only be a Creative Commons deed; the gate keeps the same rule.
+export const CC_URL = /^https:\/\/creativecommons\.org\/[A-Za-z0-9._\/-]*$/;
 export const DATE_LABELS = {
   feed_pubdate: 'Published', contract_published: 'Contract published', latest_contract_published: 'Latest contract published',
   reference_period_end: 'Period ending', read: 'Read', dataset_modified: 'Dataset updated', sitemap_lastmod: 'Last modified',
@@ -87,7 +89,7 @@ export function fromArticles(doc) {
       connects_ids: (Array.isArray(a.connects_ids) ? a.connects_ids : []).filter((x) => x !== a.id),
       towns: Array.isArray(a.towns) ? a.towns : [a.town], // every town the story is about; the first is its own
       keys: { places: (Array.isArray(a.towns) ? a.towns : [a.town]).filter(Boolean) },
-      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, source_updated: r.source_updated ?? null, via: r.via ?? null })),
+      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, licence_url: r.licence_url ?? null, rights_note: r.rights_note ?? null, source_updated: r.source_updated ?? null, via: r.via ?? null })),
     })),
   };
 }
@@ -147,6 +149,9 @@ export function checkStories(doc, towns = null) {
       if (x.source_updated != null && !DATE.test(x.source_updated)) errors.push(`${where}: reference ${x.name} source_updated is not YYYY-MM-DD`);
       // via (Editor b0941b7): the portal a reference was reached through, e.g. "dados.gov.pt"; a plain short name only.
       if (x.via != null && !(typeof x.via === 'string' && VIA.test(x.via))) errors.push(`${where}: reference ${x.name} via is not a plain short name: ${JSON.stringify(x.via)}`);
+      if (x.licence_url != null && !(typeof x.licence_url === 'string' && CC_URL.test(x.licence_url))) errors.push(`${where}: reference ${x.name} licence_url is not a https://creativecommons.org/ deed: ${JSON.stringify(x.licence_url)}`);
+      if (x.licence_url != null && !(typeof x.licence === 'string' && x.licence.trim())) errors.push(`${where}: reference ${x.name} has a licence_url but no licence name`);
+      if (x.rights_note != null && !(typeof x.rights_note === 'string' && x.rights_note.trim() && x.rights_note.length <= 400)) errors.push(`${where}: reference ${x.name} rights_note is not a string of at most 400 characters`);
     }
     if (/https?:\/\/|www\.[a-z0-9-]+\.[a-z]/i.test(s.body || '') || /<a\b/i.test(s.body || '')) errors.push(`${where}: the body holds a link or a web address (links belong in References)`);
     if (Array.isArray(s.quotes) && s.quotes.length) errors.push(`${where}: has quotes; their shape is not agreed yet, so the site renders none (ask cl-6.website)`);
