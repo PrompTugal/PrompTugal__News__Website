@@ -87,10 +87,13 @@ export function showreel(poster) {
 </aside>`;
 }
 
-export function home({ thisWeek, lead, earlierWeeks, towns, regions, poster }) {
+// The site rebuilds only on a push (Dinis, 3 Dec), so "this week" is the week of the last build: the heading names
+// that week and the page says when it was built, so a page left standing into the next week stays honest.
+export function home({ thisWeek, lead, earlierWeeks, towns, regions, poster, builtOn }) {
   const rest = thisWeek.stories.filter((s) => s !== lead);
-  return `<section aria-labelledby="this-week"><h2 id="this-week">This week so far</h2>
-<p class="meta">${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">${esc(weekLabel(thisWeek.id))}</a>` : esc(weekLabel(thisWeek.id))}</p>
+  const label = esc(weekLabel(thisWeek.id));
+  return `<section aria-labelledby="this-week"><h2 id="this-week">This week so far · ${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">${label}</a>` : label}</h2>
+<p class="meta">Updated ${time(builtOn)}.</p>
 <div class="lead-row">${lead ? storyCard(lead, '', { lead: true }) : `<p>${thisWeek.stories.length ? '' : 'Nothing new yet this week.'}</p>`}
 ${showreel(poster)}</div>
 ${rest.map((s) => storyCard(s, '')).join('\n')}

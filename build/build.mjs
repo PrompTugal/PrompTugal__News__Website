@@ -102,7 +102,7 @@ if (existsSync(posterMeta)) {
   poster = { src: `assets/${meta.file}`, width: meta.width, height: meta.height, alt: meta.alt };
 }
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Technology and innovation in Portugal\'s towns and regions.', script: R.VIDEO_SCRIPT,
-  body: R.home({ thisWeek, lead: homeLead, earlierWeeks, towns: townList, regions: regionList, poster }) }));
+  body: R.home({ thisWeek, lead: homeLead, earlierWeeks, towns: townList, regions: regionList, poster, builtOn: today }) }));
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t));
 for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r));
