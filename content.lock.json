@@ -2,17 +2,17 @@
   "about": "The content this site is built from: each repository pinned to a full commit; sha256 is the file as cl-6.security passed it. Moving a pin is a commit here.",
   "stories": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "7b9d81a607139e066e25b1b38c80d880fc161ce7",
+    "commit": "20c0ba66e819b9441f7e9f6ca1da96b554c2541e",
     "path": "site/factory/dinis-cruz/account-f/lets/articles.json",
     "shape": "articles",
-    "sha256": "042de77c4f4b6778653f52b4d628405331555fbd54ba209e3a26655a165c83b7",
-    "passed": "cl-6.security (Editor 7b9d81a, via cl-6.website 01:59Z)"
+    "sha256": "c5ac9dc0080f21da648dfeefe2458c0f5d4bc245d31c2c3382f9f99759b1f4ac",
+    "passed": "cl-6.security (Editor 20c0ba6, via cl-6.website 02:09Z)"
   },
   "towns": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "7b9d81a607139e066e25b1b38c80d880fc161ce7",
+    "commit": "20c0ba66e819b9441f7e9f6ca1da96b554c2541e",
     "path": "site/factory/dinis-cruz/account-f/lets/towns.json",
     "sha256": "ce0ca74611a0431baf6a21a440bf4ebe4f4edaaa1285b7fb352f5384cfba9956",
-    "passed": "cl-6.security 1133a2c; unchanged at 7b9d81a"
+    "passed": "cl-6.security 1133a2c; unchanged at 20c0ba6"
   }
 }

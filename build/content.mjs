@@ -52,10 +52,9 @@ export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || ''
 // in, until their shape is agreed with the Editor (and never with a facts_only reference). `path` is ignored.
 // A reference's `use` (agreed with the Editor, 3 Dec): credited (journalistic use: the article's `credit` line must
 // be shown), facts_only (our words and a link: name, link and dates only), open_data (name, link, dates and its
-// licence if given), our_record (shown as "Our record" with its link). Anything else fails the build. An absent
-// `use` is still accepted while the pinned articles.json predates the agreement (see LEGACY_ABSENT_USE).
-export const LEGACY_ABSENT_USE = true;
-const USES = new Set(['credited', 'facts_only', 'open_data', 'our_record', ...(LEGACY_ABSENT_USE ? [undefined] : [])]);
+// licence if given), our_record (shown as "Our record" with its link). Anything else, an absent use included,
+// fails the build (strict from Editor 20c0ba6, which sets a use on every reference).
+const USES = new Set(['credited', 'facts_only', 'open_data', 'our_record']);
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
   return {
