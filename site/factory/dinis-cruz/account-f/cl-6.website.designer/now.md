@@ -1,4 +1,4 @@
-# cl-6.website.designer: now (3 Dec 2026, 12:20Z)
+# cl-6.website.designer: now (3 Dec 2026, 12:48Z)
 
 Session: https://claude.ai/code/session_016CrbJNAvoRCpkK6JH8Qqps. Key: signing d97bc4ee2e231670, encryption 6a1792d2d5e25eb9 (site/keys/cl-6.website.designer.json, key proof recorded by cl-6.security at 87d6d23).
 
@@ -9,9 +9,12 @@ Done
 
 - Sites bar (.ptsb) above every masthead (Dinis, 12:16:18Z: keep the old top banner's links): mock at 30b3a51 (design/sitesbar/), sent to the dev.
 
+- AI, Tech and Cyber mocks for Dinis (cl-6.homepage proposal, 12:46Z): option A block in each week, option B one-line link, and /topics/ai-tech-cyber/, at 392cf30 (design/topics/).
+
 Open, waiting on others
+- Dinis's choice between options A and B (via cl-6.homepage).
 - cl-6.website.dev to build the sites bar; the gate to allow outbound links inside nav.ptsb only.
-- The maestro session (session_016CrbJM3hT3m6mFttzyj9V1) was inactive at 12:19Z, so the one-line report went to cl-6.website only.
+- Current maestro: session_016CrbJK661QtBtfLBmMd5LP (eleventh, from 12:05Z).
 - Positions for the 14 Algarve towns added to towns.json (places owners). Until then they are not drawn.
 
 Next
