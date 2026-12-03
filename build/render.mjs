@@ -153,9 +153,11 @@ ${earlierWeeks.length ? `<h2 class="sec">Earlier weeks</h2>${earlierWeeks.map((w
 </div>`;
 }
 
-export function weeksIndex(list) {
-  return `<h1>Every week</h1>
-<ul class="index">${list.map((w) => `<li><a href="${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="meta">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></li>`).join('')}</ul>`;
+// Weeks index (design/pages/weeks.html): one row per week, newest first, with its first two headlines.
+export function weeksIndex(list, thisWeekId = '') {
+  const up = '../';
+  return `<header class="ph"><div><h1>Every week</h1><p class="meta">Newest first. Each week holds the stories whose news broke that week.</p></div></header>
+<ol class="weeks">${list.map((w) => { const st = byNewsDesc(w.stories); return `<li class="wrow"><h2><a href="${w.id}/">Week ${Number(w.id.slice(-2))}</a>${w.id === thisWeekId ? ' (this week so far)' : ''}</h2><p class="meta">${weekSpan(w.id)} · ${nStories(st.length)}</p><ul>${st.slice(0, 2).map((x) => `<li><a href="${storyLink(x, up)}">${esc(x.headline)}</a></li>`).join('')}</ul>${st.length > 2 ? `<p class="meta">and ${st.length - 2} more</p>` : ''}</li>`; }).join('')}</ol>`
 }
 
 // A story's label with links (story pages only): "Region · Town" each to its page; several regions, or a regional
@@ -202,29 +204,30 @@ ${more && more.stories.length ? `<section aria-labelledby="more"><h2 id="more" c
 </article>`;
 }
 
-// "2026-W49" -> "Week 49: 30 November to 6 December 2026"
-export function weekLabel(id) {
-  const [, y, w] = /^(\d{4})-W(\d{2})$/.exec(id);
-  const jan4 = Date.UTC(+y, 0, 4), mon = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 864e5 + (w - 1) * 7 * 864e5;
-  const d = (t) => new Date(t).toISOString().slice(0, 10);
-  const from = fmtDate(d(mon)), to = fmtDate(d(mon + 6 * 864e5));
-  return `Week ${Number(w)}: ${from.slice(-4) === to.slice(-4) ? from.slice(0, -5) : from} to ${to}`;
-}
-
-export function week(w) {
+// Week page (design/pages/week-2026-W48.html): kicker, title, span and count; older, every week and newer links above
+// and below; the first story as a lead, the rest as cards.
+export function week(w, older, newer) {
   const up = '../../';
-  return `<h1>${esc(weekLabel(w.id))}</h1>
-${w.stories.map((s) => storyCard(s, up)).join('\n')}`;
+  const st = byNewsDesc(w.stories);
+  const nav = `<nav class="wnav" aria-label="Weeks">${older ? `<a href="../${older.id}/">&larr; Week ${Number(older.id.slice(-2))}</a>` : '<span></span>'}<a href="../">Every week</a>${newer ? `<a href="../${newer.id}/">Week ${Number(newer.id.slice(-2))} &rarr;</a>` : '<span></span>'}</nav>`;
+  return `<header class="ph"><div><p class="where" style="--c:var(--ink)">The week in local news</p>
+<h1>Week ${Number(w.id.slice(-2))}</h1><p class="meta">${weekSpan(w.id)} · ${nStories(st.length)}</p></div></header>
+${nav}
+${st.length ? storyCard(st[0], up, { lead: true }) : ''}
+${st.length > 1 ? `<div class="grid">${st.slice(1).map((x) => storyCard(x, up)).join('')}</div>` : ''}
+${nav}`
 }
 
 // Town and region pages (design/pages/town-evora.html, region-algarve.html): a page head with the locator map,
 // then the stories grouped by ISO week, newest first, each group a "Week N" heading and cards.
 const newsKey = (s) => s.news_date || s.date;
+// Newest news_date first; a stable sort, so the Editor's home.order (the input order) breaks ties.
+const byNewsDesc = (list) => [...list].sort((a, b) => (newsKey(a) < newsKey(b) ? 1 : newsKey(a) > newsKey(b) ? -1 : 0));
 const newest = (stories) => stories.reduce((m, s) => (newsKey(s) > m ? newsKey(s) : m), '');
 const headMeta = (stories) => (stories.length ? `${nStories(stories.length)} · newest ${fmtShort(newest(stories))}` : 'No stories yet.');
 function byWeek(stories, up) {
   const groups = new Map();
-  for (const s of [...stories].sort((a, b) => (newsKey(a) < newsKey(b) ? 1 : newsKey(a) > newsKey(b) ? -1 : 0))) (groups.get(s.week) || groups.set(s.week, []).get(s.week)).push(s);
+  for (const s of byNewsDesc(stories)) (groups.get(s.week) || groups.set(s.week, []).get(s.week)).push(s);
   return [...groups.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([id, list]) => `<section class="wk"><h2 class="wkh"><a href="${up}weeks/${id}/">Week ${Number(id.slice(-2))}</a> <span class="n">${weekSpan(id)}</span></h2><div class="grid">${list.map((s) => storyCard(s, up)).join('')}</div></section>`).join('\n');
 }
 const regionStyle = (name) => (COLOURS[name] ? ` style="--c:${COLOURS[name]}"` : '');
@@ -254,9 +257,18 @@ ${loc}</header>
 ${byWeek(r.stories, up)}`;
 }
 
-export function regions(list) {
-  return `<h1>Regions</h1>
-<ul class="index">${list.map((r) => `<li><a href="${r.slug}/">${esc(r.name)}</a> (${r.stories.length})</li>`).join('')}</ul>`;
+// Regions index (design/pages/regions.html): a locator with every town that has stories, then one block per region
+// in the home's order; regions without stories named underneath.
+export function regions(list, order, loc = '') {
+  const up = '../';
+  const by = new Map(list.map((r) => [r.name, r]));
+  const withStories = order.filter((n) => by.has(n)).map((n) => by.get(n));
+  const none = order.filter((n) => !by.has(n));
+  return `<header class="ph"><div><h1>Regions</h1>
+<p class="meta">Portugal by region, newest story first in each.</p></div>
+${loc}</header>
+<div class="rgrid">${withStories.map((r) => { const top = byNewsDesc(r.stories)[0]; return `<section class="rgc"${regionStyle(r.name)}><h2><a href="${r.slug}/">${esc(r.name)}</a> <span class="n">${r.stories.length}</span></h2>${r.towns.length ? `<p class="meta">${r.towns.map((id) => esc(townName(id))).join(', ')}</p>` : ''}${top ? `<p class="newest"><a href="${storyLink(top, up)}">${esc(top.headline)}</a></p>` : ''}</section>`; }).join('')}</div>
+${none.length ? `<p class="meta">No stories yet: ${none.map(esc).join(', ')}.</p>` : ''}`
 }
 
 export const about = (pin) => `<h1>About PrompTugal.news</h1>

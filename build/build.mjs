@@ -144,12 +144,12 @@ if (existsSync(posterMeta)) {
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
   mainClass: 'layout', section: 'home',
   body: R.home({ thisWeek, lead: homeLead, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster, builtOn: today }) }));
-html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList), '', 'weeks');
+html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList, thisWeekId), '', 'weeks', '');
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s), moreFrom(s)), s.standfirst, '', '');
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t, locSvg({ places, towns, counts, here: [t.id], label: R.townName(t.id) })), '', '', '');
 for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r, locSvg({ places, towns, counts, here: r.towns.filter((id) => places.positions[id]), label: r.towns.filter((id) => places.positions[id]).map(R.townName).join(', ') || r.name })), '', 'regions', '');
-for (const w of weekList) html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w), '', 'weeks');
-html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList), '', 'regions');
+weekList.forEach((w, i) => html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w, weekList[i + 1], weekList[i - 1]), '', 'weeks', ''));
+html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList, places.region_order, locSvg({ places, towns, counts, up: '../', here: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all), label: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all).map(R.townName).join(', ') })), '', 'regions', '');
 html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories), '', 'about');
 html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader(), '', 'about');
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
