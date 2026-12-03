@@ -59,6 +59,11 @@ export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || ''
 // fails the build (strict from Editor 20c0ba6, which sets a use on every reference).
 const USES = new Set(['credited', 'facts_only', 'open_data', 'our_record']);
 export const REGIONAL = 'regional';
+// Town "international" (cl-6.website, 3 Dec; towns.json "international": region "International", name null): a story
+// outside Portugal. No town page, map dot or region page; its one region is towns.json's region for it.
+export const INTERNATIONAL = 'international';
+// Not towns: never a town page, a map dot or a town count.
+export const NOT_TOWNS = new Set(['national', REGIONAL, INTERNATIONAL]);
 // What a story's news_date is: published (the source's publication date) or, for data stories, a stated kind.
 export const NEWS_KINDS = new Set(['published', 'dataset updated', 'first read']);
 // A reference's date_kind says what its date is, with the Editor's label for it (cl-6.website, 3 Dec): exactly this
@@ -130,13 +135,17 @@ export function checkStories(doc, towns = null) {
       // "national" is all of Portugal and keeps towns.json's region.
       const t = s.town === REGIONAL ? null : towns[s.town];
       if (s.town === REGIONAL) { if (!Array.isArray(s.regions_given) || !s.regions_given.length) errors.push(`${where}: a regional story needs a non-empty regions list`); }
+      else if (s.town === INTERNATIONAL) {
+        if (!t || !t.region) errors.push(`${where}: an international story needs towns.json "international" with its region`);
+        else if (s.region !== t.region || (s.regions || [s.region]).some((r) => r !== t.region)) errors.push(`${where}: an international story's region and regions must be ${t.region} only`);
+      }
       else if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
       else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
       const tw = s.towns || [s.town];
       if (tw[0] !== s.town) errors.push(`${where}: towns must start with its own town ${s.town}`);
       if (new Set(tw).size !== tw.length) errors.push(`${where}: a town is listed twice`);
       for (const x of tw.slice(1)) if (!ID.test(String(x)) || !towns[x] || !towns[x].name) errors.push(`${where}: town ${x} is not a plain slug in towns.json`);
-      if (s.town === REGIONAL && tw.length > 1) errors.push(`${where}: a regional story lists no other towns`);
+      if ((s.town === REGIONAL || s.town === INTERNATIONAL) && tw.length > 1) errors.push(`${where}: a story with town ${s.town} lists no other towns`);
       const known = new Set(Object.values(towns).map((x) => x.region).filter(Boolean));
       const regs = s.regions || [s.region];
       if (regs[0] !== s.region) errors.push(`${where}: regions must start with its own region ${s.region}`);

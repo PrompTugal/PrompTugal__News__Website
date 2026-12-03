@@ -4,11 +4,10 @@
 //   earlier_only   same radius, panel fill, region-colour ring, no halo
 //   no_stories_yet r 6, faint dashed ring, smaller grey label
 // Positions come only from build/map/places.json, with their sources. A towns.json town without a position is not
-// drawn; a town WITH stories but no position fails the build (we never invent coordinates). "national" and
-// "regional" are not towns and are never drawn.
+// drawn; a town WITH stories but no position fails the build (we never invent coordinates). "national",
+// "regional" and "international" are not towns and are never drawn.
 import { esc } from './render.mjs';
-
-const NOT_TOWNS = new Set(['national', 'regional']);
+import { NOT_TOWNS } from './content.mjs';
 const f1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
 
 // Stories per town (a story counts in every town it lists) and how many of them fall in this week.

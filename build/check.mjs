@@ -165,10 +165,11 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
       const shown = (attr) => new Map([...t.matchAll(new RegExp(`data-${attr}="([^"]*)" data-n="(\\d+)"`, 'g'))].map(([, k, n]) => [unesc(k), Number(n)]));
       const want = { region: new Map(), town: new Map(), publisher: new Map() };
       const add = (map, k) => map.set(k, (map.get(k) || 0) + 1);
-      const nationalRegion = T.towns.national && T.towns.national.region;
+      const notTowns = new Set(['national', 'regional', 'international']);
+      const noPage = new Set([T.towns.national && T.towns.national.region, T.towns.international && T.towns.international.region].filter(Boolean));
       for (const a of pub) {
-        for (const r of new Set(Array.isArray(a.regions) ? a.regions : [a.region])) if (r !== nationalRegion) add(want.region, r);
-        for (const id of new Set(Array.isArray(a.towns) ? a.towns : [a.town])) if (id !== 'national' && id !== 'regional') add(want.town, id);
+        for (const r of new Set(Array.isArray(a.regions) ? a.regions : [a.region])) if (!noPage.has(r)) add(want.region, r);
+        for (const id of new Set(Array.isArray(a.towns) ? a.towns : [a.town])) if (!notTowns.has(id)) add(want.town, id);
         for (const name of new Set((a.references || []).filter((r) => r.url && r.use !== 'our_record' && r.name).map((r) => r.name))) add(want.publisher, name);
       }
       for (const k of ['region', 'town', 'publisher']) {
@@ -176,8 +177,8 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
         for (const [key, n] of want[k]) if (got.get(key) !== n) fail.push(`/sources/: ${k} ${key} shows ${got.get(key)}, articles.json gives ${n}`);
         for (const [key, n] of got) if (!want[k].has(key) && n !== 0) fail.push(`/sources/: ${k} ${key} shows ${n}, articles.json gives 0`);
       }
-      // Every towns.json town (bar national and regional) is shown once, with its count or under "None yet" (0).
-      const onList = Object.keys(T.towns).filter((id) => T.towns[id] && T.towns[id].name && id !== 'national' && id !== 'regional');
+      // Every towns.json town (bar national, regional and international) is shown once, with its count or under "None yet" (0).
+      const onList = Object.keys(T.towns).filter((id) => T.towns[id] && T.towns[id].name && !notTowns.has(id));
       const townsShown = [...t.matchAll(/data-town="([^"]*)" data-n="\d+"/g)].map(([, id]) => unesc(id));
       for (const id of onList) if (townsShown.filter((x) => x === id).length !== 1) fail.push(`/sources/: town ${id} from towns.json is shown ${townsShown.filter((x) => x === id).length} times, not once`);
       // "Across the region": a region's stories that name none of its towns that have a story.
@@ -191,7 +192,8 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
       for (const [r, n] of across) if (acrossShown.get(r) !== n) fail.push(`/sources/: across ${r} shows ${acrossShown.get(r)}, articles.json gives ${n}`);
       for (const [r, n] of acrossShown) if (!across.has(r)) fail.push(`/sources/: across ${r} shows ${n}, articles.json gives 0`);
       const nat = pub.filter((a) => a.town === 'national').length;
-      if (!t.includes(`data-national="${nat}"`)) fail.push(`/sources/: Portugal-wide count is not ${nat}`);
+      const intl = pub.filter((a) => a.town === 'international').length;
+      if (!t.includes(`data-national="${nat}" data-international="${intl}">`)) fail.push(`/sources/: Portugal-wide ${nat} and outside-Portugal ${intl} do not match the page`);
       const covered = onList.filter((id) => want.town.get(id)).length;
       if (!t.includes(`data-total="${pub.length}" data-towns="${covered}/${onList.length}">${pub.length} stor${pub.length === 1 ? 'y' : 'ies'} · ${covered} of ${onList.length} towns on our list have a story · ${want.publisher.size} publishers</p>`)) fail.push(`/sources/: the head line is not ${pub.length} stories, ${covered} of ${onList.length} towns, ${want.publisher.size} publishers`);
     }

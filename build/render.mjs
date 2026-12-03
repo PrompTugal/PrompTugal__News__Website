@@ -102,6 +102,7 @@ export const whereLabel = (s) => {
   const regs = s.regions || [s.region];
   if (s.town === 'regional' || regs.length > 1) return regs.map(esc).join(' · ');
   if (s.town === 'national') return esc(townName('national'));
+  if (s.town === 'international') return esc(s.region);
   return `${esc(s.region)} · ${esc(townName(s.town))}`;
 };
 // "from A, B and N more": the distinct names of a story's references, leaving out our own data record (designer,
@@ -183,6 +184,7 @@ const whereLinks = (s, up) => {
   const regs = s.regions || [s.region];
   if (s.town === 'regional' || regs.length > 1) return regs.map(reg).join(' · ');
   if (s.town === 'national') return esc(townName('national'));
+  if (s.town === 'international') return esc(s.region);
   return `${reg(s.region)} · <a href="${townLink(s.town, up)}">${esc(townName(s.town))}</a>`;
 };
 const fmtMonthShort = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? `${SHORT[Number(m[2]) - 1]} ${m[1]}` : esc(ym); };
@@ -330,7 +332,7 @@ export function sources({ coverage, publishers, editorCommit, builtOn, total, to
 <p class="standfirst">Where our stories come from, and which places we cover so far.</p>
 <p class="meta" data-total="${total}" data-towns="${townsCovered}/${townsListed}">${nStories(total)} · ${townsCovered} of ${townsListed} towns on our list have a story · ${publishers.length} publishers</p></div></header>
 <h2 class="sec">Coverage by region</h2>
-<p class="meta covnote" data-national="${coverage.national}">Stories about Portugal as a whole: ${coverage.national}. Each story counts in every region and town it covers.</p>
+<p class="meta covnote" data-national="${coverage.national}" data-international="${coverage.international}">Stories about Portugal as a whole: ${coverage.national}. Outside Portugal: ${coverage.international}. Each story counts in every region and town it covers.</p>
 <div class="covgrid">
 ${cov}</div>
 <section class="references" aria-labelledby="pubs"><h2 class="sec" id="pubs">Publishers we draw on</h2>

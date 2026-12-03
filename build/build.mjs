@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSyn
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { loadPinned, checkStories, fromArticles, isoWeek, reads } from './content.mjs';
+import { loadPinned, checkStories, fromArticles, isoWeek, reads, NOT_TOWNS } from './content.mjs';
 import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, MAP_CAPTION } from './map.mjs';
 
@@ -31,7 +31,7 @@ if (!lock.towns) throw new Error('content.lock.json: no towns pin (the Editor\'s
 const towns = (await loadPinned(lock.towns, { root, contentDir })).towns;
 if (!towns || typeof towns !== 'object') throw new Error('towns.json: no towns map');
 R.setTowns(towns);
-R.setNoPageRegions([towns.national && towns.national.region].filter(Boolean));
+R.setNoPageRegions([towns.national && towns.national.region, towns.international && towns.international.region].filter(Boolean));
 const { ready, held, lead } = checkStories(doc, towns);
 const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
 // The home map and region colours (design v3.4): positions with their sources, never invented.
@@ -43,7 +43,7 @@ R.setColours(places.region_colours);
 // "national" (Portugal as a whole) is a valid town for a story but gets no town page and no map dot.
 const townPages = new Map();
 const addTown = (id, s) => {
-  if (!towns[id] || id === 'national' || id === 'regional') return; // no town page for Portugal or a whole region
+  if (!towns[id] || NOT_TOWNS.has(id)) return; // no town page for Portugal, a whole region or outside Portugal
   const t = townPages.get(id) || { id, region: towns[id].region, stories: [] };
   if (!t.stories.includes(s)) t.stories.push(s);
   townPages.set(id, t);
@@ -58,8 +58,10 @@ const regions = new Map();
 // A story is listed on the page of every region it covers (regions).
 // Portugal as a whole (towns.json "national", region "National") gets no region page: its stories appear on the
 // home, their week page and their own page only.
+// Nor do stories outside Portugal (towns.json "international", region "International").
 const NATIONAL_REGION = towns.national && towns.national.region;
-for (const s of ready) for (const name of (s.regions || [s.region]).filter((x) => x !== NATIONAL_REGION)) {
+const INTERNATIONAL_REGION = towns.international && towns.international.region;
+for (const s of ready) for (const name of (s.regions || [s.region]).filter((x) => x !== NATIONAL_REGION && x !== INTERNATIONAL_REGION)) {
   const r = regions.get(name) || { name, slug: R.slug(name), stories: [], towns: [] };
   r.stories.push(s);
   regions.set(name, r);
@@ -98,7 +100,7 @@ const unordered = [...regions.keys()].filter((n) => !places.region_order.include
 if (unordered.length) throw new Error(`places.json: region_order lacks ${unordered.join(', ')}`);
 
 // Connected stories: other ready stories sharing an organisation, a place (not "national") or a dataset key.
-const keySet = (s) => new Set([...(s.keys?.orgs || []).map((k) => 'o:' + k), ...(s.keys?.places || []).filter((p) => p !== 'national').map((k) => 'p:' + k), ...(s.keys?.datasets || []).map((k) => 'd:' + k)]);
+const keySet = (s) => new Set([...(s.keys?.orgs || []).map((k) => 'o:' + k), ...(s.keys?.places || []).filter((p) => !NOT_TOWNS.has(p)).map((k) => 'p:' + k), ...(s.keys?.datasets || []).map((k) => 'd:' + k)]);
 const keys = new Map(ready.map((s) => [s, keySet(s)]));
 const connectedTo = (s) => s.connects_ids
   ? s.connects_ids.map((id) => ready.find((o) => o.id === id)).filter(Boolean)
@@ -116,7 +118,7 @@ const byNews = (a, b) => (newsKey(a) < newsKey(b) ? 1 : newsKey(a) > newsKey(b) 
 // "More from": up to three other stories from the story's own town, or its first region for a regional or national
 // story, newest first, with a link to that page.
 const moreFrom = (s) => {
-  const own = towns[s.town] && towns[s.town].name && townPages.has(s.town) && !['national', 'regional'].includes(s.town);
+  const own = towns[s.town] && towns[s.town].name && townPages.has(s.town) && !NOT_TOWNS.has(s.town);
   const region = (s.regions || [s.region])[0];
   const pool = own ? townPages.get(s.town).stories : (regions.get(region) || { stories: [] }).stories;
   return {
@@ -156,10 +158,11 @@ html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
 // Sources and coverage: from the pinned data only. A story counts in every region and town it lists; publishers are
 // the names of its linked references, leaving out our own data records.
 const newestOf = (list) => list.reduce((m, s) => (newsKey(s) > m ? newsKey(s) : m), '') || null;
-const onList = Object.keys(towns).filter((id) => towns[id] && towns[id].name && id !== 'national' && id !== 'regional');
+const onList = Object.keys(towns).filter((id) => towns[id] && towns[id].name && !NOT_TOWNS.has(id));
 const storiesIn = (id) => (townPages.get(id) || { stories: [] }).stories;
 const coverage = {
   national: ready.filter((s) => s.town === 'national').length,
+  international: ready.filter((s) => s.town === 'international').length,
   regions: places.region_order.map((name) => {
     const r = regions.get(name) || { stories: [] };
     const withStories = onList.filter((id) => towns[id].region === name && storiesIn(id).length)
