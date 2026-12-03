@@ -46,11 +46,12 @@ const townList = [...townPages.values()].sort((a, b) => R.townName(a.id).localeC
 for (const t of townList) t.stories.sort((a, b) => ready.indexOf(a) - ready.indexOf(b));
 
 const regions = new Map();
-for (const s of ready) {
-  const r = regions.get(s.region) || { name: s.region, slug: R.slug(s.region), stories: [], towns: [] };
+// A story is listed on the page of every region it covers (regions); its town counts only in its own region.
+for (const s of ready) for (const name of s.regions || [s.region]) {
+  const r = regions.get(name) || { name, slug: R.slug(name), stories: [], towns: [] };
   r.stories.push(s);
-  if (!r.towns.includes(s.town)) r.towns.push(s.town);
-  regions.set(s.region, r);
+  if (name === s.region && !r.towns.includes(s.town)) r.towns.push(s.town);
+  regions.set(name, r);
 }
 const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.name));
 

@@ -61,6 +61,7 @@ export function fromArticles(doc) {
     order: doc.home && Array.isArray(doc.home.order) ? doc.home.order : null,
     stories: doc.articles.map((a) => ({
       id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
+      regions: Array.isArray(a.regions) ? a.regions : [a.region], // every region the story covers; the first is its own
       date: a.latest_source_date, published_by_us: a.published_by_us,
       status: a.publish === true ? 'ready' : 'not for publishing',
       quotes: a.quotes || [], credit: a.credit || null,
@@ -103,6 +104,11 @@ export function checkStories(doc, towns = null) {
       const t = towns[s.town];
       if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
       else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
+      const known = new Set(Object.values(towns).map((x) => x.region));
+      const regs = s.regions || [s.region];
+      if (regs[0] !== s.region) errors.push(`${where}: regions must start with its own region ${s.region}`);
+      if (new Set(regs).size !== regs.length) errors.push(`${where}: a region is listed twice`);
+      for (const r of regs) if (!known.has(r)) errors.push(`${where}: region ${r} is not a region in towns.json`);
     }
     if (/https?:\/\/|www\.[a-z0-9-]+\.[a-z]/i.test(s.body || '') || /<a\b/i.test(s.body || '')) errors.push(`${where}: the body holds a link or a web address (links belong in References)`);
     if (Array.isArray(s.quotes) && s.quotes.length) errors.push(`${where}: has quotes; their shape is not agreed yet, so the site renders none (ask cl-6.website)`);
