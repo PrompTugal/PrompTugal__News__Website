@@ -119,6 +119,9 @@ for (const f of htmlFiles) {
   links.set(f, mine);
 }
 
+// A reference may name the portal it was reached through (Editor b0941b7): one span, "via " and a plain short name.
+const VIA_SPAN = /<span class="via">via [\p{L}\p{N}][\p{L}\p{N} .()-]{0,39}<\/span>/u;
+
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in
 // the body; facts_only, open_data (plus licence) and our_record references show name, link and dates only; a use
 // outside credited, facts_only, open_data, our_record fails; no quote anywhere (none is ruled for yet).
@@ -131,7 +134,7 @@ for (const id of m.ready) {
     const use = (/data-use="([^"]*)"/.exec(attrs) || [])[1];
     if (use !== undefined && !['credited', 'facts_only', 'open_data', 'our_record'].includes(use)) fail.push(`${f}: a reference with an unknown use ${use}`);
     if (['facts_only', 'open_data', 'our_record'].includes(use)) {
-      const left = inner.replace(/<a\b[^>]*>[^<]*<\/a>/, '').replace(/<span class="meta">[\s\S]*?<\/span>/, '').replace(use === 'open_data' ? /<span class="licence">[^<]*<\/span>/ : /$^/, '').replace(/<br>/g, '').trim();
+      const left = inner.replace(/<a\b[^>]*>[^<]*<\/a>/, '').replace(/<span class="meta">[\s\S]*?<\/span>/, '').replace(use === 'open_data' ? /<span class="licence">[^<]*<\/span>/ : /$^/, '').replace(VIA_SPAN, '').replace(/<br>/g, '').trim();
       if (left) fail.push(`${f}: a ${use} reference carries text beyond name, link and dates: ${left.slice(0, 60)}`);
       if (use === 'our_record' && !/>Our record<\/a>/.test(inner)) fail.push(`${f}: an our_record reference is not labelled "Our record"`);
     }

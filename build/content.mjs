@@ -60,6 +60,8 @@ export const REGIONAL = 'regional';
 export const NEWS_KINDS = new Set(['published', 'dataset updated', 'first read']);
 // A reference's date_kind says what its date is, with the Editor's label for it (cl-6.website, 3 Dec): exactly this
 // table; an absent or unknown date_kind fails the build, and "read" is for our_record references only.
+// A reference's via: letters, digits, spaces, dots, hyphens and brackets, at most 40 characters (the gate uses the same rule).
+export const VIA = /^[\p{L}\p{N}][\p{L}\p{N} .()-]{0,39}$/u;
 export const DATE_LABELS = {
   feed_pubdate: 'Published', contract_published: 'Contract published', latest_contract_published: 'Latest contract published',
   reference_period_end: 'Period ending', read: 'Read', dataset_modified: 'Dataset updated', sitemap_lastmod: 'Last modified',
@@ -85,7 +87,7 @@ export function fromArticles(doc) {
       connects_ids: (Array.isArray(a.connects_ids) ? a.connects_ids : []).filter((x) => x !== a.id),
       towns: Array.isArray(a.towns) ? a.towns : [a.town], // every town the story is about; the first is its own
       keys: { places: (Array.isArray(a.towns) ? a.towns : [a.town]).filter(Boolean) },
-      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, source_updated: r.source_updated ?? null })),
+      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, source_updated: r.source_updated ?? null, via: r.via ?? null })),
     })),
   };
 }
@@ -143,6 +145,8 @@ export function checkStories(doc, towns = null) {
       if (!Object.hasOwn(DATE_LABELS, x.date_kind ?? '')) errors.push(`${where}: reference ${x.name} has a date_kind the site does not know: ${x.date_kind}`);
       if (x.date_kind === 'read' && x.use !== 'our_record') errors.push(`${where}: reference ${x.name} is dated "read" but is not our_record`);
       if (x.source_updated != null && !DATE.test(x.source_updated)) errors.push(`${where}: reference ${x.name} source_updated is not YYYY-MM-DD`);
+      // via (Editor b0941b7): the portal a reference was reached through, e.g. "dados.gov.pt"; a plain short name only.
+      if (x.via != null && !(typeof x.via === 'string' && VIA.test(x.via))) errors.push(`${where}: reference ${x.name} via is not a plain short name: ${JSON.stringify(x.via)}`);
     }
     if (/https?:\/\/|www\.[a-z0-9-]+\.[a-z]/i.test(s.body || '') || /<a\b/i.test(s.body || '')) errors.push(`${where}: the body holds a link or a web address (links belong in References)`);
     if (Array.isArray(s.quotes) && s.quotes.length) errors.push(`${where}: has quotes; their shape is not agreed yet, so the site renders none (ask cl-6.website)`);

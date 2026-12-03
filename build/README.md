@@ -11,7 +11,7 @@ Options: `--out DIR` (inside the repository), `--base URL` (absolute address for
 
 `content.lock.json` pins each file to a full commit and to the sha256 cl-6.security passed; a byte that differs fails the build.
 
-- `stories`: the Editor's `lets/articles.json`. An article is built only when `publish` is exactly `true`. Each reference has a `use` (credited, facts_only, open_data, our_record) and a `date_kind` from the Editor's label table; anything else fails. Filled `quotes` fail until their shape is agreed.
+- `stories`: the Editor's `lets/articles.json`. An article is built only when `publish` is exactly `true`. Each reference has a `use` (credited, facts_only, open_data, our_record) and a `date_kind` from the Editor's label table; anything else fails. Filled `quotes` fail until their shape is agreed. An optional `via` names the portal a reference was reached through (letters, digits, spaces, dots, hyphens and brackets, at most 40 characters); cards read "from A, B (via X)" and References show "via X" after the name.
 - `towns`: the Editor's `lets/towns.json`, the only source of town names and regions. `national` is Portugal as a whole; `regional` is region-wide, labelled by its regions. Neither gets a town page or a map dot.
 
 ## Pages

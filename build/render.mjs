@@ -100,9 +100,13 @@ export const whereLabel = (s) => {
 };
 // "from A, B and N more": the distinct names of a story's references, leaving out our own data record (designer,
 // on Editor 0547472, whose reference names are reader-facing).
+// "from A, B (via dados.gov.pt)": publishers once each, then each distinct portal they were reached through, once.
 const fromNames = (s) => {
-  const names = [...new Set((s.sources || []).filter((x) => x.use !== 'our_record').map((x) => x.name).filter(Boolean))];
-  return names.length > 2 ? `${names.slice(0, 2).map(esc).join(', ')} and ${names.length - 2} more` : names.map(esc).join(', ');
+  const own = (s.sources || []).filter((x) => x.use !== 'our_record');
+  const names = [...new Set(own.map((x) => x.name).filter(Boolean))];
+  const vias = [...new Set(own.map((x) => x.via).filter(Boolean))];
+  const list = names.length > 2 ? `${names.slice(0, 2).map(esc).join(', ')} and ${names.length - 2} more` : names.map(esc).join(', ');
+  return list && vias.length ? `${list} (via ${vias.map(esc).join(', ')})` : list;
 };
 const refCount = (s) => { const n = (s.sources || []).filter((x) => x.url).length; return `${n} reference${n === 1 ? '' : 's'}`; };
 
@@ -189,7 +193,7 @@ ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
 ${s.published_by_us ? `<p class="meta">Written by PrompTugal.news from the sources below; published ${timeShort(s.published_by_us)}.</p>` : ''}
 <section class="references" aria-labelledby="refs"><h2 id="refs" class="sec">References</h2>
 <ol>
-${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? ` <span class="licence">(${esc(x.licence)})</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}
+${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? ` <span class="licence">(${esc(x.licence)})</span>` : ''}${x.via ? ` <span class="via">via ${esc(x.via)}</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}
 <span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${timeShort(x.date)}` : 'Date not given'}${x.source_updated ? ` · updated ${timeShort(x.source_updated)}` : ''}${x.date_read && !(x.date_kind === 'read' && x.date_read === x.date) ? ` · read ${timeShort(x.date_read)}` : ''}</span></li>`).join('\n')}
 </ol>
 <p class="meta">Links lead to other websites, which have their own policies.</p>
