@@ -1,14 +1,16 @@
 {
-  "about": "The content this site is built from: each repository pinned to a full commit. Moving a pin is a commit here.",
+  "about": "The content this site is built from: each repository pinned to a full commit; sha256 is the file as cl-6.security passed it. Moving a pin is a commit here.",
   "stories": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "17d7e15a3e07b7b8877024d8a8017d6720284f56",
+    "commit": "fc4e08f71a093041d175d62a34fe4e44e02a483e",
     "path": "site/factory/dinis-cruz/account-f/lets/articles.json",
-    "shape": "articles"
+    "shape": "articles",
+    "sha256": "492f1dd87eabea92e0f65aede0013709e8a68a606cafde7ac327154448edae85",
+    "passed": "cl-6.security a0af8f4"
   },
   "towns": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "17d7e15a3e07b7b8877024d8a8017d6720284f56",
+    "commit": "fc4e08f71a093041d175d62a34fe4e44e02a483e",
     "path": "site/factory/dinis-cruz/account-f/lets/towns.json"
   }
 }

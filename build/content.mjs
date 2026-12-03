@@ -3,6 +3,7 @@
 // raw.githubusercontent.com at the pinned commit, cached under .cache/ (a commit's file never changes).
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -30,6 +31,10 @@ export async function loadPinned(pin, { root, contentDir }) {
       writeFileSync(cached, text);
     }
   }
+  // A pin may carry the sha256 of the file's bytes as cl-6.security passed it; a mismatch fails the build.
+  const sha = createHash('sha256').update(text, 'utf8').digest('hex');
+  if (pin.sha256 !== undefined && pin.sha256 !== sha) throw new Error(`${pin.repo} ${pin.commit.slice(0, 7)} ${pin.path}: sha256 ${sha} is not the passed ${pin.sha256}`);
+  if (pin.sha256 === undefined) console.warn(`note: ${pin.path} at ${pin.commit.slice(0, 7)} has no sha256 in content.lock.json (not yet passed by cl-6.security); read ${sha}`);
   return JSON.parse(text);
 }
 
