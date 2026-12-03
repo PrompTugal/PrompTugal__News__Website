@@ -44,7 +44,7 @@ const addTown = (id, s) => {
   townPages.set(id, t);
 };
 for (const s of ready) for (const id of s.towns || [s.town]) addTown(id, s);
-const townList = [...townPages.values()].sort((a, b) => R.townName(a.id).localeCompare(R.townName(b.id), 'pt'));
+const townList = [...townPages.values()].filter((t) => towns[t.id].name).sort((a, b) => R.townName(a.id).localeCompare(R.townName(b.id), 'pt'));
 for (const t of townList) t.stories.sort((a, b) => ready.indexOf(a) - ready.indexOf(b));
 
 const regions = new Map();
@@ -63,14 +63,15 @@ const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.n
 
 // Weeks: one page per ISO week of a story's date (latest_source_date), newest week first.
 const weeks = new Map();
-for (const s of ready) { const w = isoWeek(s.date); s.week = w; (weeks.get(w) || weeks.set(w, { id: w, stories: [] }).get(w)).stories.push(s); }
+// A story's week is when the news broke: news_date when the Editor gives it (cl-6.homepage, 3 Dec), else its date.
+for (const s of ready) { const w = isoWeek(s.news_date || s.date); s.week = w; (weeks.get(w) || weeks.set(w, { id: w, stories: [] }).get(w)).stories.push(s); }
 const weekList = [...weeks.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
 // The home (cl-6.homepage's plan, aa0db41): this week so far, then earlier weeks newest first. The lead is the
 // Editor's lead.id when it is dated this week, else the newest story this week (Editor's order breaks a tie).
 const thisWeekId = isoWeek(today);
 const thisWeek = weeks.get(thisWeekId) || { id: thisWeekId, stories: [] };
 const homeLead = thisWeek.stories.find((s) => lead && s.id === lead.id)
-  || [...thisWeek.stories].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0] || null;
+  || [...thisWeek.stories].sort((a, b) => { const x = a.news_date || a.date, y = b.news_date || b.date; return x < y ? 1 : x > y ? -1 : 0; })[0] || null;
 const earlierWeeks = weekList.filter((w) => w.id !== thisWeekId);
 
 // Connected stories: other ready stories sharing an organisation, a place (not "national") or a dataset key.

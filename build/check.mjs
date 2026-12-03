@@ -136,6 +136,11 @@ for (const id of m.ready) {
   const body = (/<div class="body">([\s\S]*?)<\/div>/.exec(t) || ['', ''])[1];
   if (/<a\b/i.test(body) || /https?:\/\//.test(body)) fail.push(`${f}: a link inside the body text`);
 }
+// No empty value may reach a reader: a null or undefined name (towns.json's "regional" has name null) fails.
+for (const f of htmlFiles) {
+  const visible = text.get(f).replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+  if (/\b(null|undefined|NaN)\b|\[object Object\]/.test(visible)) fail.push(`${f}: shows an empty value (null, undefined, NaN or an object)`);
+}
 for (const f of htmlFiles) if (/<blockquote\b|<q\b/i.test(text.get(f))) fail.push(`${f}: carries a quote, and no quote is ruled for yet`);
 
 // Two clicks from the home at most, for every page but the 404.

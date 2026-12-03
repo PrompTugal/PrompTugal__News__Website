@@ -56,6 +56,8 @@ export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || ''
 // fails the build (strict from Editor 20c0ba6, which sets a use on every reference).
 const USES = new Set(['credited', 'facts_only', 'open_data', 'our_record']);
 export const REGIONAL = 'regional';
+// What a story's news_date is: published (the source's publication date) or, for data stories, a stated kind.
+export const NEWS_KINDS = new Set(['published', 'dataset updated', 'first read']);
 // A reference's date_kind says what its date is; the page labels it accordingly (render.mjs DATE_LABELS).
 export const DATE_KINDS = new Set(['feed_pubdate', 'event_date', 'sitemap_lastmod', 'page_date', 'reference_period_end', 'read', 'contract_published', 'latest_contract_published']);
 export function fromArticles(doc) {
@@ -68,6 +70,8 @@ export function fromArticles(doc) {
       id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
       regions: Array.isArray(a.regions) ? a.regions : [a.region], // every region the story covers; the first is its own
       regions_given: Array.isArray(a.regions) ? a.regions : null,
+      // When the news broke (Editor 76b47fc): news_date, and news_date_kind when it is not a publication date.
+      news_date: a.news_date ?? null, news_date_kind: a.news_date_kind ?? null,
       method: typeof a.method === 'string' && a.method.trim() ? a.method : null,
       date: a.latest_source_date, published_by_us: a.published_by_us,
       reference_period: a.reference_period || null, // "YYYY-MM": the period a data story covers
@@ -110,8 +114,9 @@ export function checkStories(doc, towns = null) {
     }
     for (const p of (s.keys && s.keys.places) || []) if (!ID.test(p)) errors.push(`${where}: keys.places has a non-slug ${p}`);
     if (towns) {
-      // Town "regional" (Editor, 3 Dec): region-wide, no single town; it needs a non-empty regions list and is shown
-      // by its region's name. "national" is all of Portugal and keeps towns.json's region.
+      // Town "regional" (Editor, 3 Dec; in towns.json from 7b28eec with name and region null): region-wide, no single
+      // town; it needs a non-empty regions list, each a towns.json region, and is shown by those regions' names.
+      // "national" is all of Portugal and keeps towns.json's region.
       const t = s.town === REGIONAL ? null : towns[s.town];
       if (s.town === REGIONAL) { if (!Array.isArray(s.regions_given) || !s.regions_given.length) errors.push(`${where}: a regional story needs a non-empty regions list`); }
       else if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
@@ -121,12 +126,14 @@ export function checkStories(doc, towns = null) {
       if (new Set(tw).size !== tw.length) errors.push(`${where}: a town is listed twice`);
       for (const x of tw.slice(1)) if (!towns[x] || !towns[x].name) errors.push(`${where}: town ${x} is not in towns.json`);
       if (s.town === REGIONAL && tw.length > 1) errors.push(`${where}: a regional story lists no other towns`);
-      const known = new Set(Object.values(towns).map((x) => x.region));
+      const known = new Set(Object.values(towns).map((x) => x.region).filter(Boolean));
       const regs = s.regions || [s.region];
       if (regs[0] !== s.region) errors.push(`${where}: regions must start with its own region ${s.region}`);
       if (new Set(regs).size !== regs.length) errors.push(`${where}: a region is listed twice`);
       for (const r of regs) if (!known.has(r)) errors.push(`${where}: region ${r} is not a region in towns.json`);
     }
+    if (s.news_date != null && !DATE.test(s.news_date)) errors.push(`${where}: news_date is not YYYY-MM-DD`);
+    if (s.news_date != null && !NEWS_KINDS.has(s.news_date_kind)) errors.push(`${where}: news_date_kind ${s.news_date_kind} is not one the site knows`);
     if (s.reference_period != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(s.reference_period)) errors.push(`${where}: reference_period is not YYYY-MM`);
     for (const x of sources) if (x.date_kind !== undefined && !DATE_KINDS.has(x.date_kind)) errors.push(`${where}: reference ${x.name} has a date_kind the site does not know: ${x.date_kind}`);
     if (/https?:\/\/|www\.[a-z0-9-]+\.[a-z]/i.test(s.body || '') || /<a\b/i.test(s.body || '')) errors.push(`${where}: the body holds a link or a web address (links belong in References)`);
