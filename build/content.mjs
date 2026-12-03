@@ -55,8 +55,9 @@ export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || ''
 // licence if given), our_record (shown as "Our record" with its link). Anything else, an absent use included,
 // fails the build (strict from Editor 20c0ba6, which sets a use on every reference).
 const USES = new Set(['credited', 'facts_only', 'open_data', 'our_record']);
+export const REGIONAL = 'regional';
 // A reference's date_kind says what its date is; the page labels it accordingly (render.mjs DATE_LABELS).
-export const DATE_KINDS = new Set(['feed_pubdate', 'event_date', 'sitemap_lastmod', 'page_date', 'reference_period_end', 'read']);
+export const DATE_KINDS = new Set(['feed_pubdate', 'event_date', 'sitemap_lastmod', 'page_date', 'reference_period_end', 'read', 'contract_published', 'latest_contract_published']);
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
   return {
@@ -66,6 +67,8 @@ export function fromArticles(doc) {
     stories: doc.articles.map((a) => ({
       id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
       regions: Array.isArray(a.regions) ? a.regions : [a.region], // every region the story covers; the first is its own
+      regions_given: Array.isArray(a.regions) ? a.regions : null,
+      method: typeof a.method === 'string' && a.method.trim() ? a.method : null,
       date: a.latest_source_date, published_by_us: a.published_by_us,
       reference_period: a.reference_period || null, // "YYYY-MM": the period a data story covers
       status: a.publish === true ? 'ready' : 'not for publishing',
@@ -107,14 +110,17 @@ export function checkStories(doc, towns = null) {
     }
     for (const p of (s.keys && s.keys.places) || []) if (!ID.test(p)) errors.push(`${where}: keys.places has a non-slug ${p}`);
     if (towns) {
-      const t = towns[s.town];
-      if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
-      // A story about Portugal as a whole may sit in any region it covers (e.g. s33: national figures for the Algarve).
-      else if (t.region !== s.region && s.town !== 'national') errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
+      // Town "regional" (Editor, 3 Dec): region-wide, no single town; it needs a non-empty regions list and is shown
+      // by its region's name. "national" is all of Portugal and keeps towns.json's region.
+      const t = s.town === REGIONAL ? null : towns[s.town];
+      if (s.town === REGIONAL) { if (!Array.isArray(s.regions_given) || !s.regions_given.length) errors.push(`${where}: a regional story needs a non-empty regions list`); }
+      else if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
+      else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
       const tw = s.towns || [s.town];
       if (tw[0] !== s.town) errors.push(`${where}: towns must start with its own town ${s.town}`);
       if (new Set(tw).size !== tw.length) errors.push(`${where}: a town is listed twice`);
       for (const x of tw.slice(1)) if (!towns[x] || !towns[x].name) errors.push(`${where}: town ${x} is not in towns.json`);
+      if (s.town === REGIONAL && tw.length > 1) errors.push(`${where}: a regional story lists no other towns`);
       const known = new Set(Object.values(towns).map((x) => x.region));
       const regs = s.regions || [s.region];
       if (regs[0] !== s.region) errors.push(`${where}: regions must start with its own region ${s.region}`);

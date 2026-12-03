@@ -38,7 +38,7 @@ const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\
 // "national" (Portugal as a whole) is a valid town for a story but gets no town page and no map dot.
 const townPages = new Map();
 const addTown = (id, s) => {
-  if (!towns[id] || id === 'national') return; // no town page for Portugal as a whole
+  if (!towns[id] || id === 'national' || id === 'regional') return; // no town page for Portugal or a whole region
   const t = townPages.get(id) || { id, region: towns[id].region, stories: [] };
   if (!t.stories.includes(s)) t.stories.push(s);
   townPages.set(id, t);
@@ -48,16 +48,17 @@ const townList = [...townPages.values()].sort((a, b) => R.townName(a.id).localeC
 for (const t of townList) t.stories.sort((a, b) => ready.indexOf(a) - ready.indexOf(b));
 
 const regions = new Map();
-// A story is listed on the page of every region it covers (regions); its town counts only in its own region.
+// A story is listed on the page of every region it covers (regions).
 // Portugal as a whole (towns.json "national", region "National") gets no region page: its stories appear on the
 // home, their week page and their own page only.
 const NATIONAL_REGION = towns.national && towns.national.region;
 for (const s of ready) for (const name of (s.regions || [s.region]).filter((x) => x !== NATIONAL_REGION)) {
   const r = regions.get(name) || { name, slug: R.slug(name), stories: [], towns: [] };
   r.stories.push(s);
-  if (name === s.region && s.town !== 'national' && !r.towns.includes(s.town)) r.towns.push(s.town);
   regions.set(name, r);
 }
+// A region page lists every town that has a page and lies in that region (by towns.json).
+for (const r of regions.values()) r.towns = townList.filter((t) => t.region === r.name).map((t) => t.id);
 const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.name));
 
 // Weeks: one page per ISO week of a story's date (latest_source_date), newest week first.
@@ -112,7 +113,7 @@ write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, 
 
 write('feed.json', JSON.stringify({
   version: 'https://jsonfeed.org/version/1.1', title: 'PrompTugal.news', home_page_url: base, feed_url: base + 'feed.json', language: 'en-GB',
-  items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.published_by_us || s.date}T00:00:00Z`, tags: [s.region, R.townName(s.town)] })),
+  items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.published_by_us || s.date}T00:00:00Z`, tags: [...(s.regions || [s.region]), ...(s.towns || [s.town]).filter((t) => towns[t]).map((t) => R.townName(t))] })),
 }, null, 1) + '\n');
 const pages = files.filter((f) => f.endsWith('index.html')).map((f) => base + f.replace(/index\.html$/, ''));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);

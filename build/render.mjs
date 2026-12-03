@@ -15,7 +15,7 @@ const fmtDate = (d) => {
 };
 // What a reference's date is, by its date_kind: a data series is dated by the end of the period it covers, our own
 // record by when it was recorded; anything else by when it was published.
-export const DATE_LABELS = { reference_period_end: 'Period ends', read: 'Recorded' };
+export const DATE_LABELS = { reference_period_end: 'Period ends', read: 'Recorded', contract_published: 'Contract published', latest_contract_published: 'Latest contract published' };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const fmtMonth = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : esc(ym); };
 const time = (d) => `<time datetime="${esc(d)}">${fmtDate(d)}</time>`;
@@ -65,13 +65,14 @@ let NO_PAGE_REGIONS = [];
 export const setNoPageRegions = (list) => { NO_PAGE_REGIONS = list; };
 const regionLinks = (s, up) => (s.regions || [s.region]).map((r) => (NO_PAGE_REGIONS.includes(r) ? esc(r) : `<a href="${regionLink(r, up)}">${esc(r)}</a>`)).join(', ');
 // "Faro · Évora": every town a story is about, each linked to its page; "national" reads "Portugal" and has no page.
-const townLinks = (s, up) => (s.towns || [s.town]).map((t) => (t === 'national' ? esc(townName(t)) : `<a href="${townLink(t, up)}">${esc(townName(t))}</a>`)).join(' · ');
+// A regional story (town "regional") is shown by its region's name, which the region links that follow carry.
+const townLinks = (s, up) => (s.town === 'regional' ? '' : (s.towns || [s.town]).map((t) => (t === 'national' ? esc(townName(t)) : `<a href="${townLink(t, up)}">${esc(townName(t))}</a>`)).join(' · ') + ' · ');
 
 export function storyCard(s, up, { lead = false } = {}) {
   return `<article class="card${lead ? ' lead' : ''}">
 <h${lead ? 2 : 3}><a href="${storyLink(s, up)}">${esc(s.headline)}</a></h${lead ? 2 : 3}>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${time(s.date)} · ${townLinks(s, up)} · ${regionLinks(s, up)}</p>
+<p class="meta">${time(s.date)} · ${townLinks(s, up)}${regionLinks(s, up)}</p>
 </article>`;
 }
 
@@ -107,11 +108,12 @@ export function story(s, connected) {
   return `<article class="story">
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${time(s.date)} · ${townLinks(s, up)} · ${regionLinks(s, up)}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
+<p class="meta">${time(s.date)} · ${townLinks(s, up)}${regionLinks(s, up)}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
 <div class="body">
 ${paras(s.body)}
 </div>
 ${s.reference_period ? `<p class="meta">Period: ${fmtMonth(s.reference_period)}</p>` : ''}
+${s.method ? `<p class="meta">Method: ${esc(s.method)}</p>` : ''}
 ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
 ${s.published_by_us ? `<p class="meta">Published by PrompTugal.news on ${time(s.published_by_us)}.</p>` : ''}
 <section class="references" aria-labelledby="refs"><h2 id="refs">References</h2>

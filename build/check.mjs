@@ -124,7 +124,7 @@ for (const id of m.ready) {
   const refs = (/<section class="references"[\s\S]*?<\/section>/.exec(t) || [''])[0];
   if (!/<a\b[^>]*href="https?:\/\//.test(refs)) fail.push(`ready story ${id} has no References link`);
   for (const [li, attrs, inner] of refs.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/g)) {
-    if (!/(Published|Period ends|Recorded) <time datetime="\d{4}-\d{2}-\d{2}"/.test(inner) || !/read <time datetime="\d{4}-\d{2}-\d{2}"/.test(inner)) fail.push(`${f}: a reference lacks its own date or its read date`);
+    if (!/(Published|Period ends|Recorded|Contract published|Latest contract published) <time datetime="\d{4}-\d{2}-\d{2}"/.test(inner) || !/read <time datetime="\d{4}-\d{2}-\d{2}"/.test(inner)) fail.push(`${f}: a reference lacks its own date or its read date`);
     const use = (/data-use="([^"]*)"/.exec(attrs) || [])[1];
     if (use !== undefined && !['credited', 'facts_only', 'open_data', 'our_record'].includes(use)) fail.push(`${f}: a reference with an unknown use ${use}`);
     if (['facts_only', 'open_data', 'our_record'].includes(use)) {
