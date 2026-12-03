@@ -1,11 +1,13 @@
 // The gate: node build/check.mjs [--out dist]. Run once after the build, the same locally and in CI.
 // Fails (exit 1) on: a held story anywhere in the output; a broken internal link; a page without a title; a ready
 // story without a References block holding a source link; an outbound link outside a References block; any
-// third-party script, style, image or frame; a page more than two clicks from the home; a home over 100 KB;
-// key material in the output; a build over two minutes. No dependencies.
+// third-party script, style, image or frame (save the showreel's one pinned tap handler on the home); a page without
+// a Content-Security-Policy; a page more than two clicks from the home; a home over 100 KB; key material in the
+// output; a build over two minutes. No dependencies.
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const mf = join(root, '.build', 'manifest.json');
@@ -17,6 +19,11 @@ const basePath = new URL(m.base).pathname; // e.g. /PrompTugal__News__Website/
 const fail = [];
 
 const MAX_MS = 120_000, HOME_MAX = 100 * 1024;
+// The one exception to "no script, no third party": the showreel on the home (Dinis, via cl-6.homepage, 3 Dec).
+// Exactly this inline script (by sha256), exactly this frame origin, exactly this outbound link, on index.html only.
+const SHOWREEL_SCRIPT_SHA256 = 'f3ef3d336f8f058f778832b0cc1e6e33ec730bf07f01a722da5aaff1bf7f9da6';
+const SHOWREEL_FRAME = 'https://www.youtube-nocookie.com/embed/7il8pK2gzaw?rel=0';
+const SHOWREEL_LINK = 'https://www.youtube.com/watch?v=7il8pK2gzaw';
 if (!(m.duration_ms <= MAX_MS)) fail.push(`build took ${m.duration_ms} ms, over ${MAX_MS}`);
 for (const [k, pin] of Object.entries(m.pins)) if (pin && typeof pin === 'object' && !Array.isArray(pin) && !/^[0-9a-f]{40}$/.test(pin.commit || '')) fail.push(`pin ${k} is not a full commit`);
 
@@ -57,7 +64,22 @@ const links = new Map();
 for (const f of htmlFiles) {
   const t = text.get(f);
   if (!/<title>[^<\s][^<]*<\/title>/.test(t)) fail.push(`${f} has no title`);
-  if (/<script\b/i.test(t)) fail.push(`${f} has a script`);
+  const scripts = [...t.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const scriptTags = (t.match(/<script\b/gi) || []).length;
+  if (f === 'index.html') {
+    const ok = scriptTags === 1 && scripts.length === 1 && scripts[0][1].trim() === '' && createHash('sha256').update(scripts[0][2], 'utf8').digest('hex') === SHOWREEL_SCRIPT_SHA256
+      && [...scripts[0][2].matchAll(/https?:\/\/[^'"\s]+/g)].every((x) => x[0] === SHOWREEL_FRAME);
+    if (!ok) fail.push(`${f}: the only script allowed is the showreel tap handler (sha256 ${SHOWREEL_SCRIPT_SHA256.slice(0, 12)}...)`);
+  } else if (scriptTags) fail.push(`${f} has a script`);
+  const cspM = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(t);
+  if (!cspM) fail.push(`${f} has no Content-Security-Policy`);
+  else {
+    const c = cspM[1].replace(/&#39;/g, "'");
+    if (!/default-src 'none'/.test(c)) fail.push(`${f}: CSP does not start from default-src 'none'`);
+    const frames = (/frame-src ([^;]*)/.exec(c) || [])[1];
+    if (frames && !(f === 'index.html' && frames.trim() === 'https://www.youtube-nocookie.com')) fail.push(`${f}: CSP frame-src ${frames}`);
+    if (/script-src/.test(c) && f !== 'index.html') fail.push(`${f}: CSP allows scripts`);
+  }
   if (/<iframe\b|<embed\b|<object\b/i.test(t)) fail.push(`${f} embeds a third party`);
   for (const [, tag, url] of t.matchAll(/<(img|link|source|video|audio)\b[^>]*?\b(?:src|href)="([^"]*)"/gi)) if (isExternal(url)) fail.push(`${f}: ${tag} loads ${url}`);
   if (/@import|url\(\s*['"]?(https?:)?\/\//i.test(t)) fail.push(`${f}: style loads from another host`);
@@ -65,6 +87,7 @@ for (const f of htmlFiles) {
   const outside = t.replace(/<section class="references"[\s\S]*?<\/section>/g, '');
   for (const [, h] of outside.matchAll(/<a\b[^>]*?\bhref="([^"]*)"/gi)) {
     const href = h.replace(/&amp;/g, '&');
+    if (f === 'index.html' && href === SHOWREEL_LINK) continue;
     if (isExternal(href) && !(baseHref && href.startsWith(m.base))) fail.push(`${f}: outbound link outside References: ${href}`);
   }
   const mine = [];

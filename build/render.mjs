@@ -1,5 +1,6 @@
 // Page templates: plain functions that return HTML strings. Every internal link is relative, so the site works
 // under any base path (GitHub Pages' project address today, the domain later). No JavaScript.
+import { createHash } from 'node:crypto';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Town display names come only from the Editor's pinned lets/towns.json (the build fails on a town missing there).
@@ -15,13 +16,27 @@ const fmtDate = (d) => {
 const time = (d) => `<time datetime="${esc(d)}">${fmtDate(d)}</time>`;
 const paras = (t) => String(t || '').split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('\n');
 
-export function page({ title, depth, body, css, desc = '', base = '' }) {
+// The showreel (Dinis, via cl-6.homepage): nothing loads from YouTube until the reader taps; then this one inline
+// script makes a sandboxed youtube-nocookie iframe. The gate pins this script's sha256; changing it means changing the gate.
+export const VIDEO_ID = '7il8pK2gzaw';
+export const VIDEO_SCRIPT = `document.getElementById('showreel-play').addEventListener('click',function(){var f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/${VIDEO_ID}?rel=0';f.title='PrompTugal showreel';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation allow-popups');f.setAttribute('allow','encrypted-media; picture-in-picture; fullscreen');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');f.setAttribute('allowfullscreen','');this.replaceWith(f);});`;
+const b64sha = (t) => createHash('sha256').update(t, 'utf8').digest('base64');
+
+// Content Security Policy as a meta tag: nothing from another host, except the showreel frame on the home.
+const csp = ({ script, base }) => [
+  "default-src 'none'", "img-src 'self'", "style-src 'unsafe-inline'", "form-action 'none'",
+  `base-uri ${base ? new URL(base).origin : "'none'"}`,
+  ...(script ? [`script-src 'sha256-${b64sha(script)}'`, 'frame-src https://www.youtube-nocookie.com'] : []),
+].join('; ');
+
+export function page({ title, depth, body, css, desc = '', base = '', script = '' }) {
   const up = '../'.repeat(depth);
   return `<!doctype html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${esc(csp({ script, base }))}">
 ${base ? `<base href="${esc(base)}">\n` : ''}<title>${esc(title)}</title>
 ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}<link rel="alternate" type="application/feed+json" href="${up}feed.json" title="PrompTugal.news">
 <style>${css}</style>
@@ -33,7 +48,7 @@ ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}<link rel="al
 ${body}
 </main>
 <footer><a href="${up}about/">About</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></footer>
-</body>
+${script ? `<script>${script}</script>\n` : ''}</body>
 </html>
 `;
 }
@@ -50,9 +65,17 @@ ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
 </article>`;
 }
 
-export function home({ ready, lead, towns, regions, weeks }) {
+export function showreel(poster) {
+  return `<aside class="video" aria-labelledby="showreel"><h2 id="showreel">PrompTugal showreel</h2>
+<button type="button" id="showreel-play" aria-label="Play the PrompTugal showreel (loads YouTube)">${poster ? `<img src="${esc(poster.src)}" alt="" width="${poster.width}" height="${poster.height}">` : ''}<span>▶ Play</span></button>
+<p class="meta">Plays from YouTube (no-cookie) only when you tap. <a href="https://www.youtube.com/watch?v=${VIDEO_ID}" rel="noopener">Watch on YouTube</a></p>
+</aside>`;
+}
+
+export function home({ ready, lead, towns, regions, weeks, poster }) {
   const rest = ready.filter((s) => s !== lead);
-  return `${lead ? `<section aria-label="Lead story">${storyCard(lead, '', { lead: true })}</section>` : '<p>No stories are ready yet.</p>'}
+  return `${showreel(poster)}
+${lead ? `<section aria-label="Lead story">${storyCard(lead, '', { lead: true })}</section>` : '<p>No stories are ready yet.</p>'}
 <section aria-labelledby="latest"><h2 id="latest">Latest</h2>
 ${rest.map((s) => storyCard(s, '')).join('\n')}
 </section>
@@ -134,6 +157,7 @@ export const about = (pin) => `<h1>About PrompTugal.news</h1>
 
 export const privacy = () => `<h1>Privacy</h1>
 <p>This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images. It is served by GitHub Pages, which keeps its own server logs; we collect nothing beyond those.</p>
+<p>One exception, and only if you choose it: the showreel on the home page. Nothing is loaded from YouTube until you tap Play. Then the player loads from YouTube's privacy-enhanced service, youtube-nocookie.com, and that player itself contacts other Google services (for example for its images and fonts). From that moment Google's own privacy policy applies to what it collects.</p>
 <p>Links under References lead to other websites, which have their own policies.</p>`;
 
 export const notFound = (base) => `<h1>Page not found</h1>

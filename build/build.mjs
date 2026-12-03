@@ -1,7 +1,7 @@
 // PrompTugal.news static build: node build/build.mjs [--out dist] [--content-dir DIR] [--base URL]
 // Reads only the files pinned in content.lock.json, renders the pages the site keeps (site plan v0.2), writes --out.
 // No dependencies. Writes .build/manifest.json (not published) for the gate, build/check.mjs.
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPinned, checkStories, fromArticles, isoWeek } from './content.mjs';
@@ -67,7 +67,18 @@ const files = [];
 const write = (rel, text) => { const f = join(out, rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); files.push(rel); };
 const html = (rel, depth, title, body, desc) => write(rel, R.page({ title, depth, body, css, desc }));
 
-html('index.html', 0, 'PrompTugal.news', R.home({ ready, lead, towns: townList, regions: regionList, weeks: weekList }), 'Technology and innovation in Portugal\'s towns and regions.');
+// The showreel poster is a local file from cl-6.homepage (never fetched from YouTube); without it the button is plain.
+const posterFile = join(root, 'build', 'assets', 'showreel-poster.jpg');
+let poster = null;
+if (existsSync(posterFile)) {
+  const meta = JSON.parse(readFileSync(posterFile.replace(/\.jpg$/, '.json'), 'utf8')); // { width, height }
+  mkdirSync(join(out, 'assets'), { recursive: true });
+  copyFileSync(posterFile, join(out, 'assets', 'showreel-poster.jpg'));
+  files.push('assets/showreel-poster.jpg');
+  poster = { src: 'assets/showreel-poster.jpg', width: meta.width, height: meta.height };
+}
+write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Technology and innovation in Portugal\'s towns and regions.', script: R.VIDEO_SCRIPT,
+  body: R.home({ ready, lead, towns: townList, regions: regionList, weeks: weekList, poster }) }));
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t));
 for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r));
