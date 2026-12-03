@@ -79,17 +79,20 @@ const files = [];
 const write = (rel, text) => { const f = join(out, rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); files.push(rel); };
 const html = (rel, depth, title, body, desc) => write(rel, R.page({ title, depth, body, css, desc }));
 
-// The showreel poster is a local file from cl-6.homepage (never fetched from YouTube); without it the button is plain.
-const posterFile = join(root, 'build', 'assets', 'showreel-poster.jpg');
+// The showreel poster is a local file supplied by cl-6.video (never fetched from YouTube), described by
+// build/assets/showreel-poster.json; the build checks its sha256. Without it the button is plain.
+const posterMeta = join(root, 'build', 'assets', 'showreel-poster.json');
 let poster = null;
-if (existsSync(posterFile)) {
-  const meta = JSON.parse(readFileSync(posterFile.replace(/\.jpg$/, '.json'), 'utf8')); // { width, height, sha256, source, rights }
+if (existsSync(posterMeta)) {
+  const meta = JSON.parse(readFileSync(posterMeta, 'utf8')); // { file, width, height, sha256, source, rights, alt }
+  if (!/^[a-z0-9-]+\.(webp|jpg|png)$/.test(meta.file || '')) throw new Error(`showreel poster: bad file name ${meta.file}`);
+  const posterFile = join(root, 'build', 'assets', meta.file);
   const got = createHash('sha256').update(readFileSync(posterFile)).digest('hex');
   if (got !== meta.sha256) throw new Error(`showreel poster sha256 ${got} is not ${meta.sha256}`);
   mkdirSync(join(out, 'assets'), { recursive: true });
-  copyFileSync(posterFile, join(out, 'assets', 'showreel-poster.jpg'));
-  files.push('assets/showreel-poster.jpg');
-  poster = { src: 'assets/showreel-poster.jpg', width: meta.width, height: meta.height };
+  copyFileSync(posterFile, join(out, 'assets', meta.file));
+  files.push(`assets/${meta.file}`);
+  poster = { src: `assets/${meta.file}`, width: meta.width, height: meta.height, alt: meta.alt };
 }
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Technology and innovation in Portugal\'s towns and regions.', script: R.VIDEO_SCRIPT,
   body: R.home({ thisWeek, lead: homeLead, earlierWeeks, towns: townList, regions: regionList, poster }) }));

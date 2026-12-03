@@ -1,8 +1,10 @@
 {
-  "width": 1280,
-  "height": 720,
-  "sha256": "61404fbe078268aed2495c26082a6adc57bf3462a7299f07ad9cd3c516964cae",
-  "source": "PrompTugal/PrompTugal__News__Website__WebSumit-Edition assets/aggregator/poster.jpg (last changed 2fd57674); same bytes in PrompTugal/agilecell__sites__promptugal-homepage research/2026-12-02-videos/poster-draft-v0.5.jpg (c092693)",
-  "rights": "Our own work: a frame of the showreel draft v0.5 ident at 4.6 s, made by PrompTugal's showreel cell, passed by cl-6.video (AgileCell__Video__PrompTugal-News 368e444). Per cl-6.homepage, 3 Dec 2026.",
-  "open": "From draft v0.5; cl-6.video to confirm it matches the released cut or supply a poster from the release."
+  "file": "showreel-poster.webp",
+  "width": 640,
+  "height": 360,
+  "sha256": "54103af3cbc6157d618e18bf61002850f0655238d3dfbe762a29ff759923f699",
+  "source": "PrompTugal/AgileCell__Video__PrompTugal-News dev 8fbdce7, docs/showreel/poster-v1-640.webp (WebP q80, 13,450 bytes), supplied by cl-6.video on 3 Dec 2026, 02:03 UTC; fetched from raw.githubusercontent.com at 8fbdce7",
+  "content": "The showreel's ident at film time 4.6 s, captured from the v0.5 edit, which is the released cut v1 (YouTube 7il8pK2gzaw) per cl-6.video. Holds only PrompTugal's wordmark and tagline, a map drawn in code from ptmap 1.0.2 outlines (Natural Earth 110m via world-atlas, ISC), the fonts Newsreader and IBM Plex (SIL OFL 1.1), and the AI label.",
+  "rights": "Our own work (film owned by Dinis Cruz, published on his yes). cl-6.video describes its content; a ruling, if needed, is cl-6.rights'.",
+  "alt": "PrompTugal.news showreel: Portugal, town by town. Presenters and voices made by AI."
 }

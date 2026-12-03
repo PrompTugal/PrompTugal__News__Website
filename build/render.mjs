@@ -1,5 +1,5 @@
 // Page templates: plain functions that return HTML strings. Every internal link is relative, so the site works
-// under any base path (GitHub Pages' project address today, the domain later). No JavaScript.
+// under any base path (GitHub Pages' project address today, the domain later). The only JavaScript is VIDEO_SCRIPT.
 import { createHash } from 'node:crypto';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -67,7 +67,7 @@ ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
 
 export function showreel(poster) {
   return `<aside class="video" aria-labelledby="showreel"><h2 id="showreel">PrompTugal showreel</h2>
-<button type="button" id="showreel-play" aria-label="Play the PrompTugal showreel (loads YouTube)">${poster ? `<img src="${esc(poster.src)}" alt="" width="${poster.width}" height="${poster.height}">` : ''}<span>▶ Play</span></button>
+<button type="button" id="showreel-play" aria-label="Play the PrompTugal showreel (loads YouTube)">${poster ? `<img src="${esc(poster.src)}" alt="${esc(poster.alt || '')}" width="${poster.width}" height="${poster.height}">` : ''}<span>▶ Play</span></button>
 <p class="meta">Plays from YouTube (no-cookie) only when you tap. <a href="https://www.youtube.com/watch?v=${VIDEO_ID}" rel="noopener">Watch on YouTube</a></p>
 </aside>`;
 }
@@ -159,7 +159,9 @@ export const about = (pin) => `<h1>About PrompTugal.news</h1>
 export const privacy = () => `<h1>Privacy</h1>
 <p>This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images. It is served by GitHub Pages, which keeps its own server logs; we collect nothing beyond those.</p>
 <p>One exception, and only if you choose it: the showreel on the home page. Nothing is loaded from YouTube until you tap Play. Then the player loads from YouTube's privacy-enhanced service, youtube-nocookie.com, and that player itself contacts other Google services (for example for its images and fonts). From that moment Google's own privacy policy applies to what it collects.</p>
-<p>Links under References lead to other websites, which have their own policies.</p>`;
+<p>Links under References lead to other websites, which have their own policies.</p>
+<h2>Credits</h2>
+<p>The showreel poster is a frame of PrompTugal's own showreel. Its map is drawn from Natural Earth outlines via world-atlas (ISC licence); its type is set in Newsreader and IBM Plex (SIL Open Font Licence 1.1). Its presenters and voices are made by AI.</p>`;
 
 export const notFound = (base) => `<h1>Page not found</h1>
 <p>Old links from the previous site no longer work. <a href="${esc(base)}">Go to the home page</a>.</p>`;
