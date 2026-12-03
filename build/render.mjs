@@ -1,6 +1,7 @@
 // Page templates: plain functions that return HTML strings. Every internal link is relative, so the site works
 // under any base path (GitHub Pages' project address today, the domain later). The only JavaScript is VIDEO_SCRIPT.
 import { createHash } from 'node:crypto';
+import { DATE_LABELS } from './content.mjs';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Town display names come only from the Editor's pinned lets/towns.json (the build fails on a town missing there).
@@ -13,9 +14,7 @@ const fmtDate = (d) => {
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`;
 };
-// What a reference's date is, by its date_kind: a data series is dated by the end of the period it covers, our own
-// record by when it was recorded; anything else by when it was published.
-export const DATE_LABELS = { reference_period_end: 'Period ends', read: 'Recorded', contract_published: 'Contract published', latest_contract_published: 'Latest contract published' };
+// What a reference's date is, by its date_kind, in the Editor's words (the table lives in content.mjs).
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const fmtMonth = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : esc(ym); };
 const time = (d) => `<time datetime="${esc(d)}">${fmtDate(d)}</time>`;
@@ -124,7 +123,7 @@ ${s.published_by_us ? `<p class="meta">Published by PrompTugal.news on ${time(s.
 <section class="references" aria-labelledby="refs"><h2 id="refs">References</h2>
 <ol>
 ${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? ` <span class="licence">(${esc(x.licence)})</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}<br>
-<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind] || 'Published'} ${time(x.date)}` : 'Publication date not given'}${x.date_read ? ` · read ${time(x.date_read)}` : ''}</span></li>`).join('\n')}
+<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${time(x.date)}` : 'Date not given'}${x.source_updated ? ` · Updated ${time(x.source_updated)}` : ''}${x.date_read && !(x.date_kind === 'read' && x.date_read === x.date) ? ` · read ${time(x.date_read)}` : ''}</span></li>`).join('\n')}
 </ol>
 </section>
 ${s.connects && !connected.length ? `<p class="meta">Connects: ${esc(s.connects)}</p>` : ''}
