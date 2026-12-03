@@ -217,18 +217,41 @@ export function week(w) {
 ${w.stories.map((s) => storyCard(s, up)).join('\n')}`;
 }
 
-export function town(t) {
+// Town and region pages (design/pages/town-evora.html, region-algarve.html): a page head with the locator map,
+// then the stories grouped by ISO week, newest first, each group a "Week N" heading and cards.
+const newsKey = (s) => s.news_date || s.date;
+const newest = (stories) => stories.reduce((m, s) => (newsKey(s) > m ? newsKey(s) : m), '');
+const headMeta = (stories) => (stories.length ? `${nStories(stories.length)} · newest ${fmtShort(newest(stories))}` : 'No stories yet.');
+function byWeek(stories, up) {
+  const groups = new Map();
+  for (const s of [...stories].sort((a, b) => (newsKey(a) < newsKey(b) ? 1 : newsKey(a) > newsKey(b) ? -1 : 0))) (groups.get(s.week) || groups.set(s.week, []).get(s.week)).push(s);
+  return [...groups.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([id, list]) => `<section class="wk"><h2 class="wkh"><a href="${up}weeks/${id}/">Week ${Number(id.slice(-2))}</a> <span class="n">${weekSpan(id)}</span></h2><div class="grid">${list.map((s) => storyCard(s, up)).join('')}</div></section>`).join('\n');
+}
+const regionStyle = (name) => (COLOURS[name] ? ` style="--c:${COLOURS[name]}"` : '');
+
+export function town(t, loc = '') {
   const up = '../../';
-  return `<h1>${esc(townName(t.id))}</h1>
-${t.region ? `<p class="meta">Region: ${REGION_PAGES.has(t.region) ? `<a href="${regionLink(t.region, up)}">${esc(t.region)}</a>` : esc(t.region)}</p>` : ''}
-${t.stories.length ? t.stories.map((s) => storyCard(s, up)).join('\n') : '<p>No stories yet.</p>'}`;
+  const reg = t.region ? (REGION_PAGES.has(t.region) && !NO_PAGE_REGIONS.includes(t.region) ? `<a href="${regionLink(t.region, up)}">${esc(t.region)}</a>` : esc(t.region)) : '';
+  return `<header class="ph"${regionStyle(t.region)}><div>
+${reg ? `<p class="where"${regionStyle(t.region)}>${reg}</p>` : ''}
+<h1>${esc(townName(t.id))}</h1>
+<p class="meta">${headMeta(t.stories)}</p></div>
+${loc}</header>
+${byWeek(t.stories, up)}`;
 }
 
-export function region(r) {
+export function region(r, loc = '') {
   const up = '../../';
-  return `<h1>${esc(r.name)}</h1>
-${r.towns.length ? `<p class="meta">Towns: ${r.towns.map((t) => `<a href="${townLink(t, up)}">${esc(townName(t))}</a>`).join(', ')}</p>` : ''}
-${r.stories.map((s) => storyCard(s, up)).join('\n')}`;
+  const inTown = (s, id) => (s.towns || [s.town]).includes(id);
+  const across = r.stories.filter((s) => !r.towns.some((id) => inTown(s, id))).length;
+  const chips = [...r.towns.map((id) => `<li><a href="${townLink(id, up)}">${esc(townName(id))}</a> <span class="n">${r.stories.filter((s) => inTown(s, id)).length}</span></li>`), across ? `<li>Across the region <span class="n">${across}</span></li>` : ''].join('');
+  return `<header class="ph"${regionStyle(r.name)}><div>
+<p class="where"${regionStyle(r.name)}>Region</p>
+<h1>${esc(r.name)}</h1>
+<p class="meta">${headMeta(r.stories)}</p>
+${chips ? `<ul class="chips">${chips}</ul>` : ''}</div>
+${loc}</header>
+${byWeek(r.stories, up)}`;
 }
 
 export function regions(list) {

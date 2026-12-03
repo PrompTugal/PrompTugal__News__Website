@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { loadPinned, checkStories, fromArticles, isoWeek, reads } from './content.mjs';
 import * as R from './render.mjs';
-import { townCounts, mapErrors, mapSvg, MAP_CAPTION } from './map.mjs';
+import { townCounts, mapErrors, mapSvg, locSvg, MAP_CAPTION } from './map.mjs';
 
 const t0 = Date.now();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -146,8 +146,8 @@ write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Loc
   body: R.home({ thisWeek, lead: homeLead, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster, builtOn: today }) }));
 html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList), '', 'weeks');
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s), moreFrom(s)), s.standfirst, '', '');
-for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t), '', '');
-for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r), '', 'regions');
+for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t, locSvg({ places, towns, counts, here: [t.id], label: R.townName(t.id) })), '', '', '');
+for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r, locSvg({ places, towns, counts, here: r.towns.filter((id) => places.positions[id]), label: r.towns.filter((id) => places.positions[id]).map(R.townName).join(', ') || r.name })), '', 'regions', '');
 for (const w of weekList) html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w), '', 'weeks');
 html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList), '', 'regions');
 html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories), '', 'about');

@@ -93,3 +93,29 @@ export function mapSvg({ places, towns, counts, ready, up = '' }) {
 }
 
 export const MAP_CAPTION = 'Each dot is a town with stories and opens its page; its size grows with the count. Filled: stories this week. Open: earlier weeks only. Faint dashed: no stories yet. Insets are not to scale or position. Dashed lines join towns whose stories the Editor connects.';
+
+// The small locator map in a town or region page head (design/pages, .loc): the mainland only, this page's towns as
+// filled dots in their region's colour with a label, other towns with stories as open rings, the rest faint dashed
+// rings. A town in an island inset widens the view to the full map with the inset boxes.
+export function locSvg({ places, towns, counts, here, up = '../../', label }) {
+  const P = places.positions;
+  const drawn = Object.keys(P).filter((id) => towns[id] && towns[id].name && !NOT_TOWNS.has(id));
+  const inInset = (id) => P[id].source.startsWith('inset-');
+  const wide = here.some((id) => P[id] && inInset(id));
+  const shown = drawn.filter((id) => wide || !inInset(id));
+  const colour = (id) => places.region_colours[towns[id].region];
+  const out = [`<svg class="loc" viewBox="${wide ? esc(places.viewBox) : '0 -20 420 840'}" style="max-width:170px" role="img" aria-label="Where: ${esc(label)}"><path class="land" d="${esc(places.outline.d)}"/>`];
+  if (wide) for (const b of places.insets) out.push(`<rect class="inset" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4"/>`);
+  const texts = [];
+  for (const id of shown.filter((x) => (counts.get(x) || {}).all || here.includes(x))) {
+    const { x, y } = P[id];
+    if (here.includes(id)) {
+      out.push(`<a href="${up}towns/${id}/" aria-label="${esc(towns[id].name)}"><circle cx="${f1(x)}" cy="${f1(y)}" r="13" fill="${colour(id)}" stroke="var(--panel)" stroke-width="3"/></a>`);
+      texts.push(`<text x="${f1(x + 19)}" y="${f1(y + 6)}">${esc(towns[id].name)}</text>`);
+    } else out.push(`<circle cx="${f1(x)}" cy="${f1(y)}" r="7" fill="var(--panel)" stroke="${colour(id)}" stroke-width="2.5" opacity=".8"/>`);
+  }
+  out.push(...texts);
+  for (const id of shown.filter((x) => !(counts.get(x) || {}).all && !here.includes(x))) out.push(`<circle class="ny" cx="${f1(P[id].x)}" cy="${f1(P[id].y)}" r="5"/>`);
+  out.push('</svg>');
+  return out.join('');
+}
