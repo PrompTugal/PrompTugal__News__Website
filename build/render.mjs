@@ -13,6 +13,11 @@ const fmtDate = (d) => {
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`;
 };
+// What a reference's date is, by its date_kind: a data series is dated by the end of the period it covers, our own
+// record by when it was recorded; anything else by when it was published.
+export const DATE_LABELS = { reference_period_end: 'Period ends', read: 'Recorded' };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const fmtMonth = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : esc(ym); };
 const time = (d) => `<time datetime="${esc(d)}">${fmtDate(d)}</time>`;
 const paras = (t) => String(t || '').split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('\n');
 
@@ -106,12 +111,13 @@ ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
 <div class="body">
 ${paras(s.body)}
 </div>
+${s.reference_period ? `<p class="meta">Period: ${fmtMonth(s.reference_period)}</p>` : ''}
 ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
 ${s.published_by_us ? `<p class="meta">Published by PrompTugal.news on ${time(s.published_by_us)}.</p>` : ''}
 <section class="references" aria-labelledby="refs"><h2 id="refs">References</h2>
 <ol>
 ${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? ` <span class="licence">(${esc(x.licence)})</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}<br>
-<span class="meta">${x.date ? `Published ${time(x.date)}` : 'Publication date not given'}${x.date_read ? ` · read ${time(x.date_read)}` : ''}</span></li>`).join('\n')}
+<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind] || 'Published'} ${time(x.date)}` : 'Publication date not given'}${x.date_read ? ` · read ${time(x.date_read)}` : ''}</span></li>`).join('\n')}
 </ol>
 </section>
 ${s.connects && !connected.length ? `<p class="meta">Connects: ${esc(s.connects)}</p>` : ''}

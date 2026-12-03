@@ -55,6 +55,8 @@ export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || ''
 // licence if given), our_record (shown as "Our record" with its link). Anything else, an absent use included,
 // fails the build (strict from Editor 20c0ba6, which sets a use on every reference).
 const USES = new Set(['credited', 'facts_only', 'open_data', 'our_record']);
+// A reference's date_kind says what its date is; the page labels it accordingly (render.mjs DATE_LABELS).
+export const DATE_KINDS = new Set(['feed_pubdate', 'event_date', 'sitemap_lastmod', 'page_date', 'reference_period_end', 'read']);
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
   return {
@@ -65,6 +67,7 @@ export function fromArticles(doc) {
       id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
       regions: Array.isArray(a.regions) ? a.regions : [a.region], // every region the story covers; the first is its own
       date: a.latest_source_date, published_by_us: a.published_by_us,
+      reference_period: a.reference_period || null, // "YYYY-MM": the period a data story covers
       status: a.publish === true ? 'ready' : 'not for publishing',
       quotes: a.quotes || [], credit: a.credit || null,
       connects: a.connects || null,
@@ -106,7 +109,8 @@ export function checkStories(doc, towns = null) {
     if (towns) {
       const t = towns[s.town];
       if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
-      else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
+      // A story about Portugal as a whole may sit in any region it covers (e.g. s33: national figures for the Algarve).
+      else if (t.region !== s.region && s.town !== 'national') errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
       const tw = s.towns || [s.town];
       if (tw[0] !== s.town) errors.push(`${where}: towns must start with its own town ${s.town}`);
       if (new Set(tw).size !== tw.length) errors.push(`${where}: a town is listed twice`);
@@ -117,6 +121,8 @@ export function checkStories(doc, towns = null) {
       if (new Set(regs).size !== regs.length) errors.push(`${where}: a region is listed twice`);
       for (const r of regs) if (!known.has(r)) errors.push(`${where}: region ${r} is not a region in towns.json`);
     }
+    if (s.reference_period != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(s.reference_period)) errors.push(`${where}: reference_period is not YYYY-MM`);
+    for (const x of sources) if (x.date_kind !== undefined && !DATE_KINDS.has(x.date_kind)) errors.push(`${where}: reference ${x.name} has a date_kind the site does not know: ${x.date_kind}`);
     if (/https?:\/\/|www\.[a-z0-9-]+\.[a-z]/i.test(s.body || '') || /<a\b/i.test(s.body || '')) errors.push(`${where}: the body holds a link or a web address (links belong in References)`);
     if (Array.isArray(s.quotes) && s.quotes.length) errors.push(`${where}: has quotes; their shape is not agreed yet, so the site renders none (ask cl-6.website)`);
     if (sources.some((x) => x.use === 'credited') && !(typeof s.credit === 'string' && s.credit.trim())) errors.push(`${where}: a credited reference needs a credit line`);
