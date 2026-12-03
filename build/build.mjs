@@ -74,12 +74,19 @@ R.setRegionPages(regionList.map((r) => r.name));
 // Weeks: one page per ISO week of a story's date (latest_source_date), newest week first.
 const weeks = new Map();
 // A story's week is when the news broke: news_date when the Editor gives it (cl-6.homepage, 3 Dec), else its date.
-for (const s of ready) { const w = isoWeek(s.news_date || s.date); s.week = w; (weeks.get(w) || weeks.set(w, { id: w, stories: [] }).get(w)).stories.push(s); }
-const weekList = [...weeks.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
+// Stories outside Portugal (town "international") go to "AI, Tech and Cyber" (Dinis chose option A, 3 Dec 2026
+// 12:52Z; design/topics/, cl-6.website.designer 392cf30): a panel under their week's Portuguese stories, never
+// leading, never counted in the week; and the topic page. A week page exists only for a week with Portuguese stories.
+const isIntl = (s) => s.town === 'international';
+const intl = ready.filter(isIntl);
+for (const s of ready) { const w = isoWeek(s.news_date || s.date); s.week = w; const e = weeks.get(w) || weeks.set(w, { id: w, stories: [], atc: [] }).get(w); (isIntl(s) ? e.atc : e.stories).push(s); }
+const weekList = [...weeks.values()].filter((w) => w.stories.length).sort((a, b) => (a.id < b.id ? 1 : -1));
+const weekPages = new Set(weekList.map((w) => w.id));
+for (const s of intl) s.weekPage = weekPages.has(s.week);
 // The home (cl-6.homepage's plan, aa0db41): this week so far, then earlier weeks newest first. The lead is the
 // Editor's lead.id when it is dated this week, else the newest story this week (Editor's order breaks a tie).
 const thisWeekId = isoWeek(today);
-const thisWeek = weeks.get(thisWeekId) || { id: thisWeekId, stories: [] };
+const thisWeek = weeks.get(thisWeekId) || { id: thisWeekId, stories: [], atc: [] };
 const homeLead = thisWeek.stories.find((s) => lead && s.id === lead.id)
   || [...thisWeek.stories].sort((a, b) => { const x = a.news_date || a.date, y = b.news_date || b.date; return x < y ? 1 : x > y ? -1 : 0; })[0] || null;
 const earlierWeeks = weekList.filter((w) => w.id !== thisWeekId);
@@ -186,6 +193,8 @@ for (const s of ready) for (const x of s.sources || []) {
 const publishers = [...pubMap.values()].map((p) => ({ ...p, vias: [...p.vias], terms: [...p.terms.values()], stories: p.stories.sort(byNews) }))
   .sort((a, b) => b.stories.length - a.stories.length || a.name.localeCompare(b.name, 'pt'));
 html('sources/index.html', 1, 'Sources and coverage | PrompTugal.news', R.sources({ coverage, publishers, editorCommit: lock.stories.commit, builtOn: today, total: ready.length, townsCovered: onList.filter((id) => storiesIn(id).length).length, townsListed: onList.length }), 'Where PrompTugal.news stories come from, and which places it covers so far.');
+// The topic page, only when there is something on it (no empty page, no link to one).
+if (intl.length) html(`topics/${R.TOPIC.slug}/index.html`, 2, `${R.TOPIC.name} | PrompTugal.news`, R.topic(intl), 'Advisories and guidance from outside Portugal, read for what they mean here.');
 write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, body: R.notFound(base), css, base }));
 
 write('feed.json', JSON.stringify({
@@ -198,7 +207,7 @@ write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
 const manifest = {
   built_at: new Date().toISOString(), duration_ms: Date.now() - t0, out: out.slice(root.length + 1), base,
   today, this_week: thisWeekId, home_lead: homeLead && homeLead.id, pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
-  held: held.map((s) => ({ id: s.id, headline: s.headline })), files,
+  held: held.map((s) => ({ id: s.id, headline: s.headline })), international: intl.map((s) => s.id), files,
 };
 mkdirSync(join(root, '.build'), { recursive: true });
 writeFileSync(join(root, '.build', 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n');

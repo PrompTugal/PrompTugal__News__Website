@@ -203,6 +203,34 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
   }
 }
 
+// "AI, Tech and Cyber" (Dinis chose option A, 3 Dec 2026): stories outside Portugal (manifest "international", the
+// ready stories with town "international") appear on the home and week pages only inside an aside.atc panel, and every
+// panel item is one of them; they never appear on town or region pages. The topic page lists exactly them; with none,
+// there is no topic page and no link to one.
+{
+  const intlIds = new Set(m.international || []);
+  const storyIds = (html) => [...html.matchAll(/href="(?:\.\.\/)*stories\/([a-z0-9-]+)\/"/g)].map(([, id]) => id);
+  const ATC = /<aside class="atc"[\s\S]*?<\/aside>/g;
+  for (const f of htmlFiles.filter((x) => x === 'index.html' || /^weeks\/\d{4}-W\d{2}\/index\.html$/.test(x))) {
+    const t = text.get(f);
+    for (const panel of t.match(ATC) || []) for (const id of storyIds(panel)) if (!intlIds.has(id)) fail.push(`${f}: the AI, Tech and Cyber panel lists ${id}, which is not a story outside Portugal`);
+    for (const id of storyIds(t.replace(ATC, ''))) if (intlIds.has(id)) fail.push(`${f}: ${id}, a story outside Portugal, appears outside the AI, Tech and Cyber panel`);
+  }
+  for (const f of htmlFiles.filter((x) => /^(towns|regions)\//.test(x))) for (const id of storyIds(text.get(f))) if (intlIds.has(id)) fail.push(`${f}: lists ${id}, a story outside Portugal`);
+  const tp = 'topics/ai-tech-cyber/index.html';
+  if (intlIds.size) {
+    if (!text.has(tp)) fail.push(`no ${tp}, though ${intlIds.size} stories outside Portugal are ready`);
+    else {
+      const listed = new Set(storyIds((/<main[\s\S]*<\/main>/.exec(text.get(tp)) || [''])[0]));
+      if (listed.size !== intlIds.size || [...intlIds].some((id) => !listed.has(id))) fail.push(`${tp} lists ${[...listed].join(', ') || 'nothing'}, not exactly ${[...intlIds].join(', ')}`);
+    }
+    if (!/href="topics\/ai-tech-cyber\/"/.test(text.get('index.html') || '')) fail.push('the home does not link to the AI, Tech and Cyber topic page');
+  } else {
+    for (const f of all) if (f.startsWith('topics/')) fail.push(`${f}: a topic page with no story outside Portugal`);
+    for (const f of htmlFiles) if (/href="(?:\.\.\/)*topics\//.test(text.get(f))) fail.push(`${f}: links a topic page, but there is no story outside Portugal`);
+  }
+}
+
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in
 // the body; facts_only, open_data (plus licence) and our_record references show name, link and dates only; a use
 // outside credited, facts_only, open_data, our_record fails; no quote anywhere (none is ruled for yet).

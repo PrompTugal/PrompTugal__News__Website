@@ -95,14 +95,27 @@ const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 const fmtShort = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${Number(m[3])} ${SHORT[Number(m[2]) - 1]} ${m[1]}` : esc(d); };
 const timeShort = (d) => `<time datetime="${esc(d)}">${fmtShort(d)}</time>`;
 const cardDate = (s) => (s.news_date ? `${s.news_date_kind && s.news_date_kind !== 'published' ? `${esc(NEWS_KIND_WORDS[s.news_date_kind] || s.news_date_kind)} ` : ''}${timeShort(s.news_date)}` : timeShort(s.date));
-const colourOf = (s) => COLOURS[(s.regions || [s.region])[0]] || '';
+// "AI, Tech and Cyber" (Dinis chose option A, 3 Dec 2026; design/topics/, cl-6.website.designer 392cf30): stories
+// outside Portugal carry a neutral slate bar, not a region colour, and the kicker "International · <body>", where the
+// body is the bracketed short name of the first credited (else first linked) reference, or its whole name.
+export const TOPIC = { slug: 'ai-tech-cyber', name: 'AI, Tech and Cyber', colour: '#3d4452' };
+const isIntl = (s) => s.town === 'international';
+const intlBody = (s) => {
+  const refs = (s.sources || []).filter((x) => x.url && x.name && x.use !== 'our_record');
+  const r = refs.find((x) => x.use === 'credited') || refs[0];
+  if (!r) return '';
+  const m = /\(([^()]{1,30})\)\s*$/.exec(r.name);
+  return m ? m[1] : r.name;
+};
+const intlLabel = (s) => { const b = intlBody(s); return `${esc(s.region)}${b ? ` · ${esc(b)}` : ''}`; };
+const colourOf = (s) => (isIntl(s) ? TOPIC.colour : COLOURS[(s.regions || [s.region])[0]] || '');
 const cvar = (s) => (colourOf(s) ? ` style="--c:${colourOf(s)}"` : '');
 // "Region · Town"; a story over several regions, or a regional one, is labelled by its regions; national is Portugal.
 export const whereLabel = (s) => {
   const regs = s.regions || [s.region];
   if (s.town === 'regional' || regs.length > 1) return regs.map(esc).join(' · ');
   if (s.town === 'national') return esc(townName('national'));
-  if (s.town === 'international') return esc(s.region);
+  if (s.town === 'international') return intlLabel(s);
   return `${esc(s.region)} · ${esc(townName(s.town))}`;
 };
 // "from A, B and N more": the distinct names of a story's references, leaving out our own data record (designer,
@@ -152,6 +165,26 @@ const nStories = (n) => `${n} stor${n === 1 ? 'y' : 'ies'}`;
 
 // The home (design v3.4). The site rebuilds only on a push (Dinis, 3 Dec), so "this week" is the week of the last
 // build: the heading names that week and the page says when it was built.
+// The "AI, Tech and Cyber" panel under a week's Portuguese stories (design/topics/home-option-a-block.html): only when
+// the week has such items; the heading links the topic page.
+function atcPanel(items, up, weekId) {
+  if (!items || !items.length) return '';
+  return `<aside class="atc" aria-labelledby="atc-${esc(weekId)}"><h3 id="atc-${esc(weekId)}"><a href="${up}topics/${TOPIC.slug}/">${TOPIC.name}</a></h3><p class="note">From outside Portugal, read for what it means here.</p><ul>${byNewsDesc(items).map((s) => `<li><span class="k">${intlLabel(s)}</span><a href="${storyLink(s, up)}">${esc(s.headline)}</a><span class="meta">${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''}</span></li>`).join('')}</ul></aside>`;
+}
+
+// The topic page /topics/ai-tech-cyber/ (design/topics/topic-ai-tech-cyber.html): every story outside Portugal, newest
+// first, grouped by ISO week; a week heading links its week page only where one exists. No map.
+export function topic(items) {
+  const up = '../../';
+  const groups = new Map();
+  for (const s of byNewsDesc(items)) (groups.get(s.week) || groups.set(s.week, []).get(s.week)).push(s);
+  const weeksHtml = [...groups.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([id, list]) => `<section class="wk"><h2 class="wkh">${list[0].weekPage !== false ? `<a href="${up}weeks/${id}/">Week ${Number(id.slice(-2))}</a>` : `Week ${Number(id.slice(-2))}`} <span class="n">${weekSpan(id)}</span></h2><div class="grid">${list.map((s) => storyCard(s, up)).join('')}</div></section>`).join('\n');
+  return `<header class="ph"><div><p class="where" style="--c:${TOPIC.colour}">Topic</p><h1>${TOPIC.name}</h1>
+<p class="standfirst">Advisories and guidance from outside Portugal, read for what they mean here. Newest first; no map, because these stories are not about a Portuguese town.</p>
+<p class="meta">${headMeta(items)}</p></div></header>
+${weeksHtml}`;
+}
+
 export function home({ thisWeek, lead, earlierWeeks, panel, map, caption, poster, builtOn }) {
   const rest = thisWeek.stories.filter((s) => s !== lead);
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
@@ -161,8 +194,8 @@ ${lead ? storyCard(lead, '', { lead: true }) : `<p>No stories yet this week. Las
 <p class="meta">Updated ${time(builtOn)}.</p>
 </div>
 ${showreel(poster)}
-<div class="rest">${rest.length ? `<div class="grid">${rest.map((s) => storyCard(s, '')).join('')}</div>` : ''}
-${earlierWeeks.length ? `<h2 class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<section class="wk"><h3><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul>${w.stories.map((s) => `<li><span class="where"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a></li>`).join('')}</ul></section>`).join('')}` : ''}
+<div class="rest">${rest.length ? `<div class="grid">${rest.map((s) => storyCard(s, '')).join('')}</div>` : ''}${atcPanel(thisWeek.atc, '', thisWeek.id)}
+${earlierWeeks.length ? `<h2 class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<section class="wk"><h3><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul>${w.stories.map((s) => `<li><span class="where"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a></li>`).join('')}</ul>${atcPanel(w.atc, '', w.id)}</section>`).join('')}` : ''}
 <p class="meta"><a href="weeks/">Every week</a></p>
 <h2 class="sec">Connecting the dots</h2>
 <div class="mapwrap"><figure style="margin:0">${map}
@@ -185,7 +218,7 @@ const whereLinks = (s, up) => {
   const regs = s.regions || [s.region];
   if (s.town === 'regional' || regs.length > 1) return regs.map(reg).join(' · ');
   if (s.town === 'national') return esc(townName('national'));
-  if (s.town === 'international') return esc(s.region);
+  if (s.town === 'international') return intlLabel(s);
   return `${reg(s.region)} · <a href="${townLink(s.town, up)}">${esc(townName(s.town))}</a>`;
 };
 const fmtMonthShort = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? `${SHORT[Number(m[2]) - 1]} ${m[1]}` : esc(ym); };
@@ -199,7 +232,7 @@ export function story(s, connected, more) {
 <p class="where"${cvar(s)}>${whereLinks(s, up)}</p>
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta byline">${cardDate(s)}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>
+<p class="meta byline">${cardDate(s)}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>
 <div class="body">
 ${paras(s.body)}
 </div>
@@ -233,7 +266,7 @@ export function week(w, older, newer) {
 <h1>Week ${Number(w.id.slice(-2))}</h1><p class="meta">${weekSpan(w.id)} · ${nStories(st.length)}</p></div></header>
 ${nav}
 ${st.length ? storyCard(st[0], up, { lead: true }) : ''}
-${st.length > 1 ? `<div class="grid">${st.slice(1).map((x) => storyCard(x, up)).join('')}</div>` : ''}
+${st.length > 1 ? `<div class="grid">${st.slice(1).map((x) => storyCard(x, up)).join('')}</div>` : ''}${atcPanel(w.atc, up, w.id)}
 ${nav}`
 }
 
