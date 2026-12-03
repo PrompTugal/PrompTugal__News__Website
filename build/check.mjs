@@ -134,10 +134,13 @@ const VIA_SPAN = /<span class="via">via [\p{L}\p{N}][\p{L}\p{N} .()-]{0,39}<\/sp
 // A licence (Editor 9fe3e32): its name, optionally linked; any link inside span.licence or span.rights must be a
 // https://creativecommons.org/ deed, on every page.
 const CC_HREF = /^https:\/\/creativecommons\.org\/[A-Za-z0-9._\/-]*$/;
+// The one other licence deed allowed, exactly (OGL v3.0), with the same place rules as the Creative Commons deeds.
+const OGL_V3 = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
+const LICENCE_HREF = (h) => CC_HREF.test(h) || h === OGL_V3;
 const LICENCE_SPAN = /<span class="licence">\((?:<a href="[^"]*" rel="license noopener">[^<]*<\/a>|[^<]*)\)<\/span>/;
 const RIGHTS_SPAN = /<span class="rights">(?:[^<]|<a href="[^"]*" rel="license noopener">[^<]*<\/a>)*<\/span>/;
 for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:licence|rights)">[\s\S]*?<\/span>/g)) {
-  for (const [, h] of span.matchAll(/href="([^"]*)"/g)) if (!CC_HREF.test(h)) fail.push(`${f}: a licence or rights link that is not a creativecommons.org deed: ${h}`);
+  for (const [, h] of span.matchAll(/href="([^"]*)"/g)) if (!LICENCE_HREF(h)) fail.push(`${f}: a licence or rights link that is neither a creativecommons.org deed nor the OGL v3.0 deed: ${h}`);
   if (!t.slice(0, t.indexOf(span)).includes('<section class="references"') || t.indexOf('</section>', t.indexOf('<section class="references"')) < t.indexOf(span)) fail.push(`${f}: a licence or rights note outside References`);
 }
 
@@ -150,7 +153,7 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
   else {
     if (!/href="(?:\.\/)?sources\/"/.test(text.get('index.html') || '')) fail.push('the home does not link to /sources/');
     if (!/href="\.\.\/sources\/"/.test(text.get('about/index.html') || '')) fail.push('/about/ does not link to /sources/');
-    for (const [, h] of t.replace(SITES_BAR, '').matchAll(/<a\b[^>]*?\bhref="([^"]*)"/g)) if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(h) && !CC_HREF.test(h)) fail.push(`${f}: an outbound link that is not a creativecommons.org deed: ${h}`);
+    for (const [, h] of t.replace(SITES_BAR, '').matchAll(/<a\b[^>]*?\bhref="([^"]*)"/g)) if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(h) && !LICENCE_HREF(h)) fail.push(`${f}: an outbound link that is not a licence deed: ${h}`);
     const kept = (k) => {
       const p = m.pins[k], file = join(root, '.build', 'content', `${p.sha256}.json`);
       if (!existsSync(file)) { fail.push(`/sources/: no kept copy of the ${k} pin to recount from`); return null; }

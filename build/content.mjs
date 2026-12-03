@@ -72,6 +72,9 @@ export const NEWS_KINDS = new Set(['published', 'dataset updated', 'first read']
 export const VIA = /^[\p{L}\p{N}][\p{L}\p{N} .()-]{0,39}$/u;
 // A licence link (Editor 9fe3e32) may only be a Creative Commons deed; the gate keeps the same rule.
 export const CC_URL = /^https:\/\/creativecommons\.org\/[A-Za-z0-9._\/-]*$/;
+// One other licence deed, exactly (cl-6.website and cl-6.security, 3 Dec: OGL v3.0 asks for a link to the licence).
+export const OGL_V3 = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
+export const isLicenceUrl = (u) => typeof u === 'string' && (CC_URL.test(u) || u === OGL_V3);
 export const DATE_LABELS = {
   feed_pubdate: 'Published', contract_published: 'Contract published', latest_contract_published: 'Latest contract published',
   reference_period_end: 'Period ending', read: 'Read', dataset_modified: 'Dataset updated', sitemap_lastmod: 'Last modified',
@@ -161,7 +164,7 @@ export function checkStories(doc, towns = null) {
       if (x.source_updated != null && !DATE.test(x.source_updated)) errors.push(`${where}: reference ${x.name} source_updated is not YYYY-MM-DD`);
       // via (Editor b0941b7): the portal a reference was reached through, e.g. "dados.gov.pt"; a plain short name only.
       if (x.via != null && !(typeof x.via === 'string' && VIA.test(x.via))) errors.push(`${where}: reference ${x.name} via is not a plain short name: ${JSON.stringify(x.via)}`);
-      if (x.licence_url != null && !(typeof x.licence_url === 'string' && CC_URL.test(x.licence_url))) errors.push(`${where}: reference ${x.name} licence_url is not a https://creativecommons.org/ deed: ${JSON.stringify(x.licence_url)}`);
+      if (x.licence_url != null && !isLicenceUrl(x.licence_url)) errors.push(`${where}: reference ${x.name} licence_url is neither a https://creativecommons.org/ deed nor the OGL v3.0 deed: ${JSON.stringify(x.licence_url)}`);
       if (x.licence_url != null && !(typeof x.licence === 'string' && x.licence.trim())) errors.push(`${where}: reference ${x.name} has a licence_url but no licence name`);
       if (x.rights_note != null && !(typeof x.rights_note === 'string' && x.rights_note.trim() && x.rights_note.length <= 400)) errors.push(`${where}: reference ${x.name} rights_note is not a string of at most 400 characters`);
     }
