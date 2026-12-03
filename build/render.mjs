@@ -95,9 +95,10 @@ export const whereLabel = (s) => {
   if (s.town === 'national') return esc(townName('national'));
   return `${esc(s.region)} · ${esc(townName(s.town))}`;
 };
-// "from A, B and N more": the distinct names of a story's references (our own record reads "Our record").
+// "from A, B and N more": the distinct names of a story's references, leaving out our own data record (designer,
+// on Editor 0547472, whose reference names are reader-facing).
 const fromNames = (s) => {
-  const names = [...new Set((s.sources || []).map((x) => (x.use === 'our_record' ? 'Our record' : x.name)).filter(Boolean))];
+  const names = [...new Set((s.sources || []).filter((x) => x.use !== 'our_record').map((x) => x.name).filter(Boolean))];
   return names.length > 2 ? `${names.slice(0, 2).map(esc).join(', ')} and ${names.length - 2} more` : names.map(esc).join(', ');
 };
 const refCount = (s) => { const n = (s.sources || []).filter((x) => x.url).length; return `${n} reference${n === 1 ? '' : 's'}`; };
@@ -106,7 +107,7 @@ export function storyCard(s, up, { lead = false } = {}) {
   const h = lead ? 'h2' : 'h3';
   return `<article class="${lead ? 'lead' : 'card'}"${cvar(s)}><span class="where">${whereLabel(s)}</span>
 <${h}><a href="${storyLink(s, up)}">${esc(s.headline)}</a></${h}>
-${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}<p class="meta">${cardDate(s)} · from ${fromNames(s)} · ${refCount(s)}</p></article>`;
+${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}<p class="meta">${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p></article>`;
 }
 
 export function showreel(poster) {
