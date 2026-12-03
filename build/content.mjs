@@ -96,6 +96,7 @@ export function checkStories(doc, towns = null) {
       const c = rightsClass(x.rights);
       if (c === 'C' || c === 'D') errors.push(`${where}: relies on a class ${c} source (${x.name})`);
       if (!USES.has(x.use)) errors.push(`${where}: source ${x.name} has a use the site does not know: ${x.use}`);
+      if (x.url && !(DATE.test(x.date || '') && DATE.test(x.date_read || ''))) errors.push(`${where}: reference ${x.name} lacks its published date or its read date`);
     }
     for (const p of (s.keys && s.keys.places) || []) if (!ID.test(p)) errors.push(`${where}: keys.places has a non-slug ${p}`);
     if (towns) {
@@ -103,6 +104,7 @@ export function checkStories(doc, towns = null) {
       if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
       else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
     }
+    if (/https?:\/\/|www\.[a-z0-9-]+\.[a-z]/i.test(s.body || '') || /<a\b/i.test(s.body || '')) errors.push(`${where}: the body holds a link or a web address (links belong in References)`);
     if (Array.isArray(s.quotes) && s.quotes.length) errors.push(`${where}: has quotes; their shape is not agreed yet, so the site renders none (ask cl-6.website)`);
     if (sources.some((x) => x.use === 'credited') && !(typeof s.credit === 'string' && s.credit.trim())) errors.push(`${where}: a credited reference needs a credit line`);
   }

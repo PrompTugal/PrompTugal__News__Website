@@ -74,11 +74,11 @@ export function showreel(poster) {
 
 export function home({ thisWeek, lead, earlierWeeks, towns, regions, poster }) {
   const rest = thisWeek.stories.filter((s) => s !== lead);
-  return `${showreel(poster)}
-<section aria-labelledby="this-week"><h2 id="this-week">This week so far</h2>
+  return `<section aria-labelledby="this-week"><h2 id="this-week">This week so far</h2>
 <p class="meta">${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">${esc(weekLabel(thisWeek.id))}</a>` : esc(weekLabel(thisWeek.id))}</p>
-${thisWeek.stories.length ? `${lead ? storyCard(lead, '', { lead: true }) : ''}
-${rest.map((s) => storyCard(s, '')).join('\n')}` : '<p>Nothing new yet this week.</p>'}
+<div class="lead-row">${lead ? storyCard(lead, '', { lead: true }) : `<p>${thisWeek.stories.length ? '' : 'Nothing new yet this week.'}</p>`}
+${showreel(poster)}</div>
+${rest.map((s) => storyCard(s, '')).join('\n')}
 </section>
 ${earlierWeeks.map((w) => `<section class="week" aria-labelledby="w-${w.id}"><h2 id="w-${w.id}"><a href="weeks/${w.id}/">${esc(weekLabel(w.id))}</a></h2>
 ${w.stories.map((s) => storyCard(s, '')).join('\n')}
@@ -105,7 +105,7 @@ ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
 ${s.published_by_us ? `<p class="meta">Published by PrompTugal.news on ${time(s.published_by_us)}.</p>` : ''}
 <section class="references" aria-labelledby="refs"><h2 id="refs">References</h2>
 <ol>
-${refs.map((x) => `<li><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.name || x.url)}</a>${x.claim ? `: ${esc(x.claim)}` : ''}<br>
+${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.name || x.url)}</a>${x.claim && x.use !== 'facts_only' ? `: ${esc(x.claim)}` : ''}<br>
 <span class="meta">${x.date ? `Published ${time(x.date)}` : 'Publication date not given'}${x.date_read ? ` · read ${time(x.date_read)}` : ''}</span></li>`).join('\n')}
 </ol>
 </section>

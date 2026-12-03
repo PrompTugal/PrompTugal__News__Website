@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { loadPinned, checkStories, fromArticles, isoWeek, reads } from './content.mjs';
 import * as R from './render.mjs';
 
@@ -81,7 +82,9 @@ const html = (rel, depth, title, body, desc) => write(rel, R.page({ title, depth
 const posterFile = join(root, 'build', 'assets', 'showreel-poster.jpg');
 let poster = null;
 if (existsSync(posterFile)) {
-  const meta = JSON.parse(readFileSync(posterFile.replace(/\.jpg$/, '.json'), 'utf8')); // { width, height }
+  const meta = JSON.parse(readFileSync(posterFile.replace(/\.jpg$/, '.json'), 'utf8')); // { width, height, sha256, source, rights }
+  const got = createHash('sha256').update(readFileSync(posterFile)).digest('hex');
+  if (got !== meta.sha256) throw new Error(`showreel poster sha256 ${got} is not ${meta.sha256}`);
   mkdirSync(join(out, 'assets'), { recursive: true });
   copyFileSync(posterFile, join(out, 'assets', 'showreel-poster.jpg'));
   files.push('assets/showreel-poster.jpg');
