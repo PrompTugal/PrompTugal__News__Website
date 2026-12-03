@@ -110,3 +110,17 @@ svg .n{font-weight:400;fill:var(--ink2)}
 @media(max-width:639px){.tbl .cites{display:inline-block}.tbl .cites[open]{display:block}}
 .cov .none span[data-town]{font-weight:400}
 .covnote{margin-bottom:14px}
+/* sites bar (.ptsb): the PrompTugal.news family of sites, above the masthead on every page */
+.ptsb{background:#16171a;color:#eeebe3;font:13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.ptsb .in{max-width:1160px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;min-height:36px}
+.ptsb .wm{font-weight:600;letter-spacing:.01em;color:#eeebe3;white-space:nowrap;padding:8px 0}
+.ptsb .wm b{color:#f2b544;font-weight:800}.ptsb .wm i{font-style:italic}
+.ptsb .wm span{color:#b9b7b0;font-weight:400}
+.ptsb ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 4px}
+.ptsb a{display:inline-block;color:#d6d3cb;text-decoration:none;padding:8px 8px;border-bottom:2px solid transparent}
+.ptsb a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.ptsb a[aria-current]{color:#fff;font-weight:600;border-bottom-color:#f2b544}
+.ptsb a:focus-visible{outline:3px solid #8ab4ff;outline-offset:-3px;border-radius:2px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ptsb{background:#000;border-bottom:1px solid #2c2f35}}
+:root[data-theme=dark] .ptsb{background:#000;border-bottom:1px solid #2c2f35}
+@media(max-width:520px){.ptsb .in{gap:0 10px}.ptsb .wm{padding:8px 0 0;flex-basis:100%}.ptsb ul{margin-left:-8px}}

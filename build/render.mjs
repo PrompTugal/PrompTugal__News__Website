@@ -36,6 +36,11 @@ const csp = ({ script, base }) => [
 // Page frame (design v3.4, design/pages): the same masthead and footer on every page. The nav marks the current
 // section with aria-current; the home passes the "layout" grid, story pages their own column.
 const NAV = [['', 'This week', 'home'], ['regions/', 'Regions', 'regions'], ['weeks/', 'Weeks', 'weeks'], ['about/', 'About', 'about']];
+// The PrompTugal.news sites bar (Dinis, 3 Dec 2026 12:16Z; design/sitesbar/ptsb.html, cl-6.website.designer 30b3a51):
+// first in the body after the skip link, on every page. News is this site (relative home; aria-current marks the
+// site, not the page); the other four are fixed links the gate allows only here. Plain links: no script, no previews.
+const SITES = [['https://data.promptugal.news/', 'Data'], ['https://weather.promptugal.news/', 'Weather'], ['https://videos.promptugal.news/', 'Videos'], ['https://civic.promptugal.news/', 'Civic']];
+const sitesBar = (up) => `<nav class="ptsb" aria-label="The PrompTugal.news sites"><div class="in"><span class="wm">Promp<b>T</b><i>ugal</i>.news <span>sites</span></span><ul><li><a href="${up || './'}" aria-current="true">News</a></li>${SITES.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul></div></nav>`;
 export function page({ title, depth, body, css, desc = '', base = '', script = '', mainClass = '', section = '' }) {
   const up = '../'.repeat(depth);
   return `<!doctype html>
@@ -50,6 +55,7 @@ ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}<link rel="al
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
+${sitesBar(up)}
 <div class="w">
 <header class="mast"><a class="brand" href="${up || './'}">PrompTugal.news</a>
 <nav aria-label="Site">${NAV.map(([href, label, key]) => `<a href="${up}${href || (up ? '' : './')}"${key === section ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav></header>
