@@ -282,14 +282,15 @@ export const about = (pin) => `<article class="prose"><h1>About PrompTugal.news<
 <p>Our reader, the client <code>PrompTugalReader/0.1</code>, is described on <a href="reader/">About our reader</a>.</p>
 <p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p></article>`;
 
-// About our reader (P62): only what is applied now: dados.gov.pt, and Wikidata (P62, abp v1.7.144); Wikipedia waits
-// for its own grant. The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one
+// About our reader: only what is applied now: dados.gov.pt, Wikidata (P62, abp v1.7.144) and Wikipedia pt and en
+// (P67, in its scope). The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one
 // outbound link the gate allows on this page.
 export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 export const aboutReader = () => `<article class="prose"><h1>About our reader</h1>
 <p class="standfirst">The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
 <p>It reads dados.gov.pt: one request at a time, at least 2 seconds apart, stopping at any refusal. It reads each item once, then only changes.</p>
 <p>It reads Wikidata's entity data (Special:EntityData), one request at a time, at least 10 seconds apart, plus about eight searches of Wikidata's API to find each municipality's item, and keeps up to date from Wikidata's incremental dumps, recording each item's revision id.</p>
+<p>It reads the opening section of Portuguese and English Wikipedia articles as plain text, plus a check of each page's basic details, finding articles only through Wikidata's links; one request at a time, at least 30 seconds apart on each wiki. Wikipedia text is under CC BY-SA 4.0, and we credit it wherever we use it.</p>
 <p>To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. There is no email address. Issues there are public: please do not post private details.</p></article>`;
 
 export const privacy = () => `<article class="prose"><h1>Privacy</h1>
