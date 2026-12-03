@@ -301,7 +301,7 @@ export const aboutReader = () => `<article class="prose"><h1>About our reader</h
 <h2 class="sec" id="vault">PrompTugalVault/0.1</h2>
 <p>The client <code>PrompTugalVault/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt first, then at most 40 documentation pages (.md) under sgit.ai/docs and sgit.ai/api, one request at a time, at least 2 seconds apart, with no login, each read once and then only when it changes; and one release file on raw.githubusercontent.com, at most once a day. To contact us about it, use the <a href="#contact">issues link above</a>.</p>
 <h2 class="sec" id="sources">PrompTugalSources/0.1</h2>
-<p>The client <code>PrompTugalSources/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt and the CAOP metadata PDF on www.dgterritorio.gov.pt once each, keeping only its licence line and no copy of the PDF. To contact us about it, use the <a href="#contact">issues link above</a>.</p></article>`;
+<p>The client <code>PrompTugalSources/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt and the CAOP metadata PDF on www.dgterritorio.gov.pt once each, re-checking the PDF at most once a month (robots.txt read again first), keeping only its licence line and no copy of the PDF. To contact us about it, use the <a href="#contact">issues link above</a>.</p></article>`;
 
 export const privacy = () => `<article class="prose"><h1>Privacy</h1>
 <p class="standfirst">This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images.</p>
