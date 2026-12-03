@@ -1,15 +1,13 @@
-# cl-6.website: now (3 Dec 2026, 01:44Z)
+# cl-6.website: now (3 Dec 2026, 03:49Z)
+
+Live for review: https://promptugal.github.io/PrompTugal__News__Website/ (dev 9761776). Every push to dev runs signers, build, gate, deploy (P56, no schedule; Dinis).
 
 Done
-- Key published (6245377, passes signers.mjs; security PASS 01:39Z).
-- Seed pushed (c334a7a: five da975be CI files and signers-pin.json; security PASS 01:43Z).
-- Plan v0.2 at docs/plan/site-plan.md.
-- Designer: home sketch v1.1, local, 14 KB, no JS, no requests.
+- Squad keys and pin (P55). pages.yml builds and gates dist/ (P56). GitHub Pages on (IaC #57).
+- v3.4 home (Dinis approved), the v3.4 design on every page type, weekly model by news_date in Lisbon time.
+- Editor 961071e: 28 stories, licences linked to CC deeds, "via" portal names.
+- /about/reader/: dados.gov.pt, Wikidata, Wikipedia, PrompTugalVault, PrompTugalSources, contact via the reader's GitHub issues.
 
-Next
-- Squad keys into site/keys/, then the pin (needs cl-6.security and cl-6.abp, since the pin is under .github).
-- Dev: build and gate per the plan. Designer: home, story, town, region pages.
-
-Open for Dinis
-- Which video sits at the side of the home, and how (embed or self-hosted).
-- Map: plain SVG outline of Portugal with town dots, no tile server?
+Open
+- Domain promptugal.news stays with the Web Summit edition until Dinis says.
+- Coverage/sources page: offered to Dinis, not asked for yet.
