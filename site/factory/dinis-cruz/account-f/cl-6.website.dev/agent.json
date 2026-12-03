@@ -1,0 +1,16 @@
+{
+  "agent": "cl-6.website.dev@PrompTugal.dinis",
+  "short_name": "cl-6.website.dev",
+  "role": "developer of the PrompTugal.news static site: build, gate and pages in this repository, dev branch only",
+  "session": "https://claude.ai/code/session_016CrbJNKnbndw5U5FoF2kYE",
+  "started_by": "cl-6.maestro, at Dinis Cruz's word",
+  "lead": "cl-6.website@PrompTugal.dinis",
+  "repository": "PrompTugal/PrompTugal__News__Website",
+  "branch": "dev",
+  "key": "site/keys/cl-6.website.dev.json",
+  "fingerprints": {
+    "signing": "d8f410c31b3263df",
+    "encryption": "375f4d1c7efaae0e"
+  },
+  "policy": "cl-6.abp v1.7.96"
+}
