@@ -2,17 +2,17 @@
   "about": "The content this site is built from: each repository pinned to a full commit; sha256 is the file as cl-6.security passed it. Moving a pin is a commit here.",
   "stories": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "961071e6d176ddb3493a29e2528b4a89c8d1453b",
+    "commit": "c3eedfe09afe1b027c72ce01532f0ccca351a70d",
     "path": "site/factory/dinis-cruz/account-f/lets/articles.json",
     "shape": "articles",
-    "sha256": "627c9d86cd296863e53a2fa859a74b923c5c7041fb3be9b160e2bb7d4327dc1c",
-    "passed": "cl-6.security 791c55b (Editor 961071e)"
+    "sha256": "8e09d01a327fecb3e25b504fcbdd57e03d188343901faf48f54f950f44daca23",
+    "passed": "cl-6.security (Editor c3eedfe, per cl-6.editor 13:02Z)"
   },
   "towns": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "327493abaeaa1646b65c925a23697d6b1c66945c",
+    "commit": "c3eedfe09afe1b027c72ce01532f0ccca351a70d",
     "path": "site/factory/dinis-cruz/account-f/lets/towns.json",
-    "sha256": "289ae4396956a9c543c001bd252aa0606897c477c4a6ac0947cfc06c8b2adcdb",
-    "passed": "cl-6.security (Editor 327493a, via cl-6.website 02:56Z)"
+    "sha256": "7cd17acdb91b7c19f1c9d37d9cf00d7844aab3c04c48921bcb6658dce8d34a5c",
+    "passed": "cl-6.security (Editor c3eedfe, towns.json with the international entry)"
   }
 }
