@@ -11,6 +11,8 @@ const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+// Every content read, for the manifest: the gate refuses any that is not at a full commit with a passed sha256.
+export const reads = [];
 export async function loadPinned(pin, { root, contentDir }) {
   if (!pin || !REPO.test(pin.repo || '')) throw new Error(`content.lock.json: bad repo ${JSON.stringify(pin && pin.repo)}`);
   if (!SHA.test(pin.commit || '')) throw new Error(`content.lock.json: ${pin.repo} must be pinned to a full 40-hex commit`);
@@ -34,6 +36,7 @@ export async function loadPinned(pin, { root, contentDir }) {
   // A pin may carry the sha256 of the file's bytes as cl-6.security passed it; a mismatch fails the build.
   const sha = createHash('sha256').update(text, 'utf8').digest('hex');
   if (pin.sha256 !== undefined && pin.sha256 !== sha) throw new Error(`${pin.repo} ${pin.commit.slice(0, 7)} ${pin.path}: sha256 ${sha} is not the passed ${pin.sha256}`);
+  reads.push({ repo: pin.repo, commit: pin.commit, path: pin.path, from: contentDir ? 'git' : 'raw.githubusercontent.com', sha256: sha, passed_sha256: pin.sha256 ?? null });
   if (pin.sha256 === undefined) console.warn(`note: ${pin.path} at ${pin.commit.slice(0, 7)} has no sha256 in content.lock.json (not yet passed by cl-6.security); read ${sha}`);
   return JSON.parse(text);
 }

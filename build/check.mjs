@@ -1,5 +1,5 @@
 // The gate: node build/check.mjs [--out dist]. Run once after the build, the same locally and in CI.
-// Fails (exit 1) on: a held story anywhere in the output; a broken internal link; a page without a title; a ready
+// Fails (exit 1) on: a content read not at a full 40-hex commit with the sha256 cl-6.security passed; a held story anywhere in the output; a broken internal link; a page without a title; a ready
 // story without a References block holding a source link; an outbound link outside a References block; any
 // third-party script, style, image or frame (save the showreel's one pinned tap handler on the home); a page without
 // a Content-Security-Policy; a page more than two clicks from the home; a home over 100 KB; key material in the
@@ -25,7 +25,19 @@ const SHOWREEL_SCRIPT_SHA256 = 'f3ef3d336f8f058f778832b0cc1e6e33ec730bf07f01a722
 const SHOWREEL_FRAME = 'https://www.youtube-nocookie.com/embed/7il8pK2gzaw?rel=0';
 const SHOWREEL_LINK = 'https://www.youtube.com/watch?v=7il8pK2gzaw';
 if (!(m.duration_ms <= MAX_MS)) fail.push(`build took ${m.duration_ms} ms, over ${MAX_MS}`);
-for (const [k, pin] of Object.entries(m.pins)) if (pin && typeof pin === 'object' && !Array.isArray(pin) && !/^[0-9a-f]{40}$/.test(pin.commit || '')) fail.push(`pin ${k} is not a full commit`);
+// Content: every pin, and every read the build made, is at a full 40-hex commit with the sha256 cl-6.security passed.
+const HEX40 = /^[0-9a-f]{40}$/, HEX64 = /^[0-9a-f]{64}$/;
+for (const [k, pin] of Object.entries(m.pins)) {
+  if (!pin || typeof pin !== 'object' || Array.isArray(pin)) continue;
+  if (!HEX40.test(pin.commit || '')) fail.push(`pin ${k} is not a full 40-hex commit`);
+  if (!HEX64.test(pin.sha256 || '')) fail.push(`pin ${k} has no passed sha256`);
+}
+if (!Array.isArray(m.reads) || !m.reads.length) fail.push('the manifest lists no content reads');
+for (const r of m.reads || []) {
+  if (!HEX40.test(r.commit || '')) fail.push(`content read ${r.path} is not at a full 40-hex commit`);
+  if (!HEX64.test(r.passed_sha256 || '') || r.sha256 !== r.passed_sha256) fail.push(`content read ${r.path} at ${String(r.commit).slice(0, 7)} is not the sha256 security passed`);
+  if (!Object.values(m.pins).some((p) => p && p.repo === r.repo && p.commit === r.commit && p.path === r.path)) fail.push(`content read ${r.path} is not in content.lock.json`);
+}
 
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
 const all = walk(out).map((f) => f.slice(out.length + 1).split('\\').join('/'));

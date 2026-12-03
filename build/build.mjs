@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPinned, checkStories, fromArticles, isoWeek } from './content.mjs';
+import { loadPinned, checkStories, fromArticles, isoWeek, reads } from './content.mjs';
 import * as R from './render.mjs';
 
 const t0 = Date.now();
@@ -97,7 +97,7 @@ write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
 
 const manifest = {
   built_at: new Date().toISOString(), duration_ms: Date.now() - t0, out: out.slice(root.length + 1), base,
-  pins: lock, ready: ready.map((s) => s.id), lead: lead && lead.id,
+  pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
   held: held.map((s) => ({ id: s.id, headline: s.headline })), files,
 };
 mkdirSync(join(root, '.build'), { recursive: true });
