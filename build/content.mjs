@@ -1,0 +1,70 @@
+// Loads the pinned content files named in content.lock.json and checks the stories contract (site plan v0.2, part b).
+// No dependencies. A file is read either from a local git checkout at the pinned commit (--content-dir) or from
+// raw.githubusercontent.com at the pinned commit, cached under .cache/ (a commit's file never changes).
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join, dirname } from 'node:path';
+
+const SHA = /^[0-9a-f]{40}$/;
+const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const ID = /^[a-z0-9][a-z0-9-]*$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function loadPinned(pin, { root, contentDir }) {
+  if (!pin || !REPO.test(pin.repo || '')) throw new Error(`content.lock.json: bad repo ${JSON.stringify(pin && pin.repo)}`);
+  if (!SHA.test(pin.commit || '')) throw new Error(`content.lock.json: ${pin.repo} must be pinned to a full 40-hex commit`);
+  if (!pin.path || pin.path.includes('..') || pin.path.startsWith('/')) throw new Error(`content.lock.json: bad path for ${pin.repo}`);
+  let text;
+  if (contentDir) {
+    const dir = join(contentDir, pin.repo.split('/')[1]);
+    text = execFileSync('git', ['-C', dir, 'show', `${pin.commit}:${pin.path}`], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  } else {
+    const cached = join(root, '.cache', pin.repo.replace('/', '__'), pin.commit, pin.path);
+    if (existsSync(cached)) text = readFileSync(cached, 'utf8');
+    else {
+      const url = `https://raw.githubusercontent.com/${pin.repo}/${pin.commit}/${pin.path}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`fetch ${url}: HTTP ${res.status}`);
+      text = await res.text();
+      mkdirSync(dirname(cached), { recursive: true });
+      writeFileSync(cached, text);
+    }
+  }
+  return JSON.parse(text);
+}
+
+// The rights class is the leading letter of a source's `rights` (e.g. "B", "B+", "A (CC BY)"); C and D may not carry a story.
+export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || '')) || [])[1] || null;
+
+export function checkStories(doc) {
+  const errors = [];
+  if (!doc || !Array.isArray(doc.stories)) throw new Error('stories.json: no stories array');
+  const ready = [], held = [];
+  const seen = new Set();
+  for (const s of doc.stories) {
+    if (seen.has(s.id)) errors.push(`story id ${s.id} appears twice`);
+    seen.add(s.id);
+    (s.status === 'ready' ? ready : held).push(s);
+  }
+  for (const s of ready) {
+    const where = `ready story ${s.id}`;
+    for (const k of ['id', 'headline', 'body', 'region', 'town', 'date'])
+      if (typeof s[k] !== 'string' || !s[k].trim()) errors.push(`${where}: missing ${k}`);
+    if (s.id && !ID.test(s.id)) errors.push(`${where}: id is not a plain slug`);
+    if (s.town && !ID.test(s.town)) errors.push(`${where}: town is not a plain slug`);
+    if (s.date && !DATE.test(s.date)) errors.push(`${where}: date is not YYYY-MM-DD`);
+    const sources = Array.isArray(s.sources) ? s.sources : [];
+    if (!sources.some((x) => x && x.url && x.rights)) errors.push(`${where}: no source with a url and a rights value`);
+    for (const x of sources) {
+      if (x.url && !/^https?:\/\/[^\s"'<>]+$/.test(x.url)) errors.push(`${where}: source url is not http(s): ${x.url}`);
+      const c = rightsClass(x.rights);
+      if (c === 'C' || c === 'D') errors.push(`${where}: relies on a class ${c} source (${x.name})`);
+    }
+    for (const p of (s.keys && s.keys.places) || []) if (!ID.test(p)) errors.push(`${where}: keys.places has a non-slug ${p}`);
+  }
+  if (errors.length) throw new Error('stories contract:\n  ' + errors.join('\n  '));
+  ready.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const leadId = doc.lead && doc.lead.id;
+  const lead = ready.find((s) => s.id === leadId) || ready[0] || null;
+  return { ready, held, lead };
+}

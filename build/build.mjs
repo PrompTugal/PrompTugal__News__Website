@@ -1,0 +1,82 @@
+// PrompTugal.news static build: node build/build.mjs [--out dist] [--content-dir DIR] [--base URL]
+// Reads only the files pinned in content.lock.json, renders the pages the site keeps (site plan v0.2), writes --out.
+// No dependencies. Writes .build/manifest.json (not published) for the gate, build/check.mjs.
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadPinned, checkStories } from './content.mjs';
+import * as R from './render.mjs';
+
+const t0 = Date.now();
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2), args = {};
+for (let i = 0; i < argv.length; i += 2) {
+  if (!/^--(out|base|content-dir)$/.test(argv[i]) || argv[i + 1] === undefined) throw new Error(`usage: node build/build.mjs [--out DIR] [--base URL] [--content-dir DIR]; got ${argv[i]}`);
+  args[argv[i].slice(2)] = argv[i + 1];
+}
+const out = resolve(root, args.out || 'dist');
+const base = (args.base || 'https://promptugal.github.io/PrompTugal__News__Website/').replace(/\/?$/, '/');
+const contentDir = args['content-dir'] ? resolve(args['content-dir']) : null;
+if (out === root || !out.startsWith(root + '/')) throw new Error(`--out must be a folder inside the repository: ${out}`);
+
+const lock = JSON.parse(readFileSync(join(root, 'content.lock.json'), 'utf8'));
+const doc = await loadPinned(lock.stories, { root, contentDir });
+const { ready, held, lead } = checkStories(doc);
+const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
+
+// Towns: a story's own town, and every town in its keys.places ("national" is not a town).
+const towns = new Map();
+const addTown = (id, s, own) => {
+  if (id === 'national') return;
+  const t = towns.get(id) || { id, region: null, stories: [] };
+  if (!t.stories.includes(s)) t.stories.push(s);
+  if (own && !t.region) t.region = s.region;
+  towns.set(id, t);
+};
+for (const s of ready) { addTown(s.town, s, true); for (const p of (s.keys && s.keys.places) || []) addTown(p, s, false); }
+const townList = [...towns.values()].sort((a, b) => a.id.localeCompare(b.id));
+for (const t of townList) t.stories.sort((a, b) => ready.indexOf(a) - ready.indexOf(b));
+
+const regions = new Map();
+for (const s of ready) {
+  const r = regions.get(s.region) || { name: s.region, slug: R.slug(s.region), stories: [], towns: [] };
+  r.stories.push(s);
+  if (!r.towns.includes(s.town)) r.towns.push(s.town);
+  regions.set(s.region, r);
+}
+const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+// Connected stories: other ready stories sharing an organisation, a place (not "national") or a dataset key.
+const keySet = (s) => new Set([...(s.keys?.orgs || []).map((k) => 'o:' + k), ...(s.keys?.places || []).filter((p) => p !== 'national').map((k) => 'p:' + k), ...(s.keys?.datasets || []).map((k) => 'd:' + k)]);
+const keys = new Map(ready.map((s) => [s, keySet(s)]));
+const connectedTo = (s) => ready.filter((o) => o !== s && [...keys.get(o)].some((k) => keys.get(s).has(k)));
+
+rmSync(out, { recursive: true, force: true });
+const files = [];
+const write = (rel, text) => { const f = join(out, rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); files.push(rel); };
+const html = (rel, depth, title, body, desc) => write(rel, R.page({ title, depth, body, css, desc }));
+
+html('index.html', 0, 'PrompTugal.news', R.home({ ready, lead, towns: townList, regions: regionList }), 'Technology and innovation in Portugal\'s towns and regions.');
+for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s)), s.standfirst);
+for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t));
+for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r));
+html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList));
+html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories));
+html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
+write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, body: R.notFound(base), css, base }));
+
+write('feed.json', JSON.stringify({
+  version: 'https://jsonfeed.org/version/1.1', title: 'PrompTugal.news', home_page_url: base, feed_url: base + 'feed.json', language: 'en-GB',
+  items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.date}T00:00:00Z`, tags: [s.region, R.townName(s.town)] })),
+}, null, 1) + '\n');
+const pages = files.filter((f) => f.endsWith('index.html')).map((f) => base + f.replace(/index\.html$/, ''));
+write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
+
+const manifest = {
+  built_at: new Date().toISOString(), duration_ms: Date.now() - t0, out: out.slice(root.length + 1), base,
+  pins: lock, ready: ready.map((s) => s.id), lead: lead && lead.id,
+  held: held.map((s) => ({ id: s.id, headline: s.headline })), files,
+};
+mkdirSync(join(root, '.build'), { recursive: true });
+writeFileSync(join(root, '.build', 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
+console.log(`built ${files.length} files (${ready.length} ready stories, ${held.length} held left out) into ${manifest.out}/ in ${manifest.duration_ms} ms`);
