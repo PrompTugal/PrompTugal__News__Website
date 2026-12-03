@@ -26,6 +26,14 @@ export function townCounts(ready, thisWeekId) {
 
 export function mapErrors(places, towns, counts) {
   const errors = [];
+  // places.json is ours, but its keys go into hrefs and its numbers into attributes: check their shape.
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  for (const [id, p] of Object.entries(places.positions)) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) errors.push(`map: position key ${JSON.stringify(id)} is not a plain slug`);
+    if (!num(p.x) || !num(p.y)) errors.push(`map: position for ${id} is not two numbers`);
+  }
+  for (const b of places.insets) if (![b.x, b.y, b.w, b.h].every(num)) errors.push(`map: inset ${b.label} is not four numbers`);
+  for (const [r, c] of Object.entries(places.region_colours)) if (!/^#[0-9a-f]{6}$/i.test(c)) errors.push(`map: colour for ${r} is not #rrggbb`);
   for (const [id, c] of counts) if (c.all && !places.positions[id]) errors.push(`map: town ${id} has ${c.all} stories but no position in build/map/places.json`);
   for (const id of Object.keys(places.positions)) {
     if (!towns[id] || !towns[id].name) errors.push(`map: position for ${id}, which is not a town in towns.json`);
