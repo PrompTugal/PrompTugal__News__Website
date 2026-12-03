@@ -26,6 +26,8 @@ const MAX_MS = 120_000, HOME_MAX = 100 * 1024;
 const SHOWREEL_SCRIPT_SHA256 = 'f3ef3d336f8f058f778832b0cc1e6e33ec730bf07f01a722da5aaff1bf7f9da6';
 const SHOWREEL_FRAME = 'https://www.youtube-nocookie.com/embed/7il8pK2gzaw?rel=0';
 const SHOWREEL_LINK = 'https://www.youtube.com/watch?v=7il8pK2gzaw';
+// The other: the reader's issue tracker, on /about/reader/ only (P62; repository public with issues on, per cl-6.reader).
+const READER_LINK = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 if (!(m.duration_ms <= MAX_MS)) fail.push(`build took ${m.duration_ms} ms, over ${MAX_MS}`);
 // Content: every pin, and every read the build made, is at a full 40-hex commit with the sha256 cl-6.security passed.
 const HEX40 = /^[0-9a-f]{40}$/, HEX64 = /^[0-9a-f]{64}$/;
@@ -102,6 +104,7 @@ for (const f of htmlFiles) {
   for (const [, h] of outside.matchAll(/<a\b[^>]*?\bhref="([^"]*)"/gi)) {
     const href = h.replace(/&amp;/g, '&');
     if (f === 'index.html' && href === SHOWREEL_LINK) continue;
+    if (f === 'about/reader/index.html' && href === READER_LINK) continue;
     if (isExternal(href) && !(baseHref && href.startsWith(m.base))) fail.push(`${f}: outbound link outside References: ${href}`);
   }
   const mine = [];

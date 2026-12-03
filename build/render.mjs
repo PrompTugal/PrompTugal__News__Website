@@ -224,10 +224,13 @@ export const about = (pin) => `<h1>About PrompTugal.news</h1>
 <p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p>`;
 
 // About our reader (P62): only what is applied now (dados.gov.pt; Wikimedia is added only when P62 is applied, in its
-// applied scope). No contact link yet (maestro's call); it is added in a later push.
+// applied scope). The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one
+// outbound link the gate allows on this page.
+export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 export const aboutReader = () => `<h1>About our reader</h1>
 <p>The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
-<p>It reads dados.gov.pt: one request at a time, at least 2 seconds apart, stopping at any refusal. It reads each item once, then only changes.</p>`;
+<p>It reads dados.gov.pt: one request at a time, at least 2 seconds apart, stopping at any refusal. It reads each item once, then only changes.</p>
+<p>To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. There is no email address. Issues there are public: please do not post private details.</p>`;
 
 export const privacy = () => `<h1>Privacy</h1>
 <p>This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images. It is served by GitHub Pages, which keeps its own server logs; we collect nothing beyond those.</p>
