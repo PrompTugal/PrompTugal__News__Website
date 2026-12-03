@@ -230,6 +230,7 @@ export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__R
 export const aboutReader = () => `<h1>About our reader</h1>
 <p>The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
 <p>It reads dados.gov.pt: one request at a time, at least 2 seconds apart, stopping at any refusal. It reads each item once, then only changes.</p>
+<p>It reads Wikidata's entity data (Special:EntityData), one request at a time, at least 10 seconds apart, and keeps up to date from Wikidata's incremental dumps, recording each item's revision id.</p>
 <p>To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. There is no email address. Issues there are public: please do not post private details.</p>`;
 
 export const privacy = () => `<h1>Privacy</h1>
