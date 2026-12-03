@@ -2,13 +2,13 @@
   "about": "The content this site is built from: each repository pinned to a full commit. Moving a pin is a commit here.",
   "stories": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "4592fc23d965fc02d36d7ff4c90ae0e20453364e",
+    "commit": "bdd87795a24497bd1e5a7e024da8db3855595af5",
     "path": "site/factory/dinis-cruz/account-f/lets/articles.json",
     "shape": "articles"
   },
   "towns": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "4592fc23d965fc02d36d7ff4c90ae0e20453364e",
+    "commit": "bdd87795a24497bd1e5a7e024da8db3855595af5",
     "path": "site/factory/dinis-cruz/account-f/lets/towns.json"
   }
 }

@@ -39,7 +39,8 @@ export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || ''
 // The Editor's lets/articles.json (one entry per signed-off article) mapped onto the story shape the site renders.
 // An article is built only when its machine field `publish` is exactly true (`status` is prose for people and is
 // ignored); its date is latest_source_date; its sources are its references; it carries no keys, so connected
-// stories are the ids its `connects` note names. Quotes: the build fails if any are filled in, until their shape
+// stories are the ids its `connects` note names; lead and order come from its `home` block (the lead falls back
+// to the first in order when it is missing or not for publishing). Quotes: the build fails if any are filled in, until their shape
 // is agreed with the Editor (and never with a facts_only reference). `path` is ignored.
 // A reference's `use`: absent (class B or better), facts_only (our words and a link: no title, text, quote or image),
 // or credited (journalistic use: the article's `credit` line must be shown). Anything else fails the build.
@@ -47,7 +48,9 @@ const USES = new Set([undefined, 'facts_only', 'credited']);
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
   return {
-    lead: doc.lead || null,
+    // The Editor's home block: home.lead leads, home.order orders every list.
+    lead: doc.home && doc.home.lead ? { id: doc.home.lead } : null,
+    order: doc.home && Array.isArray(doc.home.order) ? doc.home.order : null,
     stories: doc.articles.map((a) => ({
       id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
       date: a.latest_source_date, published_by_us: a.published_by_us,
@@ -97,6 +100,11 @@ export function checkStories(doc, towns = null) {
   }
   if (errors.length) throw new Error('stories contract:\n  ' + errors.join('\n  '));
   ready.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // The Editor's order, where given, comes first; anything it does not list follows, newest first.
+  if (Array.isArray(doc.order)) {
+    const rank = (x) => { const i = doc.order.indexOf(x.id); return i < 0 ? Infinity : i; };
+    ready.sort((a, b) => rank(a) - rank(b) || (rank(a) === Infinity ? ready.indexOf(a) - ready.indexOf(b) : 0));
+  }
   const leadId = doc.lead && doc.lead.id;
   const lead = ready.find((s) => s.id === leadId) || ready[0] || null;
   return { ready, held, lead };
