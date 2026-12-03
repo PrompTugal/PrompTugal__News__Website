@@ -1,0 +1,120 @@
+{
+  "about": "Map of the home page (design v3.4, cl-6.website.designer, approved by Dinis 3 Dec 2026). Positions are in the outline's coordinate system. No coordinate is invented: a town with no position here is not drawn, and a town with stories but no position fails the build.",
+  "viewBox": "-122 -20 542 840",
+  "outline": {
+    "d": "M72.9,48.9L115.8,10.0L164.0,-12.4L193.8,62.6L263.7,62.6L283.7,43.2L352.7,48.6L385.9,125.4L330.9,167.0L329.7,286.6L310.6,309.0L305.8,381.6L254.7,394.0L302.0,486.2L269.2,586.8L310.1,632.3L293.9,674.0L250.0,731.7L259.8,782.3L212.1,822.0L149.9,800.4L89.1,817.2L107.0,697.3L95.8,603.2L43.1,588.9L14.6,530.8L23.9,430.7L71.1,374.9L79.6,312.8L104.3,220.6L101.9,155.8L78.0,100.7L72.9,48.9Z",
+    "source": "dde6c26"
+  },
+  "insets": [
+    {
+      "label": "Madeira",
+      "x": -118,
+      "y": 640,
+      "w": 112,
+      "h": 80
+    },
+    {
+      "label": "Açores",
+      "x": -118,
+      "y": 732,
+      "w": 112,
+      "h": 80
+    }
+  ],
+  "sources": {
+    "dde6c26": "PrompTugal/PrompTugal__Agent__Designer dde6c26 site/factory/dinis-cruz/account-f/designs/2026-12-02-aggregator-home/pt-map-source.svg (outline: its path class \"pt\")",
+    "edition": "PrompTugal/PrompTugal__News__Website__WebSumit-Edition newsroom/build/aggregator/model.json, towns array (its braga and coimbra match dde6c26)",
+    "inset-madeira": "schematic inset, as dde6c26 variant 7; not to scale or position",
+    "inset-acores": "schematic inset, as dde6c26 variant 7; not to scale or position"
+  },
+  "positions": {
+    "braga": {
+      "x": 144.8,
+      "y": 99.5,
+      "source": "dde6c26"
+    },
+    "porto": {
+      "x": 122.9,
+      "y": 161.0,
+      "source": "dde6c26"
+    },
+    "aveiro": {
+      "x": 117.8,
+      "y": 239.2,
+      "source": "dde6c26"
+    },
+    "coimbra": {
+      "x": 144.5,
+      "y": 305.9,
+      "source": "dde6c26"
+    },
+    "evora": {
+      "x": 206.0,
+      "y": 556.4,
+      "source": "dde6c26"
+    },
+    "faro": {
+      "x": 202.9,
+      "y": 794.4,
+      "source": "dde6c26"
+    },
+    "lisboa": {
+      "x": 60.5,
+      "y": 533.3,
+      "source": "dde6c26"
+    },
+    "leiria": {
+      "x": 99.7,
+      "y": 376.6,
+      "source": "dde6c26"
+    },
+    "vila-real": {
+      "x": 225.4,
+      "y": 137.8,
+      "source": "dde6c26"
+    },
+    "viseu": {
+      "x": 205.6,
+      "y": 236.0,
+      "source": "dde6c26"
+    },
+    "loule": {
+      "x": 192.5,
+      "y": 776.1,
+      "source": "edition"
+    },
+    "covilha": {
+      "x": 253.4,
+      "y": 294.3,
+      "source": "edition"
+    },
+    "funchal": {
+      "x": -102,
+      "y": 690,
+      "source": "inset-madeira"
+    },
+    "ponta-delgada": {
+      "x": -102,
+      "y": 782,
+      "source": "inset-acores"
+    }
+  },
+  "region_colours": {
+    "Norte": "#2f6fb0",
+    "Centro": "#7a4fb5",
+    "Lisboa e Vale do Tejo": "#c0392b",
+    "Alentejo": "#b86e00",
+    "Algarve": "#1d8a6b",
+    "Madeira": "#b03a7a",
+    "Açores": "#2a8aa6"
+  },
+  "region_order": [
+    "Norte",
+    "Centro",
+    "Lisboa e Vale do Tejo",
+    "Alentejo",
+    "Algarve",
+    "Madeira",
+    "Açores"
+  ]
+}

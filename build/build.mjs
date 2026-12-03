@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { loadPinned, checkStories, fromArticles, isoWeek, reads } from './content.mjs';
 import * as R from './render.mjs';
+import { townCounts, mapErrors, mapSvg, MAP_CAPTION } from './map.mjs';
 
 const t0 = Date.now();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,6 +34,10 @@ R.setTowns(towns);
 R.setNoPageRegions([towns.national && towns.national.region].filter(Boolean));
 const { ready, held, lead } = checkStories(doc, towns);
 const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
+// The home map and region colours (design v3.4): positions with their sources, never invented.
+const places = JSON.parse(readFileSync(join(root, 'build', 'map', 'places.json'), 'utf8'));
+for (const [name, c] of Object.entries(places.region_colours)) if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`places.json: colour for ${name} is not #rrggbb`);
+R.setColours(places.region_colours);
 
 // Towns: every town a story is about (towns, its own first), named and placed in a region by towns.json.
 // "national" (Portugal as a whole) is a valid town for a story but gets no town page and no map dot.
@@ -44,6 +49,8 @@ const addTown = (id, s) => {
   townPages.set(id, t);
 };
 for (const s of ready) for (const id of s.towns || [s.town]) addTown(id, s);
+// Every town drawn on the map links to its page, so a town with a position but no story yet gets one ("No stories yet").
+for (const id of Object.keys(places.positions)) if (towns[id] && towns[id].name && !townPages.has(id)) townPages.set(id, { id, region: towns[id].region, stories: [] });
 const townList = [...townPages.values()].filter((t) => towns[t.id].name).sort((a, b) => R.townName(a.id).localeCompare(R.townName(b.id), 'pt'));
 for (const t of townList) t.stories.sort((a, b) => ready.indexOf(a) - ready.indexOf(b));
 
@@ -58,8 +65,9 @@ for (const s of ready) for (const name of (s.regions || [s.region]).filter((x) =
   regions.set(name, r);
 }
 // A region page lists every town that has a page and lies in that region (by towns.json).
-for (const r of regions.values()) r.towns = townList.filter((t) => t.region === r.name).map((t) => t.id);
+for (const r of regions.values()) r.towns = townList.filter((t) => t.region === r.name && t.stories.length).map((t) => t.id);
 const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.name));
+R.setRegionPages(regionList.map((r) => r.name));
 
 // Weeks: one page per ISO week of a story's date (latest_source_date), newest week first.
 const weeks = new Map();
@@ -73,6 +81,21 @@ const thisWeek = weeks.get(thisWeekId) || { id: thisWeekId, stories: [] };
 const homeLead = thisWeek.stories.find((s) => lead && s.id === lead.id)
   || [...thisWeek.stories].sort((a, b) => { const x = a.news_date || a.date, y = b.news_date || b.date; return x < y ? 1 : x > y ? -1 : 0; })[0] || null;
 const earlierWeeks = weekList.filter((w) => w.id !== thisWeekId);
+
+// Map and "The country by region" panel (design v3.4).
+const counts = townCounts(ready, thisWeekId);
+const mapProblems = mapErrors(places, towns, counts);
+if (mapProblems.length) throw new Error(mapProblems.join('\n'));
+const panel = places.region_order.filter((name) => regions.has(name)).map((name) => {
+  const r = regions.get(name);
+  return {
+    name, slug: r.slug, colour: places.region_colours[name], count: r.stories.length,
+    towns: townList.filter((t) => t.region === name && (counts.get(t.id) || {}).all).map((t) => ({ id: t.id, count: counts.get(t.id).all })),
+    across: r.stories.filter((s) => s.town === 'regional').length,
+  };
+});
+const unordered = [...regions.keys()].filter((n) => !places.region_order.includes(n));
+if (unordered.length) throw new Error(`places.json: region_order lacks ${unordered.join(', ')}`);
 
 // Connected stories: other ready stories sharing an organisation, a place (not "national") or a dataset key.
 const keySet = (s) => new Set([...(s.keys?.orgs || []).map((k) => 'o:' + k), ...(s.keys?.places || []).filter((p) => p !== 'national').map((k) => 'p:' + k), ...(s.keys?.datasets || []).map((k) => 'd:' + k)]);
@@ -101,8 +124,10 @@ if (existsSync(posterMeta)) {
   files.push(`assets/${meta.file}`);
   poster = { src: `assets/${meta.file}`, width: meta.width, height: meta.height, alt: meta.alt };
 }
-write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Technology and innovation in Portugal\'s towns and regions.', script: R.VIDEO_SCRIPT,
-  body: R.home({ thisWeek, lead: homeLead, earlierWeeks, towns: townList, regions: regionList, poster, builtOn: today }) }));
+write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
+  tag: R.esc(R.weekTag(thisWeekId)), mainClass: 'layout',
+  body: R.home({ thisWeek, lead: homeLead, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster, builtOn: today }) }));
+html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList));
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t));
 for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r));

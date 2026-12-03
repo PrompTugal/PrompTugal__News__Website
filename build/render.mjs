@@ -33,7 +33,9 @@ const csp = ({ script, base }) => [
   ...(script ? [`script-src 'sha256-${b64sha(script)}'`, 'frame-src https://www.youtube-nocookie.com'] : []),
 ].join('; ');
 
-export function page({ title, depth, body, css, desc = '', base = '', script = '' }) {
+// Page frame (design v3.4): masthead, main, footer. The home passes `tag` (its week line) and the "layout" grid;
+// inner pages get a small nav instead of the tag.
+export function page({ title, depth, body, css, desc = '', base = '', script = '', tag = '', mainClass = 'page' }) {
   const up = '../'.repeat(depth);
   return `<!doctype html>
 <html lang="en-GB">
@@ -46,12 +48,14 @@ ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}<link rel="al
 <style>${css}</style>
 </head>
 <body>
-<header class="top"><a class="brand" href="${up || './'}">PrompTugal.news</a>
-<nav><a href="${up}regions/">Regions</a> <a href="${up}about/">About</a></nav></header>
-<main>
+<a class="skip" href="#main">Skip to the stories</a>
+<div class="w">
+<header class="mast"><a class="brand" href="${up || './'}">PrompTugal.news</a>${tag ? `<span class="tag">${tag}</span>` : `<nav><a href="${up}weeks/">Weeks</a><a href="${up}regions/">Regions</a><a href="${up}about/">About</a></nav>`}</header>
+<main id="main" class="${esc(mainClass)}">
 ${body}
 </main>
-<footer><a href="${up}about/">About</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></footer>
+<footer class="foot">PrompTugal.news writes every story in its own words from official sources; each story ends with its references. <a href="${up}about/">How we work</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></footer>
+</div>
 ${script ? `<script>${script}</script>\n` : ''}</body>
 </html>
 `;
@@ -61,6 +65,9 @@ const storyLink = (s, up) => `${up}stories/${s.id}/`;
 const townLink = (t, up) => `${up}towns/${t}/`;
 const regionLink = (r, up) => `${up}regions/${slug(r)}/`;
 let NO_PAGE_REGIONS = [];
+// Regions that have a page (they have stories); a town page links its region only if it has one.
+let REGION_PAGES = new Set();
+export const setRegionPages = (names) => { REGION_PAGES = new Set(names); };
 export const setNoPageRegions = (list) => { NO_PAGE_REGIONS = list; };
 // A regional story is labelled by all its regions joined with " · " (s32 "Lisboa e Vale do Tejo · Algarve").
 const regionLinks = (s, up) => (s.regions || [s.region]).map((r) => (NO_PAGE_REGIONS.includes(r) ? esc(r) : `<a href="${regionLink(r, up)}">${esc(r)}</a>`)).join(s.town === 'regional' ? ' · ' : ', ');
@@ -72,41 +79,79 @@ const storyDate = (s) => (s.news_date ? `${s.news_date_kind && s.news_date_kind 
 // A regional story (town "regional") is shown by its region's name, which the region links that follow carry.
 const townLinks = (s, up) => (s.town === 'regional' ? '' : (s.towns || [s.town]).map((t) => (t === 'national' ? esc(townName(t)) : `<a href="${townLink(t, up)}">${esc(townName(t))}</a>`)).join(' · ') + ' · ');
 
+// Cards and labels (design v3.4). Region colours come from build/map/places.json (checked as #rrggbb hex).
+let COLOURS = {};
+export const setColours = (c) => { COLOURS = c; };
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtShort = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${Number(m[3])} ${SHORT[Number(m[2]) - 1]} ${m[1]}` : esc(d); };
+const timeShort = (d) => `<time datetime="${esc(d)}">${fmtShort(d)}</time>`;
+const cardDate = (s) => (s.news_date ? `${s.news_date_kind && s.news_date_kind !== 'published' ? `${esc(NEWS_KIND_WORDS[s.news_date_kind] || s.news_date_kind)} ` : ''}${timeShort(s.news_date)}` : timeShort(s.date));
+const colourOf = (s) => COLOURS[(s.regions || [s.region])[0]] || '';
+const cvar = (s) => (colourOf(s) ? ` style="--c:${colourOf(s)}"` : '');
+// "Region · Town"; a story over several regions, or a regional one, is labelled by its regions; national is Portugal.
+export const whereLabel = (s) => {
+  const regs = s.regions || [s.region];
+  if (s.town === 'regional' || regs.length > 1) return regs.map(esc).join(' · ');
+  if (s.town === 'national') return esc(townName('national'));
+  return `${esc(s.region)} · ${esc(townName(s.town))}`;
+};
+// "from A, B and N more": the distinct names of a story's references (our own record reads "Our record").
+const fromNames = (s) => {
+  const names = [...new Set((s.sources || []).map((x) => (x.use === 'our_record' ? 'Our record' : x.name)).filter(Boolean))];
+  return names.length > 2 ? `${names.slice(0, 2).map(esc).join(', ')} and ${names.length - 2} more` : names.map(esc).join(', ');
+};
+const refCount = (s) => { const n = (s.sources || []).filter((x) => x.url).length; return `${n} reference${n === 1 ? '' : 's'}`; };
+
 export function storyCard(s, up, { lead = false } = {}) {
-  return `<article class="card${lead ? ' lead' : ''}">
-<h${lead ? 2 : 3}><a href="${storyLink(s, up)}">${esc(s.headline)}</a></h${lead ? 2 : 3}>
-${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${storyDate(s)} · ${townLinks(s, up)}${regionLinks(s, up)}</p>
-</article>`;
+  const h = lead ? 'h2' : 'h3';
+  return `<article class="${lead ? 'lead' : 'card'}"${cvar(s)}><span class="where">${whereLabel(s)}</span>
+<${h}><a href="${storyLink(s, up)}">${esc(s.headline)}</a></${h}>
+${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}<p class="meta">${cardDate(s)} · from ${fromNames(s)} · ${refCount(s)}</p></article>`;
 }
 
 export function showreel(poster) {
-  return `<aside class="video" aria-labelledby="showreel"><h2 id="showreel">PrompTugal showreel</h2>
+  return `<aside class="rail" aria-label="Video"><div class="vid">
 <button type="button" id="showreel-play" aria-label="Play the PrompTugal showreel (loads YouTube)">${poster ? `<img src="${esc(poster.src)}" alt="${esc(poster.alt || '')}" width="${poster.width}" height="${poster.height}">` : ''}<span>▶ Play</span></button>
-<p class="meta">Plays from YouTube (no-cookie) only when you tap. <a href="https://www.youtube.com/watch?v=${VIDEO_ID}" rel="noopener">Watch on YouTube</a></p>
-</aside>`;
+<p><strong>PrompTugal.news: Portugal, town by town</strong><br>Synthetic presenters, voice made by AI.</p>
+<p>A still poster only. The YouTube player loads when a reader taps play, not before. <a href="https://www.youtube.com/watch?v=${VIDEO_ID}" rel="noopener">Watch on YouTube</a></p>
+</div></aside>`;
 }
 
-// The site rebuilds only on a push (Dinis, 3 Dec), so "this week" is the week of the last build: the heading names
-// that week and the page says when it was built, so a page left standing into the next week stays honest.
-export function home({ thisWeek, lead, earlierWeeks, towns, regions, poster, builtOn }) {
+// "30 Nov to 6 Dec 2026" for an ISO week id.
+export function weekSpan(id) {
+  const [, y, w] = /^(\d{4})-W(\d{2})$/.exec(id);
+  const jan4 = Date.UTC(+y, 0, 4), mon = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 864e5 + (w - 1) * 7 * 864e5;
+  const d = (t) => new Date(t).toISOString().slice(0, 10);
+  const from = fmtShort(d(mon)), to = fmtShort(d(mon + 6 * 864e5));
+  return `${from.slice(-4) === to.slice(-4) ? from.slice(0, -5) : from} to ${to}`;
+}
+export const weekTag = (id) => `The week in local news across Portugal · Week ${Number(id.slice(-2))}, ${weekSpan(id)}`;
+const nStories = (n) => `${n} stor${n === 1 ? 'y' : 'ies'}`;
+
+// The home (design v3.4). The site rebuilds only on a push (Dinis, 3 Dec), so "this week" is the week of the last
+// build: the heading names that week and the page says when it was built.
+export function home({ thisWeek, lead, earlierWeeks, panel, map, caption, poster, builtOn }) {
   const rest = thisWeek.stories.filter((s) => s !== lead);
-  const label = esc(weekLabel(thisWeek.id));
-  return `<section aria-labelledby="this-week"><h2 id="this-week">This week so far · ${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">${label}</a>` : label}</h2>
+  const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
+  return `<div class="top">
+<h2 class="sec">This week so far · ${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">${span}</a>` : span}</h2>
+${lead ? storyCard(lead, '', { lead: true }) : `<p>No stories yet this week. Last week follows.</p>`}
 <p class="meta">Updated ${time(builtOn)}.</p>
-<div class="lead-row">${lead ? storyCard(lead, '', { lead: true }) : `<p>${thisWeek.stories.length ? '' : 'Nothing new yet this week.'}</p>`}
-${showreel(poster)}</div>
-${rest.map((s) => storyCard(s, '')).join('\n')}
-</section>
-${earlierWeeks.map((w) => `<section class="week" aria-labelledby="w-${w.id}"><h2 id="w-${w.id}"><a href="weeks/${w.id}/">${esc(weekLabel(w.id))}</a></h2>
-${w.stories.map((s) => storyCard(s, '')).join('\n')}
-</section>`).join('\n')}
-<section aria-labelledby="towns" class="index"><h2 id="towns">Towns</h2>
-<ul>${towns.map((t) => `<li><a href="towns/${t.id}/">${esc(townName(t.id))}</a> (${t.stories.length})</li>`).join('')}</ul>
-</section>
-<section aria-labelledby="regions" class="index"><h2 id="regions">Regions</h2>
-<ul>${regions.map((r) => `<li><a href="regions/${r.slug}/">${esc(r.name)}</a> (${r.stories.length})</li>`).join('')}</ul>
-</section>`;
+</div>
+${showreel(poster)}
+<div class="rest">${rest.length ? `<div class="grid">${rest.map((s) => storyCard(s, '')).join('')}</div>` : ''}
+${earlierWeeks.length ? `<h2 class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<section class="wk"><h3><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul>${w.stories.map((s) => `<li><span class="where"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a></li>`).join('')}</ul></section>`).join('')}` : ''}
+<p class="meta"><a href="weeks/">Every week</a></p>
+<h2 class="sec">Connecting the dots</h2>
+<div class="mapwrap"><figure style="margin:0">${map}
+<figcaption class="meta">${esc(caption)}</figcaption></figure>
+<div><h2 class="sec" style="margin-top:0;border:0;padding:0">The country by region</h2><div class="regions">${panel.map((r) => `<section class="rg" style="--c:${r.colour}"><h3><a href="regions/${r.slug}/">${esc(r.name)}</a> <span class="n">${r.count}</span></h3><ul>${r.towns.map((t) => `<li><a href="towns/${t.id}/">${esc(townName(t.id))}</a> <span class="n">${nStories(t.count)}</span></li>`).join('')}${r.across ? `<li>Across the region <span class="n">${nStories(r.across)}</span></li>` : ''}</ul></section>`).join('')}</div></div></div>
+</div>`;
+}
+
+export function weeksIndex(list) {
+  return `<h1>Every week</h1>
+<ul class="index">${list.map((w) => `<li><a href="${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="meta">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></li>`).join('')}</ul>`;
 }
 
 export function story(s, connected) {
@@ -114,7 +159,7 @@ export function story(s, connected) {
   const refs = (s.sources || []).filter((x) => x.url);
   return `<article class="story">
 <h1>${esc(s.headline)}</h1>
-${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
+${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}
 <p class="meta">${storyDate(s)} · ${townLinks(s, up)}${regionLinks(s, up)}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
 <div class="body">
 ${paras(s.body)}
@@ -155,8 +200,8 @@ ${w.stories.map((s) => storyCard(s, up)).join('\n')}`;
 export function town(t) {
   const up = '../../';
   return `<h1>${esc(townName(t.id))}</h1>
-${t.region ? `<p class="meta">Region: <a href="${regionLink(t.region, up)}">${esc(t.region)}</a></p>` : ''}
-${t.stories.map((s) => storyCard(s, up)).join('\n')}`;
+${t.region ? `<p class="meta">Region: ${REGION_PAGES.has(t.region) ? `<a href="${regionLink(t.region, up)}">${esc(t.region)}</a>` : esc(t.region)}</p>` : ''}
+${t.stories.length ? t.stories.map((s) => storyCard(s, up)).join('\n') : '<p>No stories yet.</p>'}`;
 }
 
 export function region(r) {
