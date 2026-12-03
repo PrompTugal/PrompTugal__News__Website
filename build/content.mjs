@@ -107,11 +107,11 @@ export function checkStories(doc, towns = null) {
     if (towns) {
       const t = towns[s.town];
       if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
+      else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
       const tw = s.towns || [s.town];
       if (tw[0] !== s.town) errors.push(`${where}: towns must start with its own town ${s.town}`);
       if (new Set(tw).size !== tw.length) errors.push(`${where}: a town is listed twice`);
-      for (const x of tw) if (!towns[x] || !towns[x].name) errors.push(`${where}: town ${x} is not in towns.json`);
-      else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
+      for (const x of tw.slice(1)) if (!towns[x] || !towns[x].name) errors.push(`${where}: town ${x} is not in towns.json`);
       const known = new Set(Object.values(towns).map((x) => x.region));
       const regs = s.regions || [s.region];
       if (regs[0] !== s.region) errors.push(`${where}: regions must start with its own region ${s.region}`);
