@@ -1,0 +1,301 @@
+{
+ "about": "Place states for the home map, v3.4, from Editor 462770d articles.json (publish:true) and towns.json; current week 2026-W49 (Europe/Lisbon) at 2026-12-03.",
+ "states": {
+  "this_week": "filled circle, region colour, halo",
+  "earlier_only": "open circle, region colour stroke",
+  "no_stories_yet": "small faint dashed ring",
+  "not_drawn": "no position in any source we hold, or not a town"
+ },
+ "towns": {
+  "braga": {
+   "name": "Braga",
+   "region": "Norte",
+   "stories": 2,
+   "this_week": 0,
+   "state": "earlier_only",
+   "x": 144.8,
+   "y": 99.5,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "porto": {
+   "name": "Porto",
+   "region": "Norte",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": 122.9,
+   "y": 161.0,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "aveiro": {
+   "name": "Aveiro",
+   "region": "Centro",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": 117.8,
+   "y": 239.2,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "coimbra": {
+   "name": "Coimbra",
+   "region": "Centro",
+   "stories": 3,
+   "this_week": 0,
+   "state": "earlier_only",
+   "x": 144.5,
+   "y": 305.9,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "evora": {
+   "name": "Évora",
+   "region": "Alentejo",
+   "stories": 5,
+   "this_week": 2,
+   "state": "this_week",
+   "x": 206.0,
+   "y": 556.4,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "faro": {
+   "name": "Faro",
+   "region": "Algarve",
+   "stories": 2,
+   "this_week": 2,
+   "state": "this_week",
+   "x": 202.9,
+   "y": 794.4,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "loule": {
+   "name": "Loulé",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": 192.5,
+   "y": 776.1,
+   "position_source": "WebSumit-Edition newsroom/build/aggregator/model.json"
+  },
+  "lisboa": {
+   "name": "Lisboa",
+   "region": "Lisboa e Vale do Tejo",
+   "stories": 5,
+   "this_week": 1,
+   "state": "this_week",
+   "x": 60.5,
+   "y": 533.3,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "covilha": {
+   "name": "Covilhã",
+   "region": "Centro",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": 253.4,
+   "y": 294.3,
+   "position_source": "WebSumit-Edition newsroom/build/aggregator/model.json"
+  },
+  "funchal": {
+   "name": "Funchal",
+   "region": "Madeira",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": -102,
+   "y": 690,
+   "position_source": "schematic inset (Madeira), as dde6c26 variant 7; not to scale or position"
+  },
+  "leiria": {
+   "name": "Leiria",
+   "region": "Centro",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": 99.7,
+   "y": 376.6,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "ponta-delgada": {
+   "name": "Ponta Delgada",
+   "region": "Açores",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": -102,
+   "y": 782,
+   "position_source": "schematic inset (Açores), as dde6c26 variant 7; not to scale or position"
+  },
+  "vila-real": {
+   "name": "Vila Real",
+   "region": "Norte",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": 225.4,
+   "y": 137.8,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "viseu": {
+   "name": "Viseu",
+   "region": "Centro",
+   "stories": 0,
+   "this_week": 0,
+   "state": "no_stories_yet",
+   "x": 205.6,
+   "y": 236.0,
+   "position_source": "dde6c26 pt-map-source.svg"
+  },
+  "national": {
+   "name": "Portugal",
+   "state": "not_drawn",
+   "why": "not a town"
+  },
+  "albufeira": {
+   "name": "Albufeira",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "alcoutim": {
+   "name": "Alcoutim",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "aljezur": {
+   "name": "Aljezur",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "castro-marim": {
+   "name": "Castro Marim",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "lagoa": {
+   "name": "Lagoa",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "lagos": {
+   "name": "Lagos",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "monchique": {
+   "name": "Monchique",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "olhao": {
+   "name": "Olhão",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "portimao": {
+   "name": "Portimão",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "sao-bras-de-alportel": {
+   "name": "São Brás de Alportel",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "silves": {
+   "name": "Silves",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "tavira": {
+   "name": "Tavira",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "vila-do-bispo": {
+   "name": "Vila do Bispo",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "vila-real-de-santo-antonio": {
+   "name": "Vila Real de Santo António",
+   "region": "Algarve",
+   "stories": 0,
+   "this_week": 0,
+   "state": "not_drawn",
+   "x": null,
+   "y": null,
+   "position_source": "none: ask the places owners"
+  },
+  "regional": {
+   "name": null,
+   "state": "not_drawn",
+   "why": "not a town"
+  }
+ }
+}
