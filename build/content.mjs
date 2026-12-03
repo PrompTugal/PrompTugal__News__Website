@@ -50,9 +50,12 @@ export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || ''
 // stories are its `connects_ids`; the lead is the top-level `lead.id` and the order `home.order` (the lead falls
 // back to the first in order when it is missing or not for publishing). Quotes: the build fails if any are filled
 // in, until their shape is agreed with the Editor (and never with a facts_only reference). `path` is ignored.
-// A reference's `use`: absent (class B or better), facts_only (our words and a link: no title, text, quote or image),
-// or credited (journalistic use: the article's `credit` line must be shown). Anything else fails the build.
-const USES = new Set([undefined, 'facts_only', 'credited']);
+// A reference's `use` (agreed with the Editor, 3 Dec): credited (journalistic use: the article's `credit` line must
+// be shown), facts_only (our words and a link: name, link and dates only), open_data (name, link, dates and its
+// licence if given), our_record (shown as "Our record" with its link). Anything else fails the build. An absent
+// `use` is still accepted while the pinned articles.json predates the agreement (see LEGACY_ABSENT_USE).
+export const LEGACY_ABSENT_USE = true;
+const USES = new Set(['credited', 'facts_only', 'open_data', 'our_record', ...(LEGACY_ABSENT_USE ? [undefined] : [])]);
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
   return {
@@ -67,8 +70,9 @@ export function fromArticles(doc) {
       quotes: a.quotes || [], credit: a.credit || null,
       connects: a.connects || null,
       connects_ids: (Array.isArray(a.connects_ids) ? a.connects_ids : []).filter((x) => x !== a.id),
-      keys: { places: [a.town].filter(Boolean) },
-      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use })),
+      towns: Array.isArray(a.towns) ? a.towns : [a.town], // every town the story is about; the first is its own
+      keys: { places: (Array.isArray(a.towns) ? a.towns : [a.town]).filter(Boolean) },
+      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence })),
     })),
   };
 }
@@ -103,6 +107,10 @@ export function checkStories(doc, towns = null) {
     if (towns) {
       const t = towns[s.town];
       if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
+      const tw = s.towns || [s.town];
+      if (tw[0] !== s.town) errors.push(`${where}: towns must start with its own town ${s.town}`);
+      if (new Set(tw).size !== tw.length) errors.push(`${where}: a town is listed twice`);
+      for (const x of tw) if (!towns[x] || !towns[x].name) errors.push(`${where}: town ${x} is not in towns.json`);
       else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
       const known = new Set(Object.values(towns).map((x) => x.region));
       const regs = s.regions || [s.region];

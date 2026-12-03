@@ -33,15 +33,16 @@ R.setTowns(towns);
 const { ready, held, lead } = checkStories(doc, towns);
 const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
 
-// Towns: a story's own town and any town in its keys.places, named and placed in a region by towns.json.
+// Towns: every town a story is about (towns, its own first), named and placed in a region by towns.json.
+// "national" (Portugal as a whole) is a valid town for a story but gets no town page and no map dot.
 const townPages = new Map();
 const addTown = (id, s) => {
-  if (!towns[id]) return; // keys.places may name a place without a town page
+  if (!towns[id] || id === 'national') return; // no town page for Portugal as a whole
   const t = townPages.get(id) || { id, region: towns[id].region, stories: [] };
   if (!t.stories.includes(s)) t.stories.push(s);
   townPages.set(id, t);
 };
-for (const s of ready) { addTown(s.town, s); for (const p of (s.keys && s.keys.places) || []) if (p !== 'national') addTown(p, s); }
+for (const s of ready) for (const id of s.towns || [s.town]) addTown(id, s);
 const townList = [...townPages.values()].sort((a, b) => R.townName(a.id).localeCompare(R.townName(b.id), 'pt'));
 for (const t of townList) t.stories.sort((a, b) => ready.indexOf(a) - ready.indexOf(b));
 
@@ -50,7 +51,7 @@ const regions = new Map();
 for (const s of ready) for (const name of s.regions || [s.region]) {
   const r = regions.get(name) || { name, slug: R.slug(name), stories: [], towns: [] };
   r.stories.push(s);
-  if (name === s.region && !r.towns.includes(s.town)) r.towns.push(s.town);
+  if (name === s.region && s.town !== 'national' && !r.towns.includes(s.town)) r.towns.push(s.town);
   regions.set(name, r);
 }
 const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.name));

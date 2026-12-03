@@ -1,5 +1,6 @@
 // The gate: node build/check.mjs [--out dist]. Run once after the build, the same locally and in CI.
-// Fails (exit 1) on: a reference without both dates, a link in a body, a facts_only reference with text, any quote;
+// Fails (exit 1) on: a reference without both dates, a link in a body, a facts_only, open_data or our_record reference
+// with text beyond its name, link and dates, a reference use the site does not know, any quote;
 // a content read not at a full 40-hex commit with the sha256 cl-6.security passed; a held story anywhere in the output; a broken internal link; a page without a title; a ready
 // story without a References block holding a source link; an outbound link outside a References block; any
 // third-party script, style, image or frame (save the showreel's one pinned tap handler on the home); a page without
@@ -116,16 +117,20 @@ for (const f of htmlFiles) {
 }
 
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in
-// the body; facts_only references show name, link and dates only; no quote anywhere (none is ruled for yet).
+// the body; facts_only, open_data (plus licence) and our_record references show name, link and dates only; a use
+// outside credited, facts_only, open_data, our_record fails; no quote anywhere (none is ruled for yet).
 for (const id of m.ready) {
   const f = `stories/${id}/index.html`, t = text.get(f) || '';
   const refs = (/<section class="references"[\s\S]*?<\/section>/.exec(t) || [''])[0];
   if (!/<a\b[^>]*href="https?:\/\//.test(refs)) fail.push(`ready story ${id} has no References link`);
   for (const [li, attrs, inner] of refs.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/g)) {
     if (!/Published <time datetime="\d{4}-\d{2}-\d{2}"/.test(inner) || !/read <time datetime="\d{4}-\d{2}-\d{2}"/.test(inner)) fail.push(`${f}: a reference lacks its published or read date`);
-    if (/data-use="facts_only"/.test(attrs)) {
-      const left = inner.replace(/<a\b[^>]*>[^<]*<\/a>/, '').replace(/<span class="meta">[\s\S]*?<\/span>/, '').replace(/<br>/g, '').trim();
-      if (left) fail.push(`${f}: a facts_only reference carries text beyond name, link and dates: ${left.slice(0, 60)}`);
+    const use = (/data-use="([^"]*)"/.exec(attrs) || [])[1];
+    if (use !== undefined && !['credited', 'facts_only', 'open_data', 'our_record'].includes(use)) fail.push(`${f}: a reference with an unknown use ${use}`);
+    if (['facts_only', 'open_data', 'our_record'].includes(use)) {
+      const left = inner.replace(/<a\b[^>]*>[^<]*<\/a>/, '').replace(/<span class="meta">[\s\S]*?<\/span>/, '').replace(use === 'open_data' ? /<span class="licence">[^<]*<\/span>/ : /$^/, '').replace(/<br>/g, '').trim();
+      if (left) fail.push(`${f}: a ${use} reference carries text beyond name, link and dates: ${left.slice(0, 60)}`);
+      if (use === 'our_record' && !/>Our record<\/a>/.test(inner)) fail.push(`${f}: an our_record reference is not labelled "Our record"`);
     }
   }
   const body = (/<div class="body">([\s\S]*?)<\/div>/.exec(t) || ['', ''])[1];

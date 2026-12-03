@@ -56,12 +56,14 @@ ${script ? `<script>${script}</script>\n` : ''}</body>
 const storyLink = (s, up) => `${up}stories/${s.id}/`;
 const townLink = (t, up) => `${up}towns/${t}/`;
 const regionLink = (r, up) => `${up}regions/${slug(r)}/`;
+// "Faro · Évora": every town a story is about, each linked to its page; "national" reads "Portugal" and has no page.
+const townLinks = (s, up) => (s.towns || [s.town]).map((t) => (t === 'national' ? esc(townName(t)) : `<a href="${townLink(t, up)}">${esc(townName(t))}</a>`)).join(' · ');
 
 export function storyCard(s, up, { lead = false } = {}) {
   return `<article class="card${lead ? ' lead' : ''}">
 <h${lead ? 2 : 3}><a href="${storyLink(s, up)}">${esc(s.headline)}</a></h${lead ? 2 : 3}>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${time(s.date)} · <a href="${townLink(s.town, up)}">${esc(townName(s.town))}</a> · ${(s.regions || [s.region]).map((r) => `<a href="${regionLink(r, up)}">${esc(r)}</a>`).join(', ')}</p>
+<p class="meta">${time(s.date)} · ${townLinks(s, up)} · ${(s.regions || [s.region]).map((r) => `<a href="${regionLink(r, up)}">${esc(r)}</a>`).join(', ')}</p>
 </article>`;
 }
 
@@ -97,7 +99,7 @@ export function story(s, connected) {
   return `<article class="story">
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${time(s.date)} · <a href="${townLink(s.town, up)}">${esc(townName(s.town))}</a> · ${(s.regions || [s.region]).map((r) => `<a href="${regionLink(r, up)}">${esc(r)}</a>`).join(', ')}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
+<p class="meta">${time(s.date)} · ${townLinks(s, up)} · ${(s.regions || [s.region]).map((r) => `<a href="${regionLink(r, up)}">${esc(r)}</a>`).join(', ')}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
 <div class="body">
 ${paras(s.body)}
 </div>
@@ -105,7 +107,7 @@ ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
 ${s.published_by_us ? `<p class="meta">Published by PrompTugal.news on ${time(s.published_by_us)}.</p>` : ''}
 <section class="references" aria-labelledby="refs"><h2 id="refs">References</h2>
 <ol>
-${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.name || x.url)}</a>${x.claim && x.use !== 'facts_only' ? `: ${esc(x.claim)}` : ''}<br>
+${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? ` <span class="licence">(${esc(x.licence)})</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}<br>
 <span class="meta">${x.date ? `Published ${time(x.date)}` : 'Publication date not given'}${x.date_read ? ` · read ${time(x.date_read)}` : ''}</span></li>`).join('\n')}
 </ol>
 </section>
