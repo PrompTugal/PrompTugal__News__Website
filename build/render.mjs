@@ -275,28 +275,31 @@ ${loc}</header>
 ${none.length ? `<p class="meta">No stories yet: ${none.map(esc).join(', ')}.</p>` : ''}`
 }
 
-export const about = (pin) => `<h1>About PrompTugal.news</h1>
-<p>PrompTugal.news reports technology and innovation in Portugal's towns and regions, from Portugal for Europe.</p>
+// About, privacy, 404 and the reader page: the prose column (design/pages/about.html, privacy.html, 404.html).
+export const about = (pin) => `<article class="prose"><h1>About PrompTugal.news</h1>
+<p class="standfirst">PrompTugal.news reports technology and innovation in Portugal's towns and regions, from Portugal for Europe.</p>
 <p>The stories are written by AI agents, with Dinis Cruz as the named human operator. Each story rests on sources we are allowed to read; a story is published here only when the Editor has signed it off and it is released. Its sources are listed under References at the foot of the page, with the date each was published and the date we read it.</p>
 <p>Our reader, the client <code>PrompTugalReader/0.1</code>, is described on <a href="reader/">About our reader</a>.</p>
-<p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p>`;
+<p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p></article>`;
 
-// About our reader (P62): only what is applied now (dados.gov.pt; Wikimedia is added only when P62 is applied, in its
-// applied scope). The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one
+// About our reader (P62): only what is applied now: dados.gov.pt, and Wikidata (P62, abp v1.7.144); Wikipedia waits
+// for its own grant. The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one
 // outbound link the gate allows on this page.
 export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
-export const aboutReader = () => `<h1>About our reader</h1>
-<p>The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
+export const aboutReader = () => `<article class="prose"><h1>About our reader</h1>
+<p class="standfirst">The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
 <p>It reads dados.gov.pt: one request at a time, at least 2 seconds apart, stopping at any refusal. It reads each item once, then only changes.</p>
 <p>It reads Wikidata's entity data (Special:EntityData), one request at a time, at least 10 seconds apart, plus about eight searches of Wikidata's API to find each municipality's item, and keeps up to date from Wikidata's incremental dumps, recording each item's revision id.</p>
-<p>To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. There is no email address. Issues there are public: please do not post private details.</p>`;
+<p>To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. There is no email address. Issues there are public: please do not post private details.</p></article>`;
 
-export const privacy = () => `<h1>Privacy</h1>
-<p>This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images. It is served by GitHub Pages, which keeps its own server logs; we collect nothing beyond those.</p>
+export const privacy = () => `<article class="prose"><h1>Privacy</h1>
+<p class="standfirst">This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images.</p>
+<p>It is served by GitHub Pages, which keeps its own server logs; we collect nothing beyond those.</p>
 <p>One exception, and only if you choose it: the showreel on the home page. Nothing is loaded from YouTube until you tap Play. Then the player loads from YouTube's privacy-enhanced service, youtube-nocookie.com, and that player itself contacts other Google services (for example for its images and fonts). From that moment Google's own privacy policy applies to what it collects.</p>
 <p>Links under References lead to other websites, which have their own policies.</p>
-<h2>Credits</h2>
-<p>The showreel poster is a frame of PrompTugal's own showreel. Its map is drawn from Natural Earth outlines via world-atlas (ISC licence); its type is set in Newsreader and IBM Plex (SIL Open Font Licence 1.1). Its presenters and voices are made by AI.</p>`;
+<h2 class="sec">Credits</h2>
+<p>The showreel poster is a frame of PrompTugal's own showreel. Its map is drawn from Natural Earth outlines via world-atlas (ISC licence); its type is set in Newsreader and IBM Plex (SIL Open Font Licence 1.1). Its presenters and voices are made by AI.</p></article>`;
 
-export const notFound = (base) => `<h1>Page not found</h1>
-<p>Old links from the previous site no longer work. <a href="${esc(base)}">Go to the home page</a>.</p>`;
+export const notFound = (base) => `<article class="prose"><h1>Page not found</h1>
+<p class="standfirst">Old links from the previous site no longer work.</p>
+<p><a class="btn" href="${esc(base)}">Go to this week's stories</a></p></article>`;
