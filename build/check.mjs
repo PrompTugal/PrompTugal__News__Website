@@ -223,6 +223,15 @@ for (const f of htmlFiles) {
   const visible = text.get(f).replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
   if (/\b(null|undefined|NaN)\b|\[object Object\]/.test(visible)) fail.push(`${f}: shows an empty value (null, undefined, NaN or an object)`);
 }
+// The same for the feed, which readers' apps show: no item field or tag may be null, empty or "undefined".
+if (text.has('feed.json')) {
+  let feed = null;
+  try { feed = JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not JSON'); }
+  for (const it of (feed && feed.items) || []) {
+    for (const k of ['id', 'url', 'title', 'content_text', 'date_published']) if (typeof it[k] !== 'string' || !it[k] || /^(null|undefined|NaN)$/.test(it[k])) fail.push(`feed.json: item ${it.id} has an empty ${k}`);
+    for (const tag of it.tags || []) if (typeof tag !== 'string' || !tag.trim() || /^(null|undefined|NaN)$/.test(tag)) fail.push(`feed.json: item ${it.id} has an empty tag (${JSON.stringify(tag)})`);
+  }
+}
 for (const f of htmlFiles) if (/<blockquote\b|<q\b/i.test(text.get(f))) fail.push(`${f}: carries a quote, and no quote is ruled for yet`);
 
 // Two clicks from the home at most, for every page but the 404.

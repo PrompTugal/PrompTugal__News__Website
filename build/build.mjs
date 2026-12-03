@@ -187,7 +187,7 @@ write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, 
 
 write('feed.json', JSON.stringify({
   version: 'https://jsonfeed.org/version/1.1', title: 'PrompTugal.news', home_page_url: base, feed_url: base + 'feed.json', language: 'en-GB',
-  items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.published_by_us || s.date}T00:00:00Z`, tags: [...(s.regions || [s.region]), ...(s.towns || [s.town]).filter((t) => towns[t]).map((t) => R.townName(t))] })),
+  items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.published_by_us || s.date}T00:00:00Z`, tags: [...(s.regions || [s.region]), ...(s.towns || [s.town]).filter((t) => towns[t] && towns[t].name).map((t) => R.townName(t))] })),
 }, null, 1) + '\n');
 const pages = files.filter((f) => f.endsWith('index.html')).map((f) => base + f.replace(/index\.html$/, ''));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
