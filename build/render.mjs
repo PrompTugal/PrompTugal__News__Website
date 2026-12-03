@@ -2,8 +2,10 @@
 // under any base path (GitHub Pages' project address today, the domain later). No JavaScript.
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-// Until the places data is pinned, a town is shown by its id in title case (the id is the Editor's, the casing is ours).
-export const townName = (id) => id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+// Town display names come only from the Editor's pinned lets/towns.json (the build fails on a town missing there).
+let TOWNS = {};
+export const setTowns = (t) => { TOWNS = t; };
+export const townName = (id) => TOWNS[id].name;
 const fmtDate = (d) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
   if (!m) return esc(d);
@@ -72,6 +74,7 @@ ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
 <div class="body">
 ${paras(s.body)}
 </div>
+${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
 ${s.published_by_us ? `<p class="meta">Published by PrompTugal.news on ${time(s.published_by_us)}.</p>` : ''}
 <section class="references" aria-labelledby="refs"><h2 id="refs">References</h2>
 <ol>

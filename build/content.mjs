@@ -37,10 +37,13 @@ export async function loadPinned(pin, { root, contentDir }) {
 export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || '')) || [])[1] || null;
 
 // The Editor's lets/articles.json (one entry per signed-off article) mapped onto the story shape the site renders.
-// An article is shown only when its status starts with "released"; its date is latest_source_date; its sources
-// are its references; it carries no keys, so connected stories are the ids its `connects` note names. Quotes are
-// never carried over (none are rendered until the Editor and rights agree a quote field).
-const USES = new Set([undefined, 'facts_only']);
+// An article is built only when its machine field `publish` is exactly true (`status` is prose for people and is
+// ignored); its date is latest_source_date; its sources are its references; it carries no keys, so connected
+// stories are the ids its `connects` note names. Quotes: the build fails if any are filled in, until their shape
+// is agreed with the Editor (and never with a facts_only reference). `path` is ignored.
+// A reference's `use`: absent (class B or better), facts_only (our words and a link: no title, text, quote or image),
+// or credited (journalistic use: the article's `credit` line must be shown). Anything else fails the build.
+const USES = new Set([undefined, 'facts_only', 'credited']);
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
   return {
@@ -48,7 +51,8 @@ export function fromArticles(doc) {
     stories: doc.articles.map((a) => ({
       id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
       date: a.latest_source_date, published_by_us: a.published_by_us,
-      status: /^released\b/.test(a.status || '') ? 'ready' : `not released: ${a.status}`,
+      status: a.publish === true ? 'ready' : 'not for publishing',
+      quotes: a.quotes || [], credit: a.credit || null,
       connects: a.connects || null,
       connects_ids: [...String(a.connects || '').matchAll(/\bs\d+\b/g)].map((x) => x[0]).filter((x) => x !== a.id),
       keys: { places: [a.town].filter(Boolean) },
@@ -57,7 +61,7 @@ export function fromArticles(doc) {
   };
 }
 
-export function checkStories(doc) {
+export function checkStories(doc, towns = null) {
   const errors = [];
   if (!doc || !Array.isArray(doc.stories)) throw new Error('stories: no stories array');
   const ready = [], held = [];
@@ -83,6 +87,13 @@ export function checkStories(doc) {
       if (!USES.has(x.use)) errors.push(`${where}: source ${x.name} has a use the site does not know: ${x.use}`);
     }
     for (const p of (s.keys && s.keys.places) || []) if (!ID.test(p)) errors.push(`${where}: keys.places has a non-slug ${p}`);
+    if (towns) {
+      const t = towns[s.town];
+      if (!t || !t.name) errors.push(`${where}: town ${s.town} is not in towns.json`);
+      else if (t.region !== s.region) errors.push(`${where}: region ${s.region} differs from towns.json (${t.region})`);
+    }
+    if (Array.isArray(s.quotes) && s.quotes.length) errors.push(`${where}: has quotes; their shape is not agreed yet, so the site renders none (ask cl-6.website)`);
+    if (sources.some((x) => x.use === 'credited') && !(typeof s.credit === 'string' && s.credit.trim())) errors.push(`${where}: a credited reference needs a credit line`);
   }
   if (errors.length) throw new Error('stories contract:\n  ' + errors.join('\n  '));
   ready.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

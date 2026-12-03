@@ -22,20 +22,23 @@ if (out === root || !out.startsWith(root + '/')) throw new Error(`--out must be 
 const lock = JSON.parse(readFileSync(join(root, 'content.lock.json'), 'utf8'));
 const raw = await loadPinned(lock.stories, { root, contentDir });
 const doc = lock.stories.shape === 'articles' ? fromArticles(raw) : raw;
-const { ready, held, lead } = checkStories(doc);
+if (!lock.towns) throw new Error('content.lock.json: no towns pin (the Editor\'s lets/towns.json)');
+const towns = (await loadPinned(lock.towns, { root, contentDir })).towns;
+if (!towns || typeof towns !== 'object') throw new Error('towns.json: no towns map');
+R.setTowns(towns);
+const { ready, held, lead } = checkStories(doc, towns);
 const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
 
-// Towns: a story's own town, and every town in its keys.places ("national" is not a town).
-const towns = new Map();
-const addTown = (id, s, own) => {
-  if (id === 'national') return;
-  const t = towns.get(id) || { id, region: null, stories: [] };
+// Towns: a story's own town and any town in its keys.places, named and placed in a region by towns.json.
+const townPages = new Map();
+const addTown = (id, s) => {
+  if (!towns[id]) return; // keys.places may name a place without a town page
+  const t = townPages.get(id) || { id, region: towns[id].region, stories: [] };
   if (!t.stories.includes(s)) t.stories.push(s);
-  if (own && !t.region) t.region = s.region;
-  towns.set(id, t);
+  townPages.set(id, t);
 };
-for (const s of ready) { addTown(s.town, s, true); for (const p of (s.keys && s.keys.places) || []) addTown(p, s, false); }
-const townList = [...towns.values()].sort((a, b) => a.id.localeCompare(b.id));
+for (const s of ready) { addTown(s.town, s); for (const p of (s.keys && s.keys.places) || []) if (p !== 'national') addTown(p, s); }
+const townList = [...townPages.values()].sort((a, b) => R.townName(a.id).localeCompare(R.townName(b.id), 'pt'));
 for (const t of townList) t.stories.sort((a, b) => ready.indexOf(a) - ready.indexOf(b));
 
 const regions = new Map();
