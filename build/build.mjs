@@ -107,7 +107,24 @@ const connectedTo = (s) => s.connects_ids
 rmSync(out, { recursive: true, force: true });
 const files = [];
 const write = (rel, text) => { const f = join(out, rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); files.push(rel); };
-const html = (rel, depth, title, body, desc) => write(rel, R.page({ title, depth, body, css, desc }));
+const html = (rel, depth, title, body, desc, section = '', mainClass = 'page') => write(rel, R.page({ title, depth, body, css, desc, section, mainClass }));
+
+// Inner pages list stories newest first by when the news broke, the Editor's home.order breaking ties
+// (designer, design/pages); the home keeps home.order.
+const newsKey = (s) => s.news_date || s.date;
+const byNews = (a, b) => (newsKey(a) < newsKey(b) ? 1 : newsKey(a) > newsKey(b) ? -1 : ready.indexOf(a) - ready.indexOf(b));
+// "More from": up to three other stories from the story's own town, or its first region for a regional or national
+// story, newest first, with a link to that page.
+const moreFrom = (s) => {
+  const own = towns[s.town] && towns[s.town].name && townPages.has(s.town) && !['national', 'regional'].includes(s.town);
+  const region = (s.regions || [s.region])[0];
+  const pool = own ? townPages.get(s.town).stories : (regions.get(region) || { stories: [] }).stories;
+  return {
+    name: own ? R.townName(s.town) : region,
+    href: own ? `towns/${s.town}/` : `regions/${R.slug(region)}/`,
+    stories: pool.filter((o) => o !== s).sort(byNews).slice(0, 3),
+  };
+};
 
 // The showreel poster is a local file supplied by cl-6.video (never fetched from YouTube), described by
 // build/assets/showreel-poster.json; the build checks its sha256. Without it the button is plain.
@@ -125,16 +142,16 @@ if (existsSync(posterMeta)) {
   poster = { src: `assets/${meta.file}`, width: meta.width, height: meta.height, alt: meta.alt };
 }
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
-  tag: R.esc(R.weekTag(thisWeekId)), mainClass: 'layout',
+  mainClass: 'layout', section: 'home',
   body: R.home({ thisWeek, lead: homeLead, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster, builtOn: today }) }));
-html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList));
-for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s)), s.standfirst);
-for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t));
-for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r));
-for (const w of weekList) html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w));
-html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList));
-html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories));
-html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader());
+html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList), '', 'weeks');
+for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s), moreFrom(s)), s.standfirst, '', '');
+for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t), '', '');
+for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r), '', 'regions');
+for (const w of weekList) html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w), '', 'weeks');
+html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList), '', 'regions');
+html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories), '', 'about');
+html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader(), '', 'about');
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
 write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, body: R.notFound(base), css, base }));
 

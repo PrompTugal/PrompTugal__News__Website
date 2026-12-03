@@ -33,9 +33,10 @@ const csp = ({ script, base }) => [
   ...(script ? [`script-src 'sha256-${b64sha(script)}'`, 'frame-src https://www.youtube-nocookie.com'] : []),
 ].join('; ');
 
-// Page frame (design v3.4): masthead, main, footer. The home passes `tag` (its week line) and the "layout" grid;
-// inner pages get a small nav instead of the tag.
-export function page({ title, depth, body, css, desc = '', base = '', script = '', tag = '', mainClass = 'page' }) {
+// Page frame (design v3.4, design/pages): the same masthead and footer on every page. The nav marks the current
+// section with aria-current; the home passes the "layout" grid, story pages their own column.
+const NAV = [['', 'This week', 'home'], ['regions/', 'Regions', 'regions'], ['weeks/', 'Weeks', 'weeks'], ['about/', 'About', 'about']];
+export function page({ title, depth, body, css, desc = '', base = '', script = '', mainClass = '', section = '' }) {
   const up = '../'.repeat(depth);
   return `<!doctype html>
 <html lang="en-GB">
@@ -48,13 +49,15 @@ ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}<link rel="al
 <style>${css}</style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to the stories</a>
+<a class="skip" href="#main">Skip to the content</a>
 <div class="w">
-<header class="mast"><a class="brand" href="${up || './'}">PrompTugal.news</a>${tag ? `<span class="tag">${tag}</span>` : `<nav><a href="${up}weeks/">Weeks</a><a href="${up}regions/">Regions</a><a href="${up}about/">About</a></nav>`}</header>
-<main id="main" class="${esc(mainClass)}">
+<header class="mast"><a class="brand" href="${up || './'}">PrompTugal.news</a>
+<nav aria-label="Site">${NAV.map(([href, label, key]) => `<a href="${up}${href || (up ? '' : './')}"${key === section ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav></header>
+<main id="main"${mainClass ? ` class="${esc(mainClass)}"` : ''}>
 ${body}
 </main>
-<footer class="foot">PrompTugal.news writes every story in its own words from official sources; each story ends with its references. <a href="${up}about/">How we work</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></footer>
+<footer class="foot"><p>PrompTugal.news writes every story in its own words from official sources; each story ends with its references.</p>
+<p><a href="${up}about/">About</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></p></footer>
 </div>
 ${script ? `<script>${script}</script>\n` : ''}</body>
 </html>
@@ -155,30 +158,46 @@ export function weeksIndex(list) {
 <ul class="index">${list.map((w) => `<li><a href="${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="meta">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></li>`).join('')}</ul>`;
 }
 
-export function story(s, connected) {
+// A story's label with links (story pages only): "Region · Town" each to its page; several regions, or a regional
+// story, link each region; national reads Portugal. A region without a page is plain text.
+const whereLinks = (s, up) => {
+  const reg = (r) => (REGION_PAGES.has(r) && !NO_PAGE_REGIONS.includes(r) ? `<a href="${regionLink(r, up)}">${esc(r)}</a>` : esc(r));
+  const regs = s.regions || [s.region];
+  if (s.town === 'regional' || regs.length > 1) return regs.map(reg).join(' · ');
+  if (s.town === 'national') return esc(townName('national'));
+  return `${reg(s.region)} · <a href="${townLink(s.town, up)}">${esc(townName(s.town))}</a>`;
+};
+const fmtMonthShort = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? `${SHORT[Number(m[2]) - 1]} ${m[1]}` : esc(ym); };
+
+// The story page (design/pages/story-*.html): one 680 px reading column.
+export function story(s, connected, more) {
   const up = '../../';
   const refs = (s.sources || []).filter((x) => x.url);
-  return `<article class="story">
+  const note = [s.reference_period ? `<p><strong>Period</strong> ${fmtMonthShort(s.reference_period)}</p>` : '', s.method ? `<p><strong>Method</strong> ${esc(s.method)}</p>` : ''].join('');
+  return `<article class="story"${cvar(s)}>
+<p class="where"${cvar(s)}>${whereLinks(s, up)}</p>
 <h1>${esc(s.headline)}</h1>
-${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${storyDate(s)} · ${townLinks(s, up)}${regionLinks(s, up)}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
+${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
+<p class="meta byline">${cardDate(s)}${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>
 <div class="body">
 ${paras(s.body)}
 </div>
-${s.reference_period ? `<p class="meta">Period: ${fmtMonth(s.reference_period)}</p>` : ''}
-${s.method ? `<p class="meta">Method: ${esc(s.method)}</p>` : ''}
+${note ? `<div class="note">${note}</div>` : ''}
 ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
-${s.published_by_us ? `<p class="meta">Published by PrompTugal.news on ${time(s.published_by_us)}.</p>` : ''}
-<section class="references" aria-labelledby="refs"><h2 id="refs">References</h2>
+${s.published_by_us ? `<p class="meta">Written by PrompTugal.news from the sources below; published ${timeShort(s.published_by_us)}.</p>` : ''}
+<section class="references" aria-labelledby="refs"><h2 id="refs" class="sec">References</h2>
 <ol>
-${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? ` <span class="licence">(${esc(x.licence)})</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}<br>
-<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${time(x.date)}` : 'Date not given'}${x.source_updated ? ` · Updated ${time(x.source_updated)}` : ''}${x.date_read && !(x.date_kind === 'read' && x.date_read === x.date) ? ` · read ${time(x.date_read)}` : ''}</span></li>`).join('\n')}
+${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.use === 'open_data' && x.licence ? ` <span class="licence">(${esc(x.licence)})</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}
+<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${timeShort(x.date)}` : 'Date not given'}${x.source_updated ? ` · updated ${timeShort(x.source_updated)}` : ''}${x.date_read && !(x.date_kind === 'read' && x.date_read === x.date) ? ` · read ${timeShort(x.date_read)}` : ''}</span></li>`).join('\n')}
 </ol>
+<p class="meta">Links lead to other websites, which have their own policies.</p>
 </section>
-${s.connects && !connected.length ? `<p class="meta">Connects: ${esc(s.connects)}</p>` : ''}
-${connected.length ? `<section aria-labelledby="conn"><h2 id="conn">Connected stories</h2>
-${s.connects ? `<p class="meta">${esc(s.connects)}</p>` : ''}
-${connected.map((c) => storyCard(c, up)).join('\n')}
+${connected.length ? `<section aria-labelledby="conn"><h2 id="conn" class="sec">Connected stories</h2>
+${s.connects ? `<p class="meta">${esc(s.connects)}</p>` : ''}<div class="grid">${connected.map((c) => storyCard(c, up)).join('')}</div>
+</section>` : s.connects ? `<p class="meta">Connects: ${esc(s.connects)}</p>` : ''}
+${more && more.stories.length ? `<section aria-labelledby="more"><h2 id="more" class="sec">More from ${esc(more.name)}</h2>
+<ul class="rows">${more.stories.map((o) => `<li><p class="where"${cvar(o)}>${whereLabel(o)}</p><a href="${storyLink(o, up)}">${esc(o.headline)}</a> <span class="meta">${cardDate(o)}</span></li>`).join('')}</ul>
+<p class="meta"><a href="${up}${more.href}">All of ${esc(more.name)}</a></p>
 </section>` : ''}
 </article>`;
 }
