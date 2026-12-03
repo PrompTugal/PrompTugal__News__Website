@@ -50,11 +50,14 @@ ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
 </article>`;
 }
 
-export function home({ ready, lead, towns, regions }) {
+export function home({ ready, lead, towns, regions, weeks }) {
   const rest = ready.filter((s) => s !== lead);
   return `${lead ? `<section aria-label="Lead story">${storyCard(lead, '', { lead: true })}</section>` : '<p>No stories are ready yet.</p>'}
 <section aria-labelledby="latest"><h2 id="latest">Latest</h2>
 ${rest.map((s) => storyCard(s, '')).join('\n')}
+</section>
+<section aria-labelledby="weeks" class="index"><h2 id="weeks">Weeks</h2>
+<ul>${weeks.map((w) => `<li><a href="weeks/${w.id}/">${esc(weekLabel(w.id))}</a> (${w.stories.length})</li>`).join('')}</ul>
 </section>
 <section aria-labelledby="towns" class="index"><h2 id="towns">Towns</h2>
 <ul>${towns.map((t) => `<li><a href="towns/${t.id}/">${esc(townName(t.id))}</a> (${t.stories.length})</li>`).join('')}</ul>
@@ -70,7 +73,7 @@ export function story(s, connected) {
   return `<article class="story">
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
-<p class="meta">${time(s.date)} · <a href="${townLink(s.town, up)}">${esc(townName(s.town))}</a> · <a href="${regionLink(s.region, up)}">${esc(s.region)}</a></p>
+<p class="meta">${time(s.date)} · <a href="${townLink(s.town, up)}">${esc(townName(s.town))}</a> · <a href="${regionLink(s.region, up)}">${esc(s.region)}</a>${s.week ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''}</p>
 <div class="body">
 ${paras(s.body)}
 </div>
@@ -88,6 +91,21 @@ ${s.connects ? `<p class="meta">${esc(s.connects)}</p>` : ''}
 ${connected.map((c) => storyCard(c, up)).join('\n')}
 </section>` : ''}
 </article>`;
+}
+
+// "2026-W49" -> "Week 49: 30 November to 6 December 2026"
+export function weekLabel(id) {
+  const [, y, w] = /^(\d{4})-W(\d{2})$/.exec(id);
+  const jan4 = Date.UTC(+y, 0, 4), mon = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 864e5 + (w - 1) * 7 * 864e5;
+  const d = (t) => new Date(t).toISOString().slice(0, 10);
+  const from = fmtDate(d(mon)), to = fmtDate(d(mon + 6 * 864e5));
+  return `Week ${Number(w)}: ${from.slice(-4) === to.slice(-4) ? from.slice(0, -5) : from} to ${to}`;
+}
+
+export function week(w) {
+  const up = '../../';
+  return `<h1>${esc(weekLabel(w.id))}</h1>
+${w.stories.map((s) => storyCard(s, up)).join('\n')}`;
 }
 
 export function town(t) {

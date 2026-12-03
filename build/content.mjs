@@ -39,17 +39,17 @@ export const rightsClass = (r) => (/^\s*([A-D])(?![A-Za-z])/.exec(String(r || ''
 // The Editor's lets/articles.json (one entry per signed-off article) mapped onto the story shape the site renders.
 // An article is built only when its machine field `publish` is exactly true (`status` is prose for people and is
 // ignored); its date is latest_source_date; its sources are its references; it carries no keys, so connected
-// stories are the ids its `connects` note names; lead and order come from its `home` block (the lead falls back
-// to the first in order when it is missing or not for publishing). Quotes: the build fails if any are filled in, until their shape
-// is agreed with the Editor (and never with a facts_only reference). `path` is ignored.
+// stories are its `connects_ids`; the lead is the top-level `lead.id` and the order `home.order` (the lead falls
+// back to the first in order when it is missing or not for publishing). Quotes: the build fails if any are filled
+// in, until their shape is agreed with the Editor (and never with a facts_only reference). `path` is ignored.
 // A reference's `use`: absent (class B or better), facts_only (our words and a link: no title, text, quote or image),
 // or credited (journalistic use: the article's `credit` line must be shown). Anything else fails the build.
 const USES = new Set([undefined, 'facts_only', 'credited']);
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
   return {
-    // The Editor's home block: home.lead leads, home.order orders every list.
-    lead: doc.home && doc.home.lead ? { id: doc.home.lead } : null,
+    // The Editor's lead.id leads; home.order orders every list.
+    lead: doc.lead && doc.lead.id ? { id: doc.lead.id } : null,
     order: doc.home && Array.isArray(doc.home.order) ? doc.home.order : null,
     stories: doc.articles.map((a) => ({
       id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
@@ -57,7 +57,7 @@ export function fromArticles(doc) {
       status: a.publish === true ? 'ready' : 'not for publishing',
       quotes: a.quotes || [], credit: a.credit || null,
       connects: a.connects || null,
-      connects_ids: [...String(a.connects || '').matchAll(/\bs\d+\b/g)].map((x) => x[0]).filter((x) => x !== a.id),
+      connects_ids: (Array.isArray(a.connects_ids) ? a.connects_ids : []).filter((x) => x !== a.id),
       keys: { places: [a.town].filter(Boolean) },
       sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use })),
     })),
@@ -103,9 +103,19 @@ export function checkStories(doc, towns = null) {
   // The Editor's order, where given, comes first; anything it does not list follows, newest first.
   if (Array.isArray(doc.order)) {
     const rank = (x) => { const i = doc.order.indexOf(x.id); return i < 0 ? Infinity : i; };
-    ready.sort((a, b) => rank(a) - rank(b) || (rank(a) === Infinity ? ready.indexOf(a) - ready.indexOf(b) : 0));
+    ready.sort((a, b) => { const ra = rank(a), rb = rank(b); return ra === rb ? 0 : ra < rb ? -1 : 1; }); // stable: unlisted keep date order
   }
   const leadId = doc.lead && doc.lead.id;
   const lead = ready.find((s) => s.id === leadId) || ready[0] || null;
   return { ready, held, lead };
+}
+
+// ISO 8601 week of a YYYY-MM-DD date, as "YYYY-Www" (weeks run Monday to Sunday; week 1 holds the year's first Thursday).
+export function isoWeek(d) {
+  const t = new Date(d + 'T00:00:00Z');
+  const day = (t.getUTCDay() + 6) % 7; // Monday 0
+  t.setUTCDate(t.getUTCDate() - day + 3); // the Thursday of this week
+  const year = t.getUTCFullYear();
+  const week = 1 + Math.floor((t - Date.UTC(year, 0, 1)) / 864e5 / 7);
+  return `${year}-W${String(week).padStart(2, '0')}`;
 }

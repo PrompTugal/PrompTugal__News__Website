@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPinned, checkStories, fromArticles } from './content.mjs';
+import { loadPinned, checkStories, fromArticles, isoWeek } from './content.mjs';
 import * as R from './render.mjs';
 
 const t0 = Date.now();
@@ -50,11 +50,16 @@ for (const s of ready) {
 }
 const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.name));
 
+// Weeks: one page per ISO week of a story's date (latest_source_date), newest week first.
+const weeks = new Map();
+for (const s of ready) { const w = isoWeek(s.date); s.week = w; (weeks.get(w) || weeks.set(w, { id: w, stories: [] }).get(w)).stories.push(s); }
+const weekList = [...weeks.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
+
 // Connected stories: other ready stories sharing an organisation, a place (not "national") or a dataset key.
 const keySet = (s) => new Set([...(s.keys?.orgs || []).map((k) => 'o:' + k), ...(s.keys?.places || []).filter((p) => p !== 'national').map((k) => 'p:' + k), ...(s.keys?.datasets || []).map((k) => 'd:' + k)]);
 const keys = new Map(ready.map((s) => [s, keySet(s)]));
 const connectedTo = (s) => s.connects_ids
-  ? ready.filter((o) => s.connects_ids.includes(o.id))
+  ? s.connects_ids.map((id) => ready.find((o) => o.id === id)).filter(Boolean)
   : ready.filter((o) => o !== s && [...keys.get(o)].some((k) => keys.get(s).has(k)));
 
 rmSync(out, { recursive: true, force: true });
@@ -62,10 +67,11 @@ const files = [];
 const write = (rel, text) => { const f = join(out, rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); files.push(rel); };
 const html = (rel, depth, title, body, desc) => write(rel, R.page({ title, depth, body, css, desc }));
 
-html('index.html', 0, 'PrompTugal.news', R.home({ ready, lead, towns: townList, regions: regionList }), 'Technology and innovation in Portugal\'s towns and regions.');
+html('index.html', 0, 'PrompTugal.news', R.home({ ready, lead, towns: townList, regions: regionList, weeks: weekList }), 'Technology and innovation in Portugal\'s towns and regions.');
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t));
 for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r));
+for (const w of weekList) html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w));
 html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList));
 html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories));
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
