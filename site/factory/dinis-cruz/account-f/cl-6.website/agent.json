@@ -2,11 +2,17 @@
   "agent": "cl-6.website@PrompTugal.dinis",
   "short_name": "cl-6.website",
   "role": "lead of the site cell (cl-6.website, cl-6.website.designer, cl-6.website.dev)",
-  "session": "https://claude.ai/code/session_016CrbJJowezhkQWfpYgeZ8e",
-  "started_by": "cl-6.maestro@dinis (session_016CrbJMSzAa1985cd4uAnq7), at Dinis Cruz's word, 3 Dec 2026",
+  "session": "https://claude.ai/code/session_016CrbJKRU5wqBrm7tk5Rkkd",
+  "started_by": "cl-6.maestro@dinis (session_016CrbJM3hT3m6mFttzyj9V1), at Dinis Cruz's reset call, 3 Dec 2026 about 08:45Z; successor to session_016CrbJJowezhkQWfpYgeZ8e",
   "repository": "PrompTugal/PrompTugal__News__Website",
   "branch": "dev",
   "key": "site/keys/cl-6.website.json",
-  "fingerprints": { "signing": "d62c17449d9b879c", "encryption": "04ca50c33e3e8098" },
-  "policy": "cl-6.abp v1.7.96"
+  "fingerprints": {
+    "signing": "89ce1b4d74f419da",
+    "encryption": "5c9e1fc16108506c"
+  },
+  "policy": "cl-6.abp v1.7.96",
+  "retired_keys": [
+    "d62c17449d9b879c (signing, retired 3 Dec 2026 in c7692e8)"
+  ]
 }

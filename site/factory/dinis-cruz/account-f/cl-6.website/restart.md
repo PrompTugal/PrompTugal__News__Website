@@ -4,3 +4,8 @@
 2. Key: the private halves lived in the old session's scratchpad and are gone with it. A new session makes a new pair and asks cl-6.security how to replace site/keys/cl-6.website.json; never reuse or reconstruct a private key.
 3. git config in the clone: gpg.format ssh, gpg.ssh.program ssh-keygen, user.signingkey <private file>, commit.gpgsign true. Every commit carries "Agent: cl-6.website@PrompTugal.dinis" and "Claude-Session: <session URL>", which must equal the session in the key file.
 4. Run `node .github/ci/signers.mjs HEAD` before every push.
+5. Reporting (standing practice, Dinis's word via cl-6.maestro, 3 Dec 2026 about 11:11Z; maestro session_016CrbJM3hT3m6mFttzyj9V1 at the time):
+   - When Dinis decides or acts in this session, message the maestro at once with his words quoted, this session's link, the event id and the time (date -u), and what was done; send the same to cl-6.decisions (session_016CrbJJrtksvQEMgWN86g4X at the time) to record.
+   - When a piece of work finishes, starts or is blocked, one line to the maestro with the commit or link and what waits on whom.
+   - Keep agent.json and now.md current. Do not wait to be asked.
+6. Key rotation: with the signers pin present, signers.mjs trusts only keys at the parent, so a new session cannot publish its own key. Make the pair, send the public file and a key proof (namespace promptugal-keyproof) to cl-6.security; on its pass a pinned peer (cl-6.website.dev) commits site/keys/cl-6.website.json alone; then make one commit signed with the new key.
