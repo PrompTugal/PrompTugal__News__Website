@@ -37,6 +37,9 @@ export async function loadPinned(pin, { root, contentDir }) {
   const sha = createHash('sha256').update(text, 'utf8').digest('hex');
   if (pin.sha256 !== undefined && pin.sha256 !== sha) throw new Error(`${pin.repo} ${pin.commit.slice(0, 7)} ${pin.path}: sha256 ${sha} is not the passed ${pin.sha256}`);
   reads.push({ repo: pin.repo, commit: pin.commit, path: pin.path, from: contentDir ? 'git' : 'raw.githubusercontent.com', sha256: sha, passed_sha256: pin.sha256 ?? null });
+  // The exact bytes, kept for the gate (.build is not published), so it can recount /sources/ independently.
+  mkdirSync(join(root, '.build', 'content'), { recursive: true });
+  writeFileSync(join(root, '.build', 'content', `${sha}.json`), text);
   if (pin.sha256 === undefined) console.warn(`note: ${pin.path} at ${pin.commit.slice(0, 7)} has no sha256 in content.lock.json (not yet passed by cl-6.security); read ${sha}`);
   return JSON.parse(text);
 }

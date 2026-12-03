@@ -153,6 +153,36 @@ html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList,
 html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories), '', 'about');
 html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader(), '', 'about');
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
+// Sources and coverage: from the pinned data only. A story counts in every region and town it lists; publishers are
+// the names of its linked references, leaving out our own data records.
+const newestOf = (list) => list.reduce((m, s) => (newsKey(s) > m ? newsKey(s) : m), '') || null;
+const onList = Object.keys(towns).filter((id) => towns[id] && towns[id].name && id !== 'national' && id !== 'regional');
+const storiesIn = (id) => (townPages.get(id) || { stories: [] }).stories;
+const coverage = {
+  national: ready.filter((s) => s.town === 'national').length,
+  regions: places.region_order.map((name) => {
+    const r = regions.get(name) || { stories: [] };
+    const withStories = onList.filter((id) => towns[id].region === name && storiesIn(id).length)
+      .map((id) => ({ id, n: storiesIn(id).length, latest: newestOf(storiesIn(id)) }))
+      .sort((a, b) => b.n - a.n || R.townName(a.id).localeCompare(R.townName(b.id), 'pt'));
+    const across = r.stories.filter((s) => !withStories.some((t) => (s.towns || [s.town]).includes(t.id))).length;
+    return { name, n: r.stories.length, latest: newestOf(r.stories), towns: withStories, across, none: onList.filter((id) => towns[id].region === name && !storiesIn(id).length) };
+  }),
+};
+const pubMap = new Map();
+for (const s of ready) for (const x of s.sources || []) {
+  if (!x.url || x.use === 'our_record' || !x.name) continue;
+  const p = pubMap.get(x.name) || { name: x.name, vias: new Set(), terms: new Map(), latest: '', stories: [] };
+  if (x.via) p.vias.add(x.via);
+  const term = x.licence ? { licence: x.licence, licence_url: x.licence_url } : { use: x.use };
+  p.terms.set(JSON.stringify(term), term);
+  if (x.date && x.date > p.latest) p.latest = x.date;
+  if (!p.stories.includes(s)) p.stories.push(s);
+  pubMap.set(x.name, p);
+}
+const publishers = [...pubMap.values()].map((p) => ({ ...p, vias: [...p.vias], terms: [...p.terms.values()], stories: p.stories.sort(byNews) }))
+  .sort((a, b) => b.stories.length - a.stories.length || a.name.localeCompare(b.name, 'pt'));
+html('sources/index.html', 1, 'Sources and coverage | PrompTugal.news', R.sources({ coverage, publishers, editorCommit: lock.stories.commit, builtOn: today, total: ready.length, townsCovered: onList.filter((id) => storiesIn(id).length).length, townsListed: onList.length }), 'Where PrompTugal.news stories come from, and which places it covers so far.');
 write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, body: R.notFound(base), css, base }));
 
 write('feed.json', JSON.stringify({

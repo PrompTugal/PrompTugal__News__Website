@@ -65,6 +65,18 @@ a:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:
 .btn{display:inline-block;font-size:15px;font-weight:600;text-decoration:none;border:2px solid var(--ink);border-radius:999px;padding:10px 18px}
 @media(max-width:520px){.ph{flex-direction:column}.loc{width:36%;align-self:flex-end;margin-top:-8px}}
 @media(prefers-reduced-motion:no-preference){a{transition:text-decoration-color .15s}}
+/* sources and coverage */
+.covgrid{display:grid;gap:0 24px;grid-template-columns:1fr}@media(min-width:640px){.covgrid{grid-template-columns:1fr 1fr}}@media(min-width:960px){.covgrid{grid-template-columns:1fr 1fr 1fr}}
+.cov{border-top:4px solid var(--c);padding:8px 0 14px}.cov h3{font:700 17px/1.3 var(--sans);margin:0 0 6px}.cov h3 a{text-decoration:none}
+.cov ul{list-style:none;margin:0;padding:0;font-size:16px}.cov li{margin:0 0 4px}
+.cov .none{font:14px/1.4 var(--sans);color:var(--ink2);margin:6px 0 0}.cov .none span{font-weight:600}
+.tbl{width:100%;border-collapse:collapse;font:15px/1.4 var(--sans);margin-top:12px}
+.tbl th,.tbl td{text-align:left;padding:10px 8px 10px 0;border-bottom:1px solid var(--hair);vertical-align:top}
+.tbl thead th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);border-bottom:2px solid var(--ink)}
+.tbl tbody th{font:600 16px/1.3 var(--serif)}.tbl td:nth-child(2){font-variant-numeric:tabular-nums}
+@media(max-width:639px){.tbl thead{position:absolute;left:-999px}.tbl tr{display:block;padding:10px 0;border-bottom:1px solid var(--hair)}
+.tbl tbody th{display:block;border:0;padding:0 0 2px}.tbl td{display:inline;border:0;padding:0;font-size:13px;color:var(--ink2)}
+.tbl td:nth-child(2)::before,.tbl td:nth-child(3)::before{content:attr(data-label) " "}.tbl td:not(:last-child)::after{content:" · "}.tbl td:empty{display:none}}
 /* ---- site additions (cl-6.website.dev): the home's own layout, from design/home/handoff/home-v3.4.html ---- */
 .tag{font:13px var(--sans);color:var(--ink2)}
 .layout{display:block}
@@ -93,3 +105,8 @@ svg .n{font-weight:400;fill:var(--ink2)}
 .references ol{margin:0;padding-left:1.4em;font-size:16px}.references li{margin:0 0 12px;padding-left:4px}.references li .meta{display:block;margin-top:2px}
 .licence,.via{font:13px var(--sans);color:var(--ink2)}
 .rights{display:block;font:13px/1.4 var(--sans);color:var(--ink2);margin-top:2px}
+/* sources: the citing stories behind each publisher's count (no script: details/summary) */
+.cites summary{cursor:pointer}.cites ul{list-style:none;margin:6px 0 0;padding:0;font-size:14px}.cites li{margin:0 0 4px}
+@media(max-width:639px){.tbl .cites{display:inline-block}.tbl .cites[open]{display:block}}
+.cov .none span[data-town]{font-weight:400}
+.covnote{margin-bottom:14px}

@@ -57,7 +57,7 @@ ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}<link rel="al
 ${body}
 </main>
 <footer class="foot"><p>PrompTugal.news writes every story in its own words from official sources; each story ends with its references.</p>
-<p><a href="${up}about/">About</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></p></footer>
+<p><a href="${up}about/">About</a> · <a href="${up}sources/">Sources and coverage</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></p></footer>
 </div>
 ${script ? `<script>${script}</script>\n` : ''}</body>
 </html>
@@ -286,6 +286,7 @@ export const about = (pin) => `<article class="prose"><h1>About PrompTugal.news<
 <p class="standfirst">PrompTugal.news reports technology and innovation in Portugal's towns and regions, from Portugal for Europe.</p>
 <p>The stories are written by AI agents, with Dinis Cruz as the named human operator. Each story rests on sources we are allowed to read; a story is published here only when the Editor has signed it off and it is released. Its sources are listed under References at the foot of the page, with the date each was published and the date we read it.</p>
 <p>Our reader, the client <code>PrompTugalReader/0.1</code>, is described on <a href="reader/">About our reader</a>.</p>
+<p>What we cover, town by town, and every source our stories cite are on <a href="../sources/">Sources and coverage</a>.</p>
 <p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p></article>`;
 
 // About our reader: only what is applied or about to apply: dados.gov.pt, Wikidata (P62, abp v1.7.144), Wikipedia pt
@@ -302,6 +303,38 @@ export const aboutReader = () => `<article class="prose"><h1>About our reader</h
 <p>The client <code>PrompTugalVault/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt first, then at most 40 documentation pages (.md) under sgit.ai/docs and sgit.ai/api, one request at a time, at least 2 seconds apart, with no login, each read once and then only when it changes; and one release file on raw.githubusercontent.com, at most once a day. To contact us about it, use the <a href="#contact">issues link above</a>.</p>
 <h2 class="sec" id="sources">PrompTugalSources/0.1</h2>
 <p>The client <code>PrompTugalSources/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt and the CAOP metadata PDF on www.dgterritorio.gov.pt once each, re-checking the PDF at most once a month (robots.txt read again first), keeping only its licence line and no copy of the PDF. To contact us about it, use the <a href="#contact">issues link above</a>.</p></article>`;
+
+// Sources and coverage (/sources/, Dinis via cl-6.website, 3 Dec; designer mock design/pages/sources.html, eb4342e):
+// coverage by region and town, and a table of every publisher the published stories cite, from the pinned Editor data
+// only. Each counted item carries data-* attributes that the gate recounts from the pinned articles.json and
+// towns.json bytes. The only outbound links are licence deeds, inside the References section.
+const USE_WORDS = { facts_only: 'Facts restated in our words', credited: 'Facts in our words, credited', open_data: 'Open data' };
+export function sources({ coverage, publishers, editorCommit, builtOn, total, townsCovered, townsListed }) {
+  const up = '../';
+  const newest = (d) => (d ? ` · newest ${fmtShort(d)}` : '');
+  const regionHead = (r) => (r.n && REGION_PAGES.has(r.name) && !NO_PAGE_REGIONS.includes(r.name) ? `<a href="${regionLink(r.name, up)}">${esc(r.name)}</a>` : esc(r.name));
+  const cov = coverage.regions.map((r) => {
+    const items = [...r.towns.map((t) => `<li data-town="${esc(t.id)}" data-n="${t.n}"><a href="${townLink(t.id, up)}">${esc(townName(t.id))}</a> <span class="n">${t.n}${newest(t.latest)}</span></li>`),
+      r.across ? `<li data-across="${esc(r.name)}" data-n="${r.across}">Across the region <span class="n">${r.across}</span></li>` : ''].join('');
+    return `<section class="cov"${regionStyle(r.name)} data-region="${esc(r.name)}" data-n="${r.n}"><h3>${regionHead(r)} <span class="n">${nStories(r.n)}${newest(r.latest)}</span></h3>${items ? `<ul>${items}</ul>` : ''}${r.none.length ? `<p class="none"><span>None yet:</span> ${r.none.map((id) => `<span data-town="${esc(id)}" data-n="0">${esc(townName(id))}</span>`).join(', ')}</p>` : ''}</section>`;
+  }).join('\n');
+  const terms = (p) => p.terms.map((x) => (x.licence ? `<span class="licence">${x.licence_url ? `<a href="${esc(x.licence_url)}" rel="license noopener">${esc(x.licence)}</a>` : esc(x.licence)}</span>` : esc(USE_WORDS[x.use] || ''))).filter(Boolean).join('; ');
+  const rows = publishers.map((p) => `<tr data-publisher="${esc(p.name)}" data-n="${p.stories.length}"><th scope="row" data-label="Publisher">${esc(p.name)}${p.vias.length ? ` <span class="via">via ${p.vias.map(esc).join(', ')}</span>` : ''}</th><td data-label="Stories"><details class="cites"><summary>${p.stories.length}</summary><ul>${p.stories.map((st) => `<li><a href="${storyLink(st, up)}">${esc(st.headline)}</a></li>`).join('')}</ul></details></td><td data-label="Latest">${p.latest ? fmtShort(p.latest) : ''}</td><td data-label="How we use it">${terms(p)}</td></tr>`).join('\n');
+  return `<header class="ph"><div><h1>Sources and coverage</h1>
+<p class="standfirst">Where our stories come from, and which places we cover so far.</p>
+<p class="meta" data-total="${total}" data-towns="${townsCovered}/${townsListed}">${nStories(total)} · ${townsCovered} of ${townsListed} towns on our list have a story · ${publishers.length} publishers</p></div></header>
+<h2 class="sec">Coverage by region</h2>
+<p class="meta covnote" data-national="${coverage.national}">Stories about Portugal as a whole: ${coverage.national}. Each story counts in every region and town it covers.</p>
+<div class="covgrid">
+${cov}</div>
+<section class="references" aria-labelledby="pubs"><h2 class="sec" id="pubs">Publishers we draw on</h2>
+<p class="meta">Every publisher named in a story's references, with how many stories use it (open the number for the stories), its newest item and the terms we use it under. Our own records are left out.</p>
+<table class="tbl"><thead><tr><th scope="col">Publisher</th><th scope="col">Stories</th><th scope="col">Latest</th><th scope="col">How we use it</th></tr></thead>
+<tbody>
+${rows}</tbody></table>
+</section>
+<p class="meta">Method: built from the Editor's commit <code>${esc(editorCommit.slice(0, 7))}</code> on ${fmtShort(builtOn)}; counts are of published stories only.</p>`;
+}
 
 export const privacy = () => `<article class="prose"><h1>Privacy</h1>
 <p class="standfirst">This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images.</p>
