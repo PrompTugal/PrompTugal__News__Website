@@ -1,4 +1,4 @@
-// PrompTugal.news static build: node build/build.mjs [--out dist] [--content-dir DIR] [--base URL]
+// PrompTugal.news static build: node build/build.mjs [--out dist] [--content-dir DIR] [--base URL] [--today YYYY-MM-DD]
 // Reads only the files pinned in content.lock.json, renders the pages the site keeps (site plan v0.2), writes --out.
 // No dependencies. Writes .build/manifest.json (not published) for the gate, build/check.mjs.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from 'node:fs';
@@ -11,12 +11,15 @@ const t0 = Date.now();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), args = {};
 for (let i = 0; i < argv.length; i += 2) {
-  if (!/^--(out|base|content-dir)$/.test(argv[i]) || argv[i + 1] === undefined) throw new Error(`usage: node build/build.mjs [--out DIR] [--base URL] [--content-dir DIR]; got ${argv[i]}`);
+  if (!/^--(out|base|content-dir|today)$/.test(argv[i]) || argv[i + 1] === undefined) throw new Error(`usage: node build/build.mjs [--out DIR] [--base URL] [--content-dir DIR] [--today YYYY-MM-DD]; got ${argv[i]}`);
   args[argv[i].slice(2)] = argv[i + 1];
 }
 const out = resolve(root, args.out || 'dist');
 const base = (args.base || 'https://promptugal.github.io/PrompTugal__News__Website/').replace(/\/?$/, '/');
 const contentDir = args['content-dir'] ? resolve(args['content-dir']) : null;
+// "This week" is the ISO week of the build date in Lisbon (Europe/Lisbon), not UTC; --today overrides it for tests.
+const today = args.today || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date());
+if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error(`--today must be YYYY-MM-DD: ${today}`);
 if (out === root || !out.startsWith(root + '/')) throw new Error(`--out must be a folder inside the repository: ${out}`);
 
 const lock = JSON.parse(readFileSync(join(root, 'content.lock.json'), 'utf8'));
@@ -54,6 +57,13 @@ const regionList = [...regions.values()].sort((a, b) => a.name.localeCompare(b.n
 const weeks = new Map();
 for (const s of ready) { const w = isoWeek(s.date); s.week = w; (weeks.get(w) || weeks.set(w, { id: w, stories: [] }).get(w)).stories.push(s); }
 const weekList = [...weeks.values()].sort((a, b) => (a.id < b.id ? 1 : -1));
+// The home (cl-6.homepage's plan, aa0db41): this week so far, then earlier weeks newest first. The lead is the
+// Editor's lead.id when it is dated this week, else the newest story this week (Editor's order breaks a tie).
+const thisWeekId = isoWeek(today);
+const thisWeek = weeks.get(thisWeekId) || { id: thisWeekId, stories: [] };
+const homeLead = thisWeek.stories.find((s) => lead && s.id === lead.id)
+  || [...thisWeek.stories].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0] || null;
+const earlierWeeks = weekList.filter((w) => w.id !== thisWeekId);
 
 // Connected stories: other ready stories sharing an organisation, a place (not "national") or a dataset key.
 const keySet = (s) => new Set([...(s.keys?.orgs || []).map((k) => 'o:' + k), ...(s.keys?.places || []).filter((p) => p !== 'national').map((k) => 'p:' + k), ...(s.keys?.datasets || []).map((k) => 'd:' + k)]);
@@ -78,7 +88,7 @@ if (existsSync(posterFile)) {
   poster = { src: 'assets/showreel-poster.jpg', width: meta.width, height: meta.height };
 }
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Technology and innovation in Portugal\'s towns and regions.', script: R.VIDEO_SCRIPT,
-  body: R.home({ ready, lead, towns: townList, regions: regionList, weeks: weekList, poster }) }));
+  body: R.home({ thisWeek, lead: homeLead, earlierWeeks, towns: townList, regions: regionList, poster }) }));
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t));
 for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r));
@@ -97,7 +107,7 @@ write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
 
 const manifest = {
   built_at: new Date().toISOString(), duration_ms: Date.now() - t0, out: out.slice(root.length + 1), base,
-  pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
+  today, this_week: thisWeekId, home_lead: homeLead && homeLead.id, pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
   held: held.map((s) => ({ id: s.id, headline: s.headline })), files,
 };
 mkdirSync(join(root, '.build'), { recursive: true });

@@ -72,16 +72,17 @@ export function showreel(poster) {
 </aside>`;
 }
 
-export function home({ ready, lead, towns, regions, weeks, poster }) {
-  const rest = ready.filter((s) => s !== lead);
+export function home({ thisWeek, lead, earlierWeeks, towns, regions, poster }) {
+  const rest = thisWeek.stories.filter((s) => s !== lead);
   return `${showreel(poster)}
-${lead ? `<section aria-label="Lead story">${storyCard(lead, '', { lead: true })}</section>` : '<p>No stories are ready yet.</p>'}
-<section aria-labelledby="latest"><h2 id="latest">Latest</h2>
-${rest.map((s) => storyCard(s, '')).join('\n')}
+<section aria-labelledby="this-week"><h2 id="this-week">This week so far</h2>
+<p class="meta">${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">${esc(weekLabel(thisWeek.id))}</a>` : esc(weekLabel(thisWeek.id))}</p>
+${thisWeek.stories.length ? `${lead ? storyCard(lead, '', { lead: true }) : ''}
+${rest.map((s) => storyCard(s, '')).join('\n')}` : '<p>Nothing new yet this week.</p>'}
 </section>
-<section aria-labelledby="weeks" class="index"><h2 id="weeks">Weeks</h2>
-<ul>${weeks.map((w) => `<li><a href="weeks/${w.id}/">${esc(weekLabel(w.id))}</a> (${w.stories.length})</li>`).join('')}</ul>
-</section>
+${earlierWeeks.map((w) => `<section class="week" aria-labelledby="w-${w.id}"><h2 id="w-${w.id}"><a href="weeks/${w.id}/">${esc(weekLabel(w.id))}</a></h2>
+${w.stories.map((s) => storyCard(s, '')).join('\n')}
+</section>`).join('\n')}
 <section aria-labelledby="towns" class="index"><h2 id="towns">Towns</h2>
 <ul>${towns.map((t) => `<li><a href="towns/${t.id}/">${esc(townName(t.id))}</a> (${t.stories.length})</li>`).join('')}</ul>
 </section>
