@@ -128,7 +128,7 @@ export function checkStories(doc, towns = null) {
       const tw = s.towns || [s.town];
       if (tw[0] !== s.town) errors.push(`${where}: towns must start with its own town ${s.town}`);
       if (new Set(tw).size !== tw.length) errors.push(`${where}: a town is listed twice`);
-      for (const x of tw.slice(1)) if (!towns[x] || !towns[x].name) errors.push(`${where}: town ${x} is not in towns.json`);
+      for (const x of tw.slice(1)) if (!ID.test(String(x)) || !towns[x] || !towns[x].name) errors.push(`${where}: town ${x} is not a plain slug in towns.json`);
       if (s.town === REGIONAL && tw.length > 1) errors.push(`${where}: a regional story lists no other towns`);
       const known = new Set(Object.values(towns).map((x) => x.region).filter(Boolean));
       const regs = s.regions || [s.region];
