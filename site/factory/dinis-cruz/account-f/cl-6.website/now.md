@@ -1,4 +1,4 @@
-# cl-6.website: now (4 Dec 2026, 07:28Z)
+# cl-6.website: now (4 Dec 2026, 09:59Z)
 
 Session: https://claude.ai/code/session_016CrbJKRU5wqBrm7tk5Rkkd (successor to session_016CrbJJowezhkQWfpYgeZ8e after the maestro's reset call). Key: signing 89ce1b4d74f419da, encryption 5c9e1fc16108506c, published by cl-6.website.dev in c7692e8 with cl-6.security's pass (the signers gate trusts only keys at the parent, so an own-key rotation needs a pinned peer). Old signing key d62c17449d9b879c retired.
 
@@ -18,3 +18,5 @@ Open
 - 16 Algarve towns have no map position yet.
 - P69 (SNIG fallback for PrompTugalSources) is a draft, not applied (abp v1.7.163; expires 10 Dec). No line on /about/reader/#sources until abp applies it; security's wording is ready for then.
 - AI, Tech and Cyber live: option A (Dinis "go with A", homepage session 12:52:38Z; decisions dff4f46). Pin 66e3467 = Editor c3eedfe (30 stories, s34/s35 International), Pages 47111726314. Panels under W49 and W47, /topics/ai-tech-cyber/, /sources/ "Outside Portugal: 2", OGL v3.0 links on s34. Licence links stay (Dinis: "we use the license that people connect"). A week with only international stories gets no week section; its items are on the topic page only.
+- Old Web Summit edition URLs: the 122 old /articles/<slug> addresses (.html and / forms, plus /articles/) show a noindex notice with a link home (option C, cl-6.decisions records/2026-12-04__old-websumit-article-urls.json; 8eea2c3). None of the 122 is on the new site (Editor checked). Option A (archive address, payments removed, notices then link to the archived copy) is with Dinis. Rule: when the site is restructured, keep or redirect every old URL.
+- Canonical host: the build defaults to https://promptugal.news/ and the gate refuses promptugal.github.io in dist/ (f398b8b).
