@@ -28,6 +28,8 @@ const SHOWREEL_FRAME = 'https://www.youtube-nocookie.com/embed/7il8pK2gzaw?rel=0
 const SHOWREEL_LINK = 'https://www.youtube.com/watch?v=7il8pK2gzaw';
 // The other: the reader's issue tracker, on /about/reader/ only (P62; repository public with issues on, per cl-6.reader).
 const READER_LINK = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
+// And cl-6.data's source map, on /sources/ only, exactly once (Dinis via cl-6.website, 4 Dec 2026; security cleared 15:44Z).
+const DATA_SOURCE_MAP = 'https://data.promptugal.news/sources/map/';
 // The PrompTugal.news sites bar (Dinis, 3 Dec 2026 12:16Z, via cl-6.homepage and cl-6.website): exactly one
 // <nav class="ptsb"> on every page, whose outbound links are exactly these four, in this order; allowed nowhere else.
 const SITES_LINKS = ['https://data.promptugal.news/', 'https://weather.promptugal.news/', 'https://videos.promptugal.news/', 'https://civic.promptugal.news/'];
@@ -118,6 +120,7 @@ for (const f of htmlFiles) {
     const href = h.replace(/&amp;/g, '&');
     if (f === 'index.html' && href === SHOWREEL_LINK) continue;
     if (f === 'about/reader/index.html' && href === READER_LINK) continue;
+    if (f === 'sources/index.html' && href === DATA_SOURCE_MAP) continue;
     if (isExternal(href) && !(baseHref && href.startsWith(m.base))) fail.push(`${f}: outbound link outside References: ${href}`);
   }
   const mine = [];
@@ -156,7 +159,9 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
   else {
     if (!/href="(?:\.\/)?sources\/"/.test(text.get('index.html') || '')) fail.push('the home does not link to /sources/');
     if (!/href="\.\.\/sources\/"/.test(text.get('about/index.html') || '')) fail.push('/about/ does not link to /sources/');
-    for (const [, h] of t.replace(SITES_BAR, '').matchAll(/<a\b[^>]*?\bhref="([^"]*)"/g)) if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(h) && !LICENCE_HREF(h)) fail.push(`${f}: an outbound link that is not a licence deed: ${h}`);
+    for (const [, h] of t.replace(SITES_BAR, '').matchAll(/<a\b[^>]*?\bhref="([^"]*)"/g)) if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(h) && !LICENCE_HREF(h) && h !== DATA_SOURCE_MAP) fail.push(`${f}: an outbound link that is not a licence deed or the data source map: ${h}`);
+    const maps = [...t.matchAll(/href="([^"]*)"/g)].filter(([, h]) => h === DATA_SOURCE_MAP).length;
+    if (maps !== 1) fail.push(`${f}: links the data source map ${maps} times, not once`);
     const kept = (k) => {
       const p = m.pins[k], file = join(root, '.build', 'content', `${p.sha256}.json`);
       if (!existsSync(file)) { fail.push(`/sources/: no kept copy of the ${k} pin to recount from`); return null; }

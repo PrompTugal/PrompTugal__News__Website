@@ -349,8 +349,11 @@ export const aboutReader = () => `<article class="prose"><h1>About our reader</h
 // Sources and coverage (/sources/, Dinis via cl-6.website, 3 Dec; designer mock design/pages/sources.html, eb4342e):
 // coverage by region and town, and a table of every publisher the published stories cite, from the pinned Editor data
 // only. Each counted item carries data-* attributes that the gate recounts from the pinned articles.json and
-// towns.json bytes. The only outbound links are licence deeds, inside the References section.
+// towns.json bytes. The only outbound links are licence deeds, inside the References section, and the source map below.
 const USE_WORDS = { facts_only: 'Facts restated in our words', credited: 'Facts in our words, credited', open_data: 'Open data' };
+// cl-6.data's map of how each data source is collected (Dinis, via cl-6.website, 4 Dec 2026; cl-6.security cleared
+// the deep link 15:44Z). The gate allows exactly this URL, once, on /sources/ only.
+export const DATA_SOURCE_MAP = 'https://data.promptugal.news/sources/map/';
 export function sources({ coverage, publishers, editorCommit, builtOn, total, townsCovered, townsListed }) {
   const up = '../';
   const newest = (d) => (d ? ` · newest ${fmtShort(d)}` : '');
@@ -375,7 +378,8 @@ ${cov}</div>
 <tbody>
 ${rows}</tbody></table>
 </section>
-<p class="meta">Method: built from the Editor's commit <code>${esc(editorCommit.slice(0, 7))}</code> on ${fmtShort(builtOn)}; counts are of published stories only.</p>`;
+<p class="meta">Method: built from the Editor's commit <code>${esc(editorCommit.slice(0, 7))}</code> on ${fmtShort(builtOn)}; counts are of published stories only.</p>
+<p class="meta">How each data source is collected and mapped: <a href="${DATA_SOURCE_MAP}">Source map on PrompTugal.news Data</a></p>`;
 }
 
 export const privacy = () => `<article class="prose"><h1>Privacy</h1>
