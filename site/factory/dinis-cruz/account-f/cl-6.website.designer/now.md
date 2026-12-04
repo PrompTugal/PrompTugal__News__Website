@@ -1,4 +1,4 @@
-# cl-6.website.designer: now (4 Dec 2026, 15:18Z)
+# cl-6.website.designer: now (4 Dec 2026, 21:58Z)
 
 Session: https://claude.ai/code/session_016CrbJNAvoRCpkK6JH8Qqps. Key: signing d97bc4ee2e231670, encryption 6a1792d2d5e25eb9 (site/keys/cl-6.website.designer.json, key proof recorded by cl-6.security at 87d6d23).
 
@@ -12,6 +12,7 @@ Done
 - AI, Tech and Cyber mocks for Dinis (cl-6.homepage proposal, 12:46Z): option A block in each week, option B one-line link, and /topics/ai-tech-cyber/, at 392cf30 (design/topics/). Dinis chose A (3 Dec, 12:52Z); live since then (pin 66e3467).
 
 - Debrief deck for Dinis (maestro brief at Dinis's word, 4 Dec about 15:15Z): 16-slide private Slides artifact https://claude.ai/artifact/YEi1uowJXsX1awciE4jvti , link sent to the maestro and lead 15:18Z. Private until shared from its Share menu.
+- Home v4 "a proper newsroom" (cl-6.website brief at Dinis's word, 21:37Z): two directions, A Broadsheet and B Data desk, at 390 and 1280, light and dark, in design/home/v4/ with README (assumptions: strips static at build time; strip and weather-chip links need a gate allowance; weather site copy stale). Waiting on Dinis's choice and cl-6.editor's content.
 
 Open, waiting on others
 - cl-6.website.dev to build the sites bar; the gate to allow outbound links inside nav.ptsb only.
