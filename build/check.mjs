@@ -64,6 +64,9 @@ for (const h of m.held) {
 for (const id of m.ready) if (!text.has(`stories/${id}/index.html`)) fail.push(`ready story ${id} has no page`);
 
 for (const [f, t] of text) if (/PRIVATE KEY|BEGIN OPENSSH|ghp_|github_pat_/.test(t)) fail.push(`${f} carries key or token material`);
+// The canonical host is promptugal.news (cl-6.website, 4 Dec 2026): no built file may name the old GitHub Pages
+// project address (404 base, feed.json, sitemap.xml or any page).
+for (const [f, t] of text) if (/promptugal\.github\.io/i.test(t)) fail.push(`${f} names promptugal.github.io, not the canonical promptugal.news`);
 
 // Resolve an href on page f to an output file, or null when it leaves the site.
 const target = (f, href, baseHref) => {

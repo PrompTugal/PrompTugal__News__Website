@@ -17,7 +17,9 @@ for (let i = 0; i < argv.length; i += 2) {
   args[argv[i].slice(2)] = argv[i + 1];
 }
 const out = resolve(root, args.out || 'dist');
-const base = (args.base || 'https://promptugal.github.io/PrompTugal__News__Website/').replace(/\/?$/, '/');
+// The site's canonical host since dev began serving promptugal.news (4 Dec 2026); the old GitHub Pages project
+// address now redirects there. The feed, sitemap and 404 name this host.
+const base = (args.base || 'https://promptugal.news/').replace(/\/?$/, '/');
 const contentDir = args['content-dir'] ? resolve(args['content-dir']) : null;
 // "This week" is the ISO week of the build date in Lisbon (Europe/Lisbon), not UTC; --today overrides it for tests.
 const today = args.today || new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date());
