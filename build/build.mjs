@@ -195,19 +195,32 @@ const publishers = [...pubMap.values()].map((p) => ({ ...p, vias: [...p.vias], t
 html('sources/index.html', 1, 'Sources and coverage | PrompTugal.news', R.sources({ coverage, publishers, editorCommit: lock.stories.commit, builtOn: today, total: ready.length, townsCovered: onList.filter((id) => storiesIn(id).length).length, townsListed: onList.length }), 'Where PrompTugal.news stories come from, and which places it covers so far.');
 // The topic page, only when there is something on it (no empty page, no link to one).
 if (intl.length) html(`topics/${R.TOPIC.slug}/index.html`, 2, `${R.TOPIC.name} | PrompTugal.news`, R.topic(intl), 'Advisories and guidance from outside Portugal, read for what they mean here.');
+// The Web Summit edition's /articles/ addresses (build/legacy/websummit-articles.json): each slug as <slug>.html and
+// <slug>/index.html ("index" is /articles/ itself), a noindex notice linking only to the home. Kept out of the
+// sitemap, the feed and every listing.
+const legacy = JSON.parse(readFileSync(join(root, 'build', 'legacy', 'websummit-articles.json'), 'utf8'));
+if (!Array.isArray(legacy.slugs) || legacy.slugs.length !== legacy.count || new Set(legacy.slugs).size !== legacy.count) throw new Error('websummit-articles.json: slugs do not match count, or repeat');
+for (const sl of legacy.slugs) if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(sl)) throw new Error(`websummit-articles.json: bad slug ${sl}`);
+const legacyFiles = new Set();
+const notice = (rel, depth) => { write(rel, R.page({ title: 'From the Web Summit edition | PrompTugal.news', depth, body: R.legacyNotice('../'.repeat(depth)), css, noindex: true })); legacyFiles.add(rel); };
+for (const sl of legacy.slugs) {
+  if (sl === 'index') { notice('articles/index.html', 1); continue; }
+  notice(`articles/${sl}.html`, 1);
+  notice(`articles/${sl}/index.html`, 2);
+}
 write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, body: R.notFound(base), css, base }));
 
 write('feed.json', JSON.stringify({
   version: 'https://jsonfeed.org/version/1.1', title: 'PrompTugal.news', home_page_url: base, feed_url: base + 'feed.json', language: 'en-GB',
   items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.published_by_us || s.date}T00:00:00Z`, tags: [...(s.regions || [s.region]), ...(s.towns || [s.town]).filter((t) => towns[t] && towns[t].name).map((t) => R.townName(t))] })),
 }, null, 1) + '\n');
-const pages = files.filter((f) => f.endsWith('index.html')).map((f) => base + f.replace(/index\.html$/, ''));
+const pages = files.filter((f) => f.endsWith('index.html') && !legacyFiles.has(f)).map((f) => base + f.replace(/index\.html$/, ''));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
 
 const manifest = {
   built_at: new Date().toISOString(), duration_ms: Date.now() - t0, out: out.slice(root.length + 1), base,
   today, this_week: thisWeekId, home_lead: homeLead && homeLead.id, pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
-  held: held.map((s) => ({ id: s.id, headline: s.headline })), international: intl.map((s) => s.id), files,
+  held: held.map((s) => ({ id: s.id, headline: s.headline })), international: intl.map((s) => s.id), legacy: [...legacyFiles], files,
 };
 mkdirSync(join(root, '.build'), { recursive: true });
 writeFileSync(join(root, '.build', 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n');

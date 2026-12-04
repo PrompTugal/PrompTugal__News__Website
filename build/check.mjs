@@ -231,6 +231,31 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
   }
 }
 
+// The Web Summit edition's /articles/ addresses (cl-6.decisions, records/2026-12-04__old-websumit-article-urls.json,
+// option C), from build/legacy/websummit-articles.json read here, not from the build: under articles/ there are
+// exactly <slug>.html and <slug>/index.html for each slug (articles/index.html for "index"), nothing else. Each is
+// noindex, has the notice title, links only to the home inside <main>, and has no outbound link but the sites bar.
+// No other page links into articles/, and neither the sitemap nor the feed names it.
+const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</title>';
+{
+  const L = JSON.parse(readFileSync(join(root, 'build', 'legacy', 'websummit-articles.json'), 'utf8'));
+  if (!Array.isArray(L.slugs) || L.slugs.length !== L.count || new Set(L.slugs).size !== L.count) fail.push('websummit-articles.json: slugs do not match count, or repeat');
+  const want = new Set((L.slugs || []).flatMap((sl) => (sl === 'index' ? ['articles/index.html'] : [`articles/${sl}.html`, `articles/${sl}/index.html`])));
+  const got = all.filter((f) => f.startsWith('articles/'));
+  for (const f of got) if (!want.has(f)) fail.push(`${f}: under articles/ but not a Web Summit edition address`);
+  for (const f of want) if (!text.has(f)) fail.push(`${f}: a Web Summit edition address with no page`);
+  for (const f of got.filter((x) => want.has(x))) {
+    const t = text.get(f);
+    if (!t.includes('<meta name="robots" content="noindex">')) fail.push(`${f}: not noindex`);
+    if (!t.includes(LEGACY_TITLE)) fail.push(`${f}: not the Web Summit edition notice title`);
+    const main = (/<main[\s\S]*<\/main>/.exec(t) || [''])[0];
+    const hrefs = [...main.matchAll(/<a\b[^>]*?\bhref="([^"]*)"/gi)].map(([, h]) => h);
+    if (hrefs.length !== 1 || target(f, hrefs[0]) !== 'index.html') fail.push(`${f}: links ${hrefs.join(', ') || 'nothing'}, not only the home`);
+    for (const [, h] of t.replace(SITES_BAR, '').matchAll(/\bhref="([^"]*)"/gi)) if (isExternal(h)) fail.push(`${f}: an outbound link ${h}`);
+  }
+  for (const [f, t] of text) if (!f.startsWith('articles/') && /articles\//.test(t)) fail.push(`${f}: names articles/, which no page, listing, sitemap or feed may`);
+}
+
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in
 // the body; facts_only, open_data (plus licence) and our_record references show name, link and dates only; a use
 // outside credited, facts_only, open_data, our_record fails; no quote anywhere (none is ruled for yet).
@@ -267,13 +292,13 @@ if (text.has('feed.json')) {
 }
 for (const f of htmlFiles) if (/<blockquote\b|<q\b/i.test(text.get(f))) fail.push(`${f}: carries a quote, and no quote is ruled for yet`);
 
-// Two clicks from the home at most, for every page but the 404.
+// Two clicks from the home at most, for every page but the 404 and the Web Summit edition notices (linked from nowhere).
 const depth = new Map([['index.html', 0]]);
 for (let q = ['index.html']; q.length;) {
   const f = q.shift();
   for (const p of links.get(f) || []) if (!depth.has(p)) { depth.set(p, depth.get(f) + 1); q.push(p); }
 }
-for (const f of htmlFiles) if (f !== '404.html' && !(depth.get(f) <= 2)) fail.push(`${f} is ${depth.has(f) ? depth.get(f) + ' clicks' : 'not reachable'} from the home`);
+for (const f of htmlFiles) if (f !== '404.html' && !f.startsWith('articles/') && !(depth.get(f) <= 2)) fail.push(`${f} is ${depth.has(f) ? depth.get(f) + ' clicks' : 'not reachable'} from the home`);
 
 const home = statSync(join(out, 'index.html')).size;
 if (home > HOME_MAX) fail.push(`home is ${home} bytes, over ${HOME_MAX}`);

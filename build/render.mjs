@@ -41,7 +41,7 @@ const NAV = [['', 'This week', 'home'], ['regions/', 'Regions', 'regions'], ['we
 // site, not the page); the other four are fixed links the gate allows only here. Plain links: no script, no previews.
 const SITES = [['https://data.promptugal.news/', 'Data'], ['https://weather.promptugal.news/', 'Weather'], ['https://videos.promptugal.news/', 'Videos'], ['https://civic.promptugal.news/', 'Civic']];
 const sitesBar = (up) => `<nav class="ptsb" aria-label="The PrompTugal.news sites"><div class="in"><span class="wm">Promp<b>T</b><i>ugal</i>.news <span>sites</span></span><ul><li><a href="${up || './'}" aria-current="true">News</a></li>${SITES.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul></div></nav>`;
-export function page({ title, depth, body, css, desc = '', base = '', script = '', mainClass = '', section = '' }) {
+export function page({ title, depth, body, css, desc = '', base = '', script = '', mainClass = '', section = '', noindex = false }) {
   const up = '../'.repeat(depth);
   return `<!doctype html>
 <html lang="en-GB">
@@ -50,7 +50,7 @@ export function page({ title, depth, body, css, desc = '', base = '', script = '
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${esc(csp({ script, base }))}">
 ${base ? `<base href="${esc(base)}">\n` : ''}<title>${esc(title)}</title>
-${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}<link rel="alternate" type="application/feed+json" href="${up}feed.json" title="PrompTugal.news">
+${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}${noindex ? '<meta name="robots" content="noindex">\n' : ''}<link rel="alternate" type="application/feed+json" href="${up}feed.json" title="PrompTugal.news">
 <style>${css}</style>
 </head>
 <body>
@@ -386,6 +386,11 @@ export const privacy = () => `<article class="prose"><h1>Privacy</h1>
 <h2 class="sec">Credits</h2>
 <p>The showreel poster is a frame of PrompTugal's own showreel. Its map is drawn from Natural Earth outlines via world-atlas (ISC licence); its type is set in Newsreader and IBM Plex (SIL Open Font Licence 1.1). Its presenters and voices are made by AI.</p></article>`;
 
+// An address from the Web Summit edition (cl-6.decisions, records/2026-12-04__old-websumit-article-urls.json, option
+// C): a plain notice, the same for every slug, linking only to the home. No old headline or text is carried over.
+export const legacyNotice = (up) => `<article class="prose"><h1>From the Web Summit edition</h1>
+<p class="standfirst">This page was part of the PrompTugal.news Web Summit edition (November 2026) and is no longer published here.</p>
+<p><a class="btn" href="${up || './'}">Go to the PrompTugal.news home page</a></p></article>`;
 export const notFound = (base) => `<article class="prose"><h1>Page not found</h1>
 <p class="standfirst">Old links from the previous site no longer work.</p>
 <p><a class="btn" href="${esc(base)}">Go to this week's stories</a></p></article>`;
