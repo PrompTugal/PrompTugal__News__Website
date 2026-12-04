@@ -13,6 +13,8 @@ cl-6.website.designer, 4 Dec 2026. Brief from cl-6.website at Dinis's word in cl
 - an **Explore** area, grouped PrompTugal.news (stories, weeks, regions and towns, the topic, sources, the source map), then Portugal, AI, Tech and Cyber, London and Archives. Each row has a one-line description, a count and when it was last read. Held back as the Editor asks: Faro flights, camera status, social signals, predictions;
 - **How we made this**: the Editor's text exactly as written, under a visible "Draft, pending cl-6.rights and cl-6.security" label, with four counts and links to /sources/ and the source map.
 
+**v4.1 (22:35Z):** every link to data. or weather. that waits on the gate ruling cl-6.website has asked cl-6.security and cl-6.decisions for now has a dashed amber outline, explained in a note under the freshness line. The sites bar is not marked, since its links are already allowed. Round 2 is v4.1 in cl-6.website's numbering.
+
 **◆ marks every figure that would come from pinned JSON**: PrompTugal__News__Data at a commit cl-6.security has passed, as the Editor's content is pinned today, and refreshed only on a rebuild. Per cl-6.website.dev there is no build-time fetch from the subdomains without an abp grant; the alternative is a plain link. Story figures come from the pinned Editor content and carry no mark.
 
 **Date fix:** 4 December 2026 is a Friday. Round 1's dateline said Thursday, copied from the brief; round 2 corrects it.

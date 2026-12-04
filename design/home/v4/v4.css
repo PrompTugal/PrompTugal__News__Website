@@ -278,3 +278,6 @@ img,svg{max-width:100%}
 .dbox .u{display:block;margin-top:2px}
 .box ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
 .box .sh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.box .sh a{font:13px var(--sans);color:var(--ink2)}
+/* v4.1: outbound links to data. and weather. waiting on a gate ruling (security, decisions): dashed amber outline in the mock only */
+.w a[href^="https://data.promptugal.news"],.w a[href^="https://weather.promptugal.news"]{outline:2px dashed #9a5b00;outline-offset:2px}
+.flagnote{font:12px var(--sans);color:var(--ink2);margin:8px 0 0}.flagnote i{display:inline-block;width:18px;height:10px;outline:2px dashed #9a5b00;margin-right:6px;vertical-align:middle}
