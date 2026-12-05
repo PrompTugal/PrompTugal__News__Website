@@ -58,7 +58,7 @@ const privateProblems = (text) => {
 
 // One entry, from one file, in either shape: cl-6.website's (signing/encryption objects) or cl-6.dev's (bundle).
 // Returns the normalised entry and its problems; nothing is guessed.
-export function readEntry(path, text) {
+export function readEntry(path, text, { swapping = false } = {}) {
   const problems = [];
   const where = ACTIVE_PATH.exec(path) || SUPERSEDED_PATH.exec(path);
   if (!where) problems.push(`${path}: not at site/keys/<agent>.json or site/keys/superseded/<agent>.session_<id>.json`);
@@ -108,7 +108,9 @@ export function readEntry(path, text) {
   if (!STATUS.has(e.status)) problems.push(`${path}: status ${JSON.stringify(e.status)} is not active, superseded or revoked`);
   if (superFile && e.status === 'active') problems.push(`${path}: a file under superseded/ says active`);
   if (!superFile && e.status === 'superseded') problems.push(`${path}: a superseded key outside site/keys/superseded/`);
-  if (e.status === 'superseded') {
+  // A swap commit cannot name itself, so in the history walk a superseded file may still lack superseded_in and
+  // superseded_at (swapping: true); the pinned file must carry both.
+  if (e.status === 'superseded' && !(swapping && j.superseded_in === undefined && j.superseded_at === undefined)) {
     if (!SHA.test(j.superseded_in || '')) problems.push(`${path}: superseded_in is not a full commit hash`);
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$/.test(j.superseded_at || '')) problems.push(`${path}: superseded_at is not a UTC time`);
     e.superseded_in = j.superseded_in; e.superseded_at = j.superseded_at;
@@ -162,12 +164,13 @@ export function fetchHome(repo, commits, { cacheDir }) {
   return dir;
 }
 const keysAt = (dir, commit) => {
-  // Active keys in the home's site/keys/ at a commit (top level only; superseded/ and revoked keys vouch for nothing).
+  // Active keys in the home's site/keys/ at a commit that read with no problems (top level only; superseded/, revoked
+  // and faulty entries vouch for nothing).
   let names = [];
   try { names = git(dir, ['ls-tree', '--name-only', `${commit}`, 'site/keys/']).split('\n').filter((p) => ACTIVE_PATH.test(p)); } catch { return []; }
   const out = [];
   for (const p of names) {
-    try { const { entry } = readEntry(p, git(dir, ['show', `${commit}:${p}`])); if (entry && entry.status === 'active' && entry.ssh) out.push(entry); } catch { /* unreadable: vouches for nothing */ }
+    try { const { entry, problems } = readEntry(p, git(dir, ['show', `${commit}:${p}`])); if (entry && !problems.length && entry.status === 'active' && entry.ssh) out.push(entry); } catch { /* unreadable: vouches for nothing */ }
   }
   return out;
 };
@@ -187,10 +190,10 @@ export const signedBy = (dir, commit, keys) => {
 const changed = (dir, commit) => git(dir, ['diff-tree', '--no-commit-id', '-r', '-M', '--name-status', '--root', commit]).trim().split('\n').filter(Boolean).map((l) => { const [st, ...p] = l.split('\t'); return { st, path: p[p.length - 1], from: p[0] }; });
 
 // One pinned home: each listed file's bytes, the pinned commit's signature (finding 8), superseded_in and
-// superseded_at against history (finding 3), and, on a pin move, one-way status across old..new (finding 2).
-export function verifyHome({ repo, commit, files, prev = null, cacheDir }) {
+// superseded_at against history (finding 3), and every commit touching site/keys/ (findings 2 and 8, S-2026-12-05-b).
+export function verifyHome({ repo, commit, files, prev = null, anchor = null, cacheDir }) {
   const problems = [];
-  const dir = fetchHome(repo, [commit, ...(prev ? [prev] : [])], { cacheDir });
+  const dir = fetchHome(repo, [commit, ...(prev ? [prev] : []), ...(anchor ? [anchor] : [])], { cacheDir });
   const say = (m) => problems.push(`${repo} ${commit.slice(0, 7)}: ${m}`);
   // Finding 8: the pinned commit is signed by an active key at its parent, or it is the first key-publish shape (it
   // adds one site/keys/<agent>.json and nothing else, signed by the key in that file).
@@ -220,33 +223,75 @@ export function verifyHome({ repo, commit, files, prev = null, cacheDir }) {
       }
     }
   }
-  // Finding 2, on a pin move: a status never goes back to active, and a status change is made in a commit that
-  // touches key files only, signed by that agent's outgoing key. Changes signed by Dinis or a custody owner are not
-  // decided here: they fail, for cl-6.security to rule on.
-  if (prev) {
-    try { git(dir, ['merge-base', '--is-ancestor', prev, commit]); } catch { say(`the old pin ${prev.slice(0, 7)} is not an ancestor of the new one`); return problems; }
-    const range = git(dir, ['rev-list', '--reverse', `${prev}..${commit}`]).trim().split('\n').filter(Boolean);
-    const statusAt = (c, p) => { try { const { entry } = readEntry(p, git(dir, ['show', `${c}:${p}`])); return entry ? entry.status : null; } catch { return null; } };
-    for (const c of range) {
-      const ch = changed(dir, c);
-      for (const x of ch) {
-        if (!(ACTIVE_PATH.test(x.path) || SUPERSEDED_PATH.test(x.path))) continue;
-        // A swap keeps site/keys/<agent>.json (now the new key) and adds the old key under superseded/: the added file's
-        // "before" is the status the key had at the parent, in the active file.
-        const sup = SUPERSEDED_PATH.exec(x.path);
-        const before = statusAt(`${c}^`, x.from) || statusAt(`${c}^`, x.path) || (sup && x.st !== 'D' ? statusAt(`${c}^`, `site/keys/${sup[1]}.json`) : null);
-        const after = x.st === 'D' ? null : statusAt(c, x.path);
-        if (before && before !== 'active' && after === 'active') say(`${x.path}: status goes back to active in ${c.slice(0, 7)}`);
-        if (before === 'revoked' && after !== 'revoked') say(`${x.path}: a revoked key changes status in ${c.slice(0, 7)}`);
-        if (before && after && before !== after) {
-          if (ch.some((y) => !y.path.startsWith('site/keys/'))) say(`${x.path}: its status changes in ${c.slice(0, 7)}, which touches more than key files`);
-          const outgoing = keysAt(dir, `${c}^`).filter((k) => k.path === x.from || k.path === x.path || k.path === `site/keys/${(SUPERSEDED_PATH.exec(x.path) || [])[1]}.json`);
-          if (!signedBy(dir, c, outgoing)) say(`${x.path}: its status change in ${c.slice(0, 7)} is not signed by the agent's outgoing key`);
-        }
-      }
+  // Findings 2 and 8, and S-2026-12-05-b (Security 66bcb04): every commit that touches site/keys/, over the whole
+  // history up to the pinned commit on a first pin, or old..new on a move, is checked, so no key can come in unsigned
+  // further back and then vouch for the pinned commit.
+  //   - a modify of site/keys/<agent>.json: signed by that file's own key at the parent; the commit touches site/keys/
+  //     only; the status never goes back to active, and a revoked key never changes;
+  //   - an add of site/keys/<agent>.json with no key for that agent at the parent: that file alone, signed by its own key;
+  //   - an add under site/keys/superseded/: only in a swap, the same commit modifying site/keys/<agent>.json and signed
+  //     by the outgoing key (the modify rule);
+  //   - a modify under site/keys/superseded/ (adding superseded_in and superseded_at after the swap): signed by the
+  //     agent's key active at the parent, touching site/keys/ only, and the file stays superseded or becomes revoked;
+  //   - a delete, a merge that changes key files, or any other path under site/keys/: refused, for cl-6.security.
+  // Changes signed by Dinis or a key-custody owner are not decided here: they fail, for cl-6.security to rule on.
+  // An anchor (a home commit cl-6.security has reviewed and named, kept in the lock with its ruling) starts the walk
+  // there instead of at the home's first commit; on a move the walk starts at the old pin. Proposed for cl-6.security's
+  // ruling on homes whose early key history predates these rules.
+  const from = prev || anchor;
+  if (from) { try { git(dir, ['merge-base', '--is-ancestor', from, commit]); } catch { say(`${prev ? 'the old pin' : 'the anchor'} ${from.slice(0, 7)} is not an ancestor of the pinned commit`); return problems; } }
+  problems.push(...keyHistory(dir, from, commit).map((m) => `${repo} ${commit.slice(0, 7)}: ${m}`));
+  return problems;
+}
+
+const entryAt = (dir, c, p) => { try { const { entry, problems } = readEntry(p, git(dir, ['show', `${c}:${p}`]), { swapping: true }); return entry && !problems.length ? entry : (entry ? { ...entry, bad: true } : { bad: true }); } catch { return null; } };
+export function keyHistory(dir, prev, commit) {
+  const out = [];
+  // Path-limited rev-list rewrites parents, so each commit's real parents are read on their own.
+  const range = git(dir, ['rev-list', '--reverse', '--full-history', prev ? `${prev}..${commit}` : commit, '--', 'site/keys/']).trim().split('\n').filter(Boolean);
+  for (const c of range) {
+    const parents = git(dir, ['rev-list', '--parents', '-n', '1', c]).trim().split(' ').slice(1);
+    const at = c.slice(0, 7);
+    const ch = git(dir, ['diff-tree', '--no-commit-id', '-r', '--no-renames', '--name-status', ...(parents.length ? [parents[0], c] : ['--root', c])]).trim().split('\n').filter(Boolean).map((l) => { const [st, path] = l.split('\t'); return { st, path }; });
+    const keyCh = ch.filter((x) => x.path.startsWith('site/keys/'));
+    if (!keyCh.length) continue;
+    if (parents.length > 1) { out.push(`${at} is a merge that changes key files (for cl-6.security)`); continue; }
+    const p = parents[0] || null;
+    const onlyKeys = ch.every((x) => x.path.startsWith('site/keys/'));
+    for (const x of keyCh) {
+      const act = ACTIVE_PATH.exec(x.path), sup = SUPERSEDED_PATH.exec(x.path);
+      if (x.st === 'D') { out.push(`${at} deletes ${x.path} (for cl-6.security)`); continue; }
+      if (!act && !sup) { out.push(`${at} touches ${x.path}, which is not a key path`); continue; }
+      const after = entryAt(dir, c, x.path);
+      if (!after || after.bad) { out.push(`${at}: ${x.path} does not read clean after the commit`); continue; }
+      if (act && x.st === 'M') {
+        const before = p && entryAt(dir, p, x.path);
+        if (!before || before.bad || before.status !== 'active') { out.push(`${at} modifies ${x.path}, which had no clean active key at the parent`); continue; }
+        if (!onlyKeys) out.push(`${at} modifies ${x.path} and touches more than site/keys/`);
+        if (!signedBy(dir, c, [before])) out.push(`${at} modifies ${x.path} without being signed by that file's key at the parent`);
+        if (after.status === 'active' && before.status !== 'active') out.push(`${at}: ${x.path} goes back to active`);
+      } else if (act && x.st === 'A') {
+        if (keyCh.length !== 1 || ch.length !== 1) out.push(`${at} adds ${x.path} together with other files`);
+        if (after.status !== 'active') out.push(`${at} adds ${x.path} as ${after.status}`);
+        if (!signedBy(dir, c, [after])) out.push(`${at} adds ${x.path} without being signed by its own key`);
+      } else if (sup && x.st === 'A') {
+        const swap = keyCh.find((y) => y.st === 'M' && y.path === `site/keys/${sup[1]}.json`);
+        if (!swap) out.push(`${at} adds ${x.path} outside a swap of site/keys/${sup[1]}.json`);
+        if (after.status !== 'superseded' && after.status !== 'revoked') out.push(`${at} adds ${x.path} as ${after.status}`);
+        const outgoing = p && entryAt(dir, p, `site/keys/${sup[1]}.json`);
+        if (!outgoing || outgoing.bad || outgoing.signing_fp !== after.signing_fp) out.push(`${at} adds ${x.path}, which is not the key site/keys/${sup[1]}.json held at the parent`);
+        // The signature is the modify rule's, on the swapped file, checked above or below in this commit.
+      } else if (sup && x.st === 'M') {
+        const before = entryAt(dir, p, x.path), current = entryAt(dir, p, `site/keys/${sup[1]}.json`);
+        if (!before || before.bad) { out.push(`${at} modifies ${x.path}, which did not read clean at the parent`); continue; }
+        if (before.status === 'revoked' && after.status !== 'revoked') out.push(`${at}: ${x.path} was revoked and changes status`);
+        if (after.status === 'active') out.push(`${at}: ${x.path} goes back to active`);
+        if (!onlyKeys) out.push(`${at} modifies ${x.path} and touches more than site/keys/`);
+        if (!current || current.bad || current.status !== 'active' || !signedBy(dir, c, [current])) out.push(`${at} modifies ${x.path} without being signed by the agent's active key at the parent`);
+      } else out.push(`${at}: ${x.st} on ${x.path} is not a change the key list accepts`);
     }
   }
-  return problems;
+  return out;
 }
 
 // --- The page. ---

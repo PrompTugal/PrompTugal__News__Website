@@ -6,8 +6,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { readEntry, checkList, keyList, verifyHome, fetchHome, signedBy, SESSIONISH } from './keys.mjs';
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { readEntry, checkList, keyList, verifyHome, fetchHome, signedBy, derFp, SESSIONISH } from './keys.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cacheDir = join(root, '.cache');
@@ -38,8 +38,8 @@ for (const h of FIXTURES) {
     entries.push({ ...entry, repo: h.repo, commit: h.commit });
     return { path, sha256: createHash('sha256').update(text, 'utf8').digest('hex') };
   });
-  const hp = verifyHome({ repo: h.repo, commit: h.commit, files, cacheDir });
-  ok(!hp.length, `${h.repo.split('/')[1]} ${h.commit.slice(0, 7)}: signed by a key active at its parent; files as pinned${hp.length ? ` (${hp.join('; ')})` : ''}`);
+  const hp = verifyHome({ repo: h.repo, commit: h.commit, anchor: h.commit, files, cacheDir });
+  ok(!hp.length, `${h.repo.split('/')[1]} ${h.commit.slice(0, 7)} (anchored at itself): signed by a key active at its parent; files as pinned${hp.length ? ` (${hp.join('; ')})` : ''}`);
 }
 const lp = checkList(entries, { homes: HOMES });
 ok(!lp.length, `the list: one active key per agent, each at its roster home${lp.length ? ` (${lp.join('; ')})` : ''}`);
@@ -76,42 +76,80 @@ ok(checkList(entries, { homes: new Map([...HOMES, ['cl-6.dev@PrompTugal.dinis', 
 const h = FIXTURES[0];
 const bad = verifyHome({ repo: h.repo, commit: h.commit, files: [{ path: 'site/keys/cl-6.gone.json' }], cacheDir });
 ok(bad.some((p) => /pin drops/.test(p)), 'refused: a key file missing from the pinned commit');
-const signedOk = verifyHome({ repo: h.repo, commit: '318be79f6962ad91b806e07ebf301739bc29c849', files: [], prev: null, cacheDir });
-ok(signedOk.length === 0, '318be79 (cl-6.website, signed by its own key at the parent) passes the signature check');
+// The real homes' full key history (S-2026-12-05-b). Both have early key commits that predate these rules, so a full
+// walk refuses them, as it should until cl-6.security rules; with the pinned commit as anchor the walk is empty.
+const fullWeb = verifyHome({ repo: h.repo, commit: h.commit, files: [], cacheDir });
+ok(fullWeb.some((p) => /6afdb69 adds site\/keys\/cl-6.website.dev.json/.test(p)) && fullWeb.some((p) => /c7692e8 modifies site\/keys\/cl-6.website.json without being signed/.test(p)), 'full walk of this repo: 6afdb69 (squad keys added by cl-6.website) and c7692e8 (rotation signed by website.dev) are named for a ruling');
+const d = FIXTURES[1];
+const fullDev = verifyHome({ repo: d.repo, commit: d.commit, files: [], cacheDir });
+ok(fullDev.some((p) => /98bd8af/.test(p)) && fullDev.some((p) => /017c59f/.test(p)), "full walk of Agent__Dev: 98bd8af and 017c59f (the older entry shape and the old superseded name) are named for a ruling");
+ok(verifyHome({ repo: h.repo, commit: h.commit, anchor: h.commit, files: [], cacheDir }).length === 0, 'with the pinned commit as anchor, 59194ce passes');
+ok(verifyHome({ repo: h.repo, commit: '318be79f6962ad91b806e07ebf301739bc29c849', anchor: '318be79f6962ad91b806e07ebf301739bc29c849', files: [], cacheDir }).length === 0, '318be79 (signed by cl-6.website, active at its parent) passes the pinned-commit check');
+ok(verifyHome({ repo: h.repo, commit: h.commit, anchor: 'e4e7f01f11f24b628401ed8da1108c2a6dc6634e', files: [], cacheDir }).some((p) => /anchor .* is not an ancestor/.test(p)), 'refused: an anchor that is not an ancestor of the pin');
 
 const webDir = fetchHome(h.repo, [h.commit], { cacheDir });
 ok(signedBy(webDir, h.commit, [entries.find((e) => e.agent === 'cl-6.website.dev@PrompTugal.dinis')]) === true, "59194ce verifies against cl-6.website.dev's key");
 ok(signedBy(webDir, h.commit, [entries.find((e) => e.agent === 'cl-6.website@PrompTugal.dinis')]) === null, "59194ce does not verify against another agent's key");
 
-// Supersession history (findings 2 and 3) on a throwaway local home: unsigned commits, so only the history
-// messages are looked at here; the signature rule is tested above on the real homes.
+// A throwaway local home, signed with throwaway test keys made here and deleted at the end (never the agents' keys),
+// for the history rules: a first publish, a swap, the superseded fields, and the attack in S-2026-12-05-b.
+const tmp = join(cacheDir, 'keys-selftest');
+rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
+const mk = (n) => {
+  const f = join(tmp, n);
+  execFileSync('ssh-keygen', ['-q', '-t', 'ecdsa', '-b', '256', '-N', '', '-C', n, '-f', f]);
+  const pem = execFileSync('ssh-keygen', ['-e', '-m', 'PKCS8', '-f', `${f}.pub`], { encoding: 'utf8' });
+  const ssh = readFileSync(`${f}.pub`, 'utf8').trim().split(' ').slice(0, 2).join(' ');
+  return { file: f, entry: (extra = {}) => ({ agent: 'cl-6.test@PrompTugal.dinis', ssh, signing: { alg: 'ECDSA P-256', fingerprint: derFp(pem), public_key_pem: pem, ssh_public_key: ssh }, created: '2026-12-05', ...extra }) };
+};
+const A = mk('a'), B = mk('b'), E = mk('e');
+const wt = join(tmp, 'wt'); mkdirSync(join(wt, 'site', 'keys', 'superseded'), { recursive: true });
+let tick = 0;
+const g = (key, ...a) => { const when = `2026-12-05T16:${String(tick++).padStart(2, '0')}:00Z`; return execFileSync('git', ['-C', wt, '-c', 'user.name=selftest', '-c', 'user.email=selftest@PrompTugal.dinis', '-c', 'gpg.format=ssh', '-c', 'gpg.ssh.program=ssh-keygen', ...(key ? ['-c', `user.signingkey=${key.file}`, '-c', 'commit.gpgsign=true'] : ['-c', 'commit.gpgsign=false']), ...a], { encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: when, GIT_AUTHOR_DATE: when } }).trim(); };
+const put = (path, obj) => writeFileSync(join(wt, path), typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1));
+const commit = (key, msg) => { g(null, 'add', '-A'); g(key, 'commit', '-q', '-m', msg); return g(null, 'rev-parse', 'HEAD'); };
+const ACT = 'site/keys/cl-6.test.json', SUP = 'site/keys/superseded/cl-6.test.session_0TestSession01.json';
+g(null, 'init', '-q');
+put(ACT, A.entry()); const c1 = commit(A, 'first publish, signed by its own key');
+put(ACT, B.entry()); put(SUP, A.entry({ status: 'superseded' })); const c2 = commit(A, 'swap to B, signed by the outgoing key A');
+const c2at = execFileSync('git', ['-C', wt, 'log', '-1', '--format=%ct', c2], { encoding: 'utf8' }).trim();
+const c2iso = new Date(Number(c2at) * 1000).toISOString().slice(0, 16) + 'Z';
+put(SUP, A.entry({ status: 'superseded', superseded_in: c2, superseded_at: c2iso })); const c3 = commit(B, 'superseded fields, signed by B');
 const L = 'test/Local-home', ld = join(cacheDir, 'homes', L.replace('/', '__'));
-rmSync(ld, { recursive: true, force: true }); mkdirSync(ld, { recursive: true });
-const wt = join(cacheDir, 'keys-selftest-wt'); rmSync(wt, { recursive: true, force: true }); mkdirSync(join(wt, 'site', 'keys', 'superseded'), { recursive: true });
-const g = (...a) => execFileSync('git', ['-C', wt, '-c', 'user.name=selftest', '-c', 'user.email=selftest@PrompTugal.dinis', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: '2026-12-05T16:00:00Z', GIT_AUTHOR_DATE: '2026-12-05T16:00:00Z' } }).trim();
-g('init', '-q');
-const put = (path, obj) => writeFileSync(join(wt, path), JSON.stringify(obj, null, 1));
-put('site/keys/cl-6.dev.json', dev); g('add', '-A'); g('commit', '-q', '-m', 'first');
-const c1 = g('rev-parse', 'HEAD');
-const supPath = 'site/keys/superseded/cl-6.dev.session_016CrbJHxpvZRpKHas8kKzqg.json';
-put('site/keys/cl-6.dev.json', { ...dev, added: '2026-12-05T16:00Z' }); put(supPath, { ...dev, status: 'superseded' }); g('add', '-A'); g('commit', '-q', '-m', 'swap');
-const c2 = g('rev-parse', 'HEAD');
-put(supPath, { ...dev, status: 'superseded', superseded_in: c2, superseded_at: '2026-12-05T16:00Z' }); g('add', '-A'); g('commit', '-q', '-m', 'fields');
-const c3 = g('rev-parse', 'HEAD');
-put(supPath, { ...dev, status: 'superseded', superseded_in: c2, superseded_at: '2026-12-05T17:00Z' }); g('add', '-A'); g('commit', '-q', '-m', 'wrong time');
-const c4 = g('rev-parse', 'HEAD');
-put(supPath, { ...dev, status: 'superseded', superseded_in: c4, superseded_at: '2026-12-05T16:00Z' }); g('add', '-A'); g('commit', '-q', '-m', 'superseded_in names a commit that only touched superseded/');
-const c5 = g('rev-parse', 'HEAD');
-put(supPath, dev); g('add', '-A'); g('commit', '-q', '-m', 'back to active');
-const c6 = g('rev-parse', 'HEAD');
-execFileSync('git', ['init', '-q', '--bare', ld]); execFileSync('git', ['-C', ld, 'fetch', '-q', wt, 'HEAD']);
-const hist = (commit, prev) => verifyHome({ repo: L, commit, prev, files: [{ path: supPath }], cacheDir }).filter((p) => !/not signed by a key active/.test(p));
-ok(hist(c3).length === 0, 'a superseded entry whose superseded_in and superseded_at match the history passes');
-ok(hist(c4).some((p) => /superseded_at .* is not the committer time/.test(p)), 'refused: superseded_at not the swap commit time');
-ok(hist(c5).some((p) => /does not touch site\/keys\/cl-6.dev.json/.test(p)), 'refused: superseded_in that did not touch the key file');
-ok(hist(c6, c3).some((p) => /back to active/.test(p)), 'refused: a status going back to active across a pin move');
-ok(hist(c3, c1).some((p) => /not signed by the agent.s outgoing key/.test(p)), 'refused: a status change not signed by the outgoing key');
-rmSync(wt, { recursive: true, force: true }); rmSync(ld, { recursive: true, force: true });
+const publish = () => { rmSync(ld, { recursive: true, force: true }); execFileSync('git', ['init', '-q', '--bare', ld]); execFileSync('git', ['-C', ld, 'fetch', '-q', wt, 'HEAD']); };
+const files = [{ path: ACT }, { path: SUP }];
+publish();
+ok(verifyHome({ repo: L, commit: c3, files, cacheDir }).length === 0, 'a signed first publish, a swap signed by the outgoing key and the superseded fields signed by the new key pass');
+// The attack: X swaps the key in an unsigned commit, status unchanged; Y is signed by the new key, "active at Y's parent".
+put(ACT, E.entry()); const X = commit(null, 'X: unsigned, swaps in E, status still active');
+put('README.md', 'y\n'); const Y = commit(E, 'Y: signed by E');
+publish();
+const xy = verifyHome({ repo: L, commit: Y, files: [{ path: ACT }], cacheDir });
+ok(xy.some((p) => p.includes(`${X.slice(0, 7)} modifies ${ACT} without being signed by that file's key at the parent`)), 'refused: X/Y, an unsigned key swap with the status unchanged, then a commit signed by the swapped-in key');
+ok(verifyHome({ repo: L, commit: Y, prev: c3, files: [{ path: ACT }], cacheDir }).some((p) => p.includes(X.slice(0, 7))), 'refused: X/Y on a pin move from the good pin');
+g(null, 'reset', '-q', '--hard', c3);
+put(ACT, E.entry()); const X2 = commit(E, 'signed by the incoming key only'); publish();
+ok(verifyHome({ repo: L, commit: X2, files: [{ path: ACT }], cacheDir }).some((p) => /without being signed by that file's key at the parent/.test(p)), 'refused: a swap signed only by the incoming key');
+g(null, 'reset', '-q', '--hard', c3);
+put(ACT, B.entry()); put('site/keys/superseded/cl-6.test.session_0TestSession02.json', E.entry({ status: 'superseded' })); const F = commit(B, 'a superseded entry that is not the outgoing key'); publish();
+ok(verifyHome({ repo: L, commit: F, files: [{ path: ACT }], cacheDir }).some((p) => /not the key site\/keys\/cl-6.test.json held at the parent/.test(p)), 'refused: a superseded entry that is not the key the active file held');
+g(null, 'reset', '-q', '--hard', c3);
+put(SUP, A.entry({ status: 'superseded', superseded_in: c2, superseded_at: '2026-12-05T17:59Z' })); const c4 = commit(B, 'wrong superseded_at'); publish();
+ok(verifyHome({ repo: L, commit: c4, files, cacheDir }).some((p) => /superseded_at .* is not the committer time/.test(p)), 'refused: superseded_at not the swap commit time');
+g(null, 'reset', '-q', '--hard', c3);
+put(SUP, A.entry({ status: 'superseded', superseded_in: c1, superseded_at: c2iso })); put(ACT, B.entry({ created: '2026-12-06' }));
+const c5 = commit(B, 'superseded_in names the first publish'); publish();
+ok(verifyHome({ repo: L, commit: c5, files, cacheDir }).some((p) => /superseded_at .* is not the committer time|does not touch/.test(p)), 'refused: superseded_in naming a commit that is not the swap');
+g(null, 'reset', '-q', '--hard', c3);
+put(SUP, A.entry()); const c6 = commit(B, 'back to active'); publish();
+ok(verifyHome({ repo: L, commit: c6, files: [{ path: ACT }], cacheDir }).some((p) => /does not read clean|goes back to active/.test(p)), 'refused: a superseded key going back to active');
+g(null, 'reset', '-q', '--hard', c3);
+rmSync(join(wt, SUP)); const c7 = commit(B, 'delete'); publish();
+ok(verifyHome({ repo: L, commit: c7, files: [{ path: ACT }], cacheDir }).some((p) => /deletes .* \(for cl-6.security\)/.test(p)), 'refused: a delete, for cl-6.security');
+g(null, 'reset', '-q', '--hard', c3);
+put('site/keys/cl-6.other.json', { ...E.entry(), agent: 'cl-6.other@PrompTugal.dinis' }); put('README.md', 'z\n'); const c8 = commit(E, 'a new key added with another file'); publish();
+ok(verifyHome({ repo: L, commit: c8, files: [{ path: ACT }], cacheDir }).some((p) => /adds site\/keys\/cl-6.other.json together with other files/.test(p)), 'refused: a first publish that carries other files');
+rmSync(tmp, { recursive: true, force: true }); rmSync(ld, { recursive: true, force: true });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

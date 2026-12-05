@@ -285,6 +285,7 @@ if (KEYS_LIST) {
   if (!homes.length) throw new Error('content.lock.json: the key list is on but no key homes are pinned');
   const entries = [], problems = [];
   for (const h of homes) {
+    if (h.anchor && !(typeof h.anchor_passed === 'string' && h.anchor_passed)) throw new Error(`content.lock.json: ${h.repo} has an anchor with no ruling from cl-6.security (anchor_passed)`);
     for (const f of h.files || []) {
       await loadPinned({ repo: h.repo, commit: h.commit, path: f.path, sha256: f.sha256 }, { root, contentDir });
       const text = readFileSync(join(root, '.build', 'content', `${reads[reads.length - 1].sha256}.json`), 'utf8');
@@ -292,7 +293,7 @@ if (KEYS_LIST) {
       problems.push(...p);
       if (entry) entries.push({ ...entry, repo: h.repo, commit: h.commit });
     }
-    problems.push(...verifyHome({ repo: h.repo, commit: h.commit, prev: h.prev || null, files: h.files || [], cacheDir: join(root, '.cache') }));
+    problems.push(...verifyHome({ repo: h.repo, commit: h.commit, prev: h.prev || null, anchor: h.anchor || null, files: h.files || [], cacheDir: join(root, '.cache') }));
   }
   problems.push(...checkList(entries));
   if (problems.length) throw new Error(`key list:\n  ${problems.join('\n  ')}`);
