@@ -118,3 +118,14 @@ export function locSvg({ places, towns, counts, here, up = '../../', label }) {
   out.push('</svg>');
   return out.join('');
 }
+
+// Home v2's second rank (design/home/v4, .th): a thumbnail locator. The mainland outline (or the full view with the
+// inset boxes for an island town) with the story's own towns as filled dots in their region's colour. No links and no
+// labels; the figure's caption names the places. Nothing when none of its towns has a position.
+export function thumbSvg({ places, towns, here, label }) {
+  const P = places.positions;
+  const pts = here.filter((id) => P[id] && towns[id] && towns[id].name && !NOT_TOWNS.has(id));
+  if (!pts.length) return '';
+  const wide = pts.some((id) => P[id].source.startsWith('inset-'));
+  return `<svg viewBox="${wide ? esc(places.viewBox) : '0 -20 420 840'}" role="img" aria-label="Where: ${esc(label)}"><path class="land" d="${esc(places.outline.d)}"/>${wide ? places.insets.map((b) => `<rect class="inset" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4"/>`).join('') : ''}${pts.map((id) => `<circle cx="${f1(P[id].x)}" cy="${f1(P[id].y)}" r="24" fill="${places.region_colours[towns[id].region]}" stroke="var(--panel)" stroke-width="5"/>`).join('')}</svg>`;
+}

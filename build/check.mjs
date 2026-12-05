@@ -30,6 +30,21 @@ const SHOWREEL_LINK = 'https://www.youtube.com/watch?v=7il8pK2gzaw';
 const READER_LINK = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 // And cl-6.data's source map, on /sources/ only, exactly once (Dinis via cl-6.website, 4 Dec 2026; security cleared 15:44Z).
 const DATA_SOURCE_MAP = 'https://data.promptugal.news/sources/map/';
+// First-party links (cl-6.decisions, home v2 record r3, on cl-6.security's conditions of 4 Dec 2026 21:46Z): an https
+// link to exactly one of these four hosts is allowed anywhere, parsed with URL (no endsWith or substring test), with
+// no user, password or port, and no tracking parameter. Every other host keeps the rules below.
+const FIRST_PARTY = new Set(['data.promptugal.news', 'weather.promptugal.news', 'videos.promptugal.news', 'civic.promptugal.news']);
+const TRACKING = /^(utm_.*|via|ref|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|_ga|igshid|yclid|source)$/i;
+const firstParty = (href) => {
+  let u; try { u = new URL(href); } catch { return null; }
+  if (!FIRST_PARTY.has(u.hostname)) return null;
+  const why = [];
+  if (u.protocol !== 'https:') why.push('not https');
+  if (u.username || u.password) why.push('carries a user or password');
+  if (u.port) why.push('names a port');
+  for (const k of u.searchParams.keys()) if (TRACKING.test(k)) why.push(`tracking parameter ${k}`);
+  return why;
+};
 // The PrompTugal.news sites bar (Dinis, 3 Dec 2026 12:16Z, via cl-6.homepage and cl-6.website): exactly one
 // <nav class="ptsb"> on every page, whose outbound links are exactly these four, in this order; allowed nowhere else.
 const SITES_LINKS = ['https://data.promptugal.news/', 'https://weather.promptugal.news/', 'https://videos.promptugal.news/', 'https://civic.promptugal.news/'];
@@ -121,6 +136,9 @@ for (const f of htmlFiles) {
     if (f === 'index.html' && href === SHOWREEL_LINK) continue;
     if (f === 'about/reader/index.html' && href === READER_LINK) continue;
     if (f === 'sources/index.html' && href === DATA_SOURCE_MAP) continue;
+    const fp = isExternal(href) ? firstParty(href) : null;
+    if (fp && fp.length) fail.push(`${f}: first-party link ${href}: ${fp.join(', ')}`);
+    if (fp && !fp.length) continue;
     if (isExternal(href) && !(baseHref && href.startsWith(m.base))) fail.push(`${f}: outbound link outside References: ${href}`);
   }
   const mine = [];
@@ -132,6 +150,7 @@ for (const f of htmlFiles) {
     else mine.push(p);
   }
   for (const [, h] of t.matchAll(/<link\b[^>]*?\bhref="([^"]*)"/gi)) { const p = target(f, h, baseHref); if (!isExternal(h) && (p == null || !text.has(p))) fail.push(`${f}: broken link element ${h}`); }
+  for (const [, h] of t.matchAll(/<img\b[^>]*?\bsrc="([^"]*)"/gi)) { if (isExternal(h)) continue; const p = target(f, h, baseHref); if (p == null || !all.includes(p)) fail.push(`${f}: image ${h} is not in the output`); }
   links.set(f, mine);
 }
 
@@ -262,6 +281,34 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     for (const [, h] of t.replace(SITES_BAR, '').matchAll(/\bhref="([^"]*)"/gi)) if (isExternal(h)) fail.push(`${f}: an outbound link ${h}`);
   }
   for (const [f, t] of text) if (!f.startsWith('articles/') && /articles\//.test(t)) fail.push(`${f}: names articles/, which no page, listing, sitemap or feed may`);
+}
+
+// Home v2, option A Broadsheet (Dinis 5 Dec 2026; design/home/v4/ at a843e04). The home has the wordmark masthead
+// (both wordmark files present), a dateline that is the build date, reader actions linking exactly /regions/ and
+// feed.json, and the section nav. Every region front's count equals the count /sources/ shows (which the gate has
+// recounted from the pinned bytes above), and Portugal-wide equals /sources/' Portugal-wide figure. Held until the new
+// wording is ruled (cl-6.editor for cl-6.rights and cl-6.security): the old strap and "How we made this", on any page.
+{
+  const t = text.get('index.html') || '';
+  const mast = (/<header class="bmast">[\s\S]*?<\/header>/.exec(t) || [''])[0];
+  if (!mast) fail.push('index.html: no wordmark masthead (header.bmast)');
+  else {
+    for (const w of ['assets/brand/promptugal-wordmark-light.svg', 'assets/brand/promptugal-wordmark-dark.svg']) if (!mast.includes(`src="${w}"`) || !text.has(w)) fail.push(`index.html: the masthead lacks ${w}`);
+    if (!mast.includes(`<time datetime="${m.today}">`)) fail.push(`index.html: the dateline is not the build date ${m.today}`);
+    const acts = (/<nav class="acts"[^>]*>([\s\S]*?)<\/nav>/.exec(mast) || ['', ''])[1];
+    const actLinks = [...acts.matchAll(/href="([^"]*)"/g)].map(([, h]) => h);
+    if (JSON.stringify(actLinks) !== JSON.stringify(['regions/', 'feed.json'])) fail.push(`index.html: reader actions link ${actLinks.join(', ') || 'nothing'}, not exactly regions/ and feed.json`);
+    if (!/<nav class="secnav"/.test(mast)) fail.push('index.html: no section nav');
+  }
+  const src = text.get('sources/index.html') || '';
+  const srcN = new Map([...src.matchAll(/data-region="([^"]*)" data-n="(\d+)"/g)].map(([, k, n]) => [k.replace(/&amp;/g, '&'), Number(n)]));
+  const nat = Number((/data-national="(\d+)"/.exec(src) || [])[1]);
+  for (const [, k, n] of t.matchAll(/data-front="([^"]*)" data-n="(\d+)"/g)) {
+    const key = k.replace(/&amp;/g, '&');
+    const want = key === 'national' ? nat : (srcN.get(key) ?? 0);
+    if (Number(n) !== want) fail.push(`index.html: the ${key} front shows ${n} stories, /sources/ gives ${want}`);
+  }
+  for (const [f, h] of text) if (f.endsWith('.html') && (/Written by AI agents, every story signed and sourced/i.test(h) || />\s*How we made this\s*</i.test(h))) fail.push(`${f}: carries the held strap or "How we made this"`);
 }
 
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { loadPinned, checkStories, fromArticles, isoWeek, reads, NOT_TOWNS } from './content.mjs';
 import * as R from './render.mjs';
-import { townCounts, mapErrors, mapSvg, locSvg, MAP_CAPTION } from './map.mjs';
+import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
 
 const t0 = Date.now();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -152,9 +152,39 @@ if (existsSync(posterMeta)) {
   files.push(`assets/${meta.file}`);
   poster = { src: `assets/${meta.file}`, width: meta.width, height: meta.height, alt: meta.alt };
 }
+// Home v2 (option A, Broadsheet; Dinis 5 Dec 2026 01:39Z; design/home/v4/ at a843e04). The wordmark files are
+// design/home/v4/brand/, copied unchanged into build/assets/brand/ and served from assets/brand/.
+for (const f of ['promptugal-wordmark-light.svg', 'promptugal-wordmark-dark.svg']) {
+  mkdirSync(join(out, 'assets', 'brand'), { recursive: true });
+  copyFileSync(join(root, 'build', 'assets', 'brand', f), join(out, 'assets', 'brand', f));
+  files.push(`assets/brand/${f}`);
+}
+const portuguese = ready.filter((s) => !isIntl(s));
+const homeRest = thisWeek.stories.filter((s) => s !== homeLead);
+const homeSecond = homeRest.slice(0, 4).map((s) => ({ s, th: thumbSvg({ places, towns, here: s.towns || [s.town], label: (s.towns || [s.town]).filter((t) => towns[t] && towns[t].name && !NOT_TOWNS.has(t)).map(R.townName).join(', ') }) }));
+// This week in numbers: counts made here from the pinned stories only. Figures from inside stories and from the Data
+// repository wait for pinned, structured sources (cl-6.website, 5 Dec 01:41Z: leave out rather than hard-code).
+const weekRegions = [...new Set(thisWeek.stories.flatMap((s) => s.regions || [s.region]).filter((r) => r !== NATIONAL_REGION))];
+const weekNational = thisWeek.stories.some((s) => s.town === 'national');
+const weekRefs = thisWeek.stories.flatMap((s) => (s.sources || []).filter((x) => x.url));
+const weekPubs = new Set(weekRefs.filter((x) => x.use !== 'our_record' && x.name).map((x) => x.name));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const homeNumbers = [
+  [thisWeek.stories.length, `Portuguese ${thisWeek.stories.length === 1 ? 'story' : 'stories'} this week${weekRegions.length || weekNational ? `: ${[weekRegions.length ? plural(weekRegions.length, 'region', 'regions') : '', weekNational ? 'Portugal-wide' : ''].filter(Boolean).join(' and ')}` : ''}`],
+  [weekRefs.length, `references behind this week's stories, from ${plural(weekPubs.size, 'publisher', 'publishers')}`],
+  ...(thisWeek.atc.length ? [[thisWeek.atc.length, `from outside Portugal, in AI, Tech and Cyber`]] : []),
+  [ready.length, `stories published in all, over ${plural(weekList.length, 'week', 'weeks')}`],
+];
+// Region fronts: every region in the map's order, its story count (a story counts in every region it covers, as on
+// /sources/) and its three newest; then Portugal-wide.
+const homeFronts = [
+  ...places.region_order.map((name) => { const r = regions.get(name); const list = r ? r.stories : []; return { key: name, name, slug: R.slug(name), page: !!r, colour: places.region_colours[name], n: list.length, top: [...list].sort(byNews).slice(0, 3) }; }),
+  (() => { const list = ready.filter((s) => s.town === 'national'); return { key: 'national', name: 'Portugal-wide', slug: '', page: false, colour: 'var(--ink2)', n: list.length, top: [...list].sort(byNews).slice(0, 3) }; })(),
+];
+const homeSections = [['./', 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About']];
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
-  mainClass: 'layout', section: 'home',
-  body: R.home({ thisWeek, lead: homeLead, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster, builtOn: today }) }));
+  mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, sections: homeSections }),
+  body: R.home({ builtOn: today, thisWeek, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: [...portuguese].sort(byNews).slice(0, 8), numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) }));
 html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList, thisWeekId), '', 'weeks');
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s), moreFrom(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t, locSvg({ places, towns, counts, here: [t.id], label: R.townName(t.id) })));

@@ -41,7 +41,7 @@ const NAV = [['', 'This week', 'home'], ['regions/', 'Regions', 'regions'], ['we
 // site, not the page); the other four are fixed links the gate allows only here. Plain links: no script, no previews.
 const SITES = [['https://data.promptugal.news/', 'Data'], ['https://weather.promptugal.news/', 'Weather'], ['https://videos.promptugal.news/', 'Videos'], ['https://civic.promptugal.news/', 'Civic']];
 const sitesBar = (up) => `<nav class="ptsb" aria-label="The PrompTugal.news sites"><div class="in"><span class="wm">Promp<b>T</b><i>ugal</i>.news <span>sites</span></span><ul><li><a href="${up || './'}" aria-current="true">News</a></li>${SITES.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul></div></nav>`;
-export function page({ title, depth, body, css, desc = '', base = '', script = '', mainClass = '', section = '', noindex = false }) {
+export function page({ title, depth, body, css, desc = '', base = '', script = '', mainClass = '', section = '', noindex = false, mast = '' }) {
   const up = '../'.repeat(depth);
   return `<!doctype html>
 <html lang="en-GB">
@@ -57,8 +57,8 @@ ${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}${noindex ? '
 <a class="skip" href="#main">Skip to the content</a>
 ${sitesBar(up)}
 <div class="w">
-<header class="mast"><a class="brand" href="${up || './'}">PrompTugal.news</a>
-<nav aria-label="Site">${NAV.map(([href, label, key]) => `<a href="${up}${href || (up ? '' : './')}"${key === section ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav></header>
+${mast || `<header class="mast"><a class="brand" href="${up || './'}">PrompTugal.news</a>
+<nav aria-label="Site">${NAV.map(([href, label, key]) => `<a href="${up}${href || (up ? '' : './')}"${key === section ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav></header>`}
 <main id="main"${mainClass ? ` class="${esc(mainClass)}"` : ''}>
 ${body}
 </main>
@@ -144,12 +144,13 @@ export function storyCard(s, up, { lead = false } = {}) {
 ${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}<p class="meta">${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p></article>`;
 }
 
-export function showreel(poster) {
-  return `<aside class="rail" aria-label="Video"><div class="vid">
+export const showreel = (poster) => `<aside class="rail" aria-label="Video">${showreelBox(poster)}</aside>`;
+function showreelBox(poster) {
+  return `<div class="vid">
 <button type="button" id="showreel-play" aria-label="Play the PrompTugal showreel (loads YouTube)">${poster ? `<img src="${esc(poster.src)}" alt="${esc(poster.alt || '')}" width="${poster.width}" height="${poster.height}">` : ''}<span>▶ Play</span></button>
 <p><strong>PrompTugal.news: Portugal, town by town</strong><br>Synthetic presenters, voice made by AI.</p>
 <p>A still poster only. The YouTube player loads when a reader taps play, not before. <a href="https://www.youtube.com/watch?v=${VIDEO_ID}" rel="noopener">Watch on YouTube</a></p>
-</div></aside>`;
+</div>`;
 }
 
 // "30 Nov to 6 Dec 2026" for an ISO week id.
@@ -185,23 +186,65 @@ export function topic(items) {
 ${weeksHtml}`;
 }
 
-export function home({ thisWeek, lead, earlierWeeks, panel, map, caption, poster, builtOn }) {
-  const rest = thisWeek.stories.filter((s) => s !== lead);
+// Home v2: option A, Broadsheet (Dinis, 5 Dec 2026 01:39Z, in cl-6.homepage's session; design/home/v4/ at a843e04,
+// cl-6.website.designer). Part 1: the wordmark masthead, dateline, reader actions and section nav; the freshness line;
+// the lead, a second rank with locator thumbnails, the rest of the week as a list, "Most recent" and "This week in
+// numbers" (counts from the pinned stories only); the AI, Tech and Cyber panel; region fronts; earlier weeks; the map.
+// Held: the strap and "How we made this" (new wording pending cl-6.rights and cl-6.security), and every figure from
+// the Data repository until it is pinned. The site rebuilds only on a push, so the dateline is the build date.
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ymd = (d) => /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
+const longDate = (d) => { const m = ymd(d); return m ? `${WEEKDAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()]} ${Number(m[3])} ${MONTHS[+m[2] - 1]} ${m[1]}` : esc(d); };
+const dayMonth = (d) => { const m = ymd(d); return m ? `${Number(m[3])} ${MONTHS[+m[2] - 1]}` : esc(d); };
+const timeDM = (d) => { const m = ymd(d); return m ? `<time datetime="${esc(d)}">${Number(m[3])} ${SHORT[+m[2] - 1]}</time>` : ''; };
+const NOT_PLACES = new Set(['national', 'regional', 'international']);
+// Where a story is, as plain words for its dateline: its towns, else its regions, else Portugal.
+const placeOf = (s) => {
+  if (s.town === 'national') return esc(townName('national'));
+  const ts = (s.towns || [s.town]).filter((t) => !NOT_PLACES.has(t) && TOWNS[t] && TOWNS[t].name);
+  return ts.length ? ts.map((t) => esc(townName(t))).join(' · ') : (s.regions || [s.region]).map(esc).join(' · ');
+};
+const firstPublisher = (s) => ((s.sources || []).find((x) => x.use !== 'our_record' && x.name) || {}).name || '';
+// "Évora · news of 30 November · read 2 December": when the news broke (or what that date is) and our newest read.
+const dline = (s) => {
+  const reads = (s.sources || []).map((x) => x.date_read).filter(Boolean).sort();
+  const when = s.news_date ? `${s.news_date_kind && s.news_date_kind !== 'published' ? esc(NEWS_KIND_WORDS[s.news_date_kind] || s.news_date_kind) : 'news of'} ${dayMonth(s.news_date)}` : '';
+  return [placeOf(s), when, reads.length ? `read ${dayMonth(reads[reads.length - 1])}` : ''].filter(Boolean).join(' · ');
+};
+const cardMeta = (s) => `<p class="meta">${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p>`;
+
+export function homeMast({ builtOn, sections }) {
+  return `<header class="bmast">
+<div class="dl"><time datetime="${esc(builtOn)}">${longDate(builtOn)}</time><span class="wh">Portugal · town by town · Independent</span><nav class="acts" aria-label="Reader actions"><a href="regions/">Your town</a><a href="feed.json">Follow</a></nav></div>
+<a class="mark" href="./" aria-label="PrompTugal.news, the front page"><img class="wmk wm-l" src="assets/brand/promptugal-wordmark-light.svg" alt="PrompTugal.news" width="1600" height="261"><img class="wmk wm-d" src="assets/brand/promptugal-wordmark-dark.svg" alt="" width="1600" height="261"></a>
+<nav class="secnav" aria-label="Sections">${sections.map(([href, label], i) => `<a href="${href}"${i ? '' : ' aria-current="page"'}>${esc(label)}</a>`).join('')}</nav>
+</header>`;
+}
+
+export function home({ builtOn, thisWeek, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
-  return `<div class="top">
-<h2 class="sec">This week so far · ${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">${span}</a>` : span}</h2>
-${lead ? storyCard(lead, '', { lead: true }) : `<p>No stories yet this week. Last week follows.</p>`}
-<p class="meta">Updated ${time(builtOn)}.</p>
+  const newest = recent.length ? newsKey(recent[0]) : '';
+  const leadFrom = lead ? firstPublisher(lead) : '';
+  const storyLi = (s) => `<span class="where"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a>`;
+  return `<p class="fresh"><span><b>Updated</b> ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}${leadFrom ? ` · lead from ${esc(leadFrom)}` : ''}</span></p>
+<h2 class="sec wk">${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">This week so far · ${span}</a>` : `This week so far · ${span}`}</h2>
+<div class="front">
+<div class="f-lead">${lead ? `<article class="hlead"${cvar(lead)}><span class="where">${whereLabel(lead)}</span>
+<h2><a href="${storyLink(lead, '')}">${esc(lead.headline)}</a></h2>
+<p class="dline">${dline(lead)}</p>
+${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}${cardMeta(lead)}</article>` : '<p>No stories yet this week. The most recent are listed alongside.</p>'}</div>
+<aside class="f-rail" aria-label="Video and the most recent stories">${showreelBox(poster)}<section class="box recent" aria-labelledby="rc-h"><h2 id="rc-h" class="bh">Most recent</h2><ol>${recent.map((s) => `<li>${timeDM(newsKey(s))}<span><span class="tag"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a></span></li>`).join('')}</ol><p class="more"><a href="weeks/">Every week</a></p></section></aside>
+${second.length ? `<div class="f-two">${second.map(({ s, th }) => `<article class="card${th ? ' c2' : ''}"${cvar(s)}>${th ? `<figure class="th">${th}<figcaption>${placeOf(s)}</figcaption></figure>` : ''}<div><span class="where">${whereLabel(s)}</span><h3><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h3>${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}${cardMeta(s)}</div></article>`).join('')}</div>` : ''}
 </div>
-${showreel(poster)}
-<div class="rest">${rest.length ? `<div class="grid">${rest.map((s) => storyCard(s, '')).join('')}</div>` : ''}${atcPanel(thisWeek.atc, '', thisWeek.id)}
-${earlierWeeks.length ? `<h2 class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<section class="wk"><h3><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul>${w.stories.map((s) => `<li><span class="where"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a></li>`).join('')}</ul>${atcPanel(w.atc, '', w.id)}</section>`).join('')}` : ''}
-<p class="meta"><a href="weeks/">Every week</a></p>
+<div class="f-three">${also.length ? `<section aria-labelledby="t3-h"><h2 id="t3-h" class="bh">Also this week</h2><ul class="dense">${also.map((s) => `<li>${storyLi(s)}${s.standfirst ? `<p class="one">${esc(s.standfirst)}</p>` : ''}</li>`).join('')}</ul></section>` : '<div></div>'}<section class="box nums" aria-labelledby="nm-h"><h2 id="nm-h" class="bh">This week in numbers</h2><ul>${numbers.map(([n, text]) => `<li><b>${n}</b><span>${text}</span></li>`).join('')}</ul></section></div>
+${atcPanel(thisWeek.atc, '', thisWeek.id)}
+<section class="fronts" aria-labelledby="fr-h"><h2 id="fr-h" class="sec">The country, region by region</h2><div class="frg">${fronts.map((f) => `<section class="fr" style="--c:${f.colour}" data-front="${esc(f.key)}" data-n="${f.n}"><h3>${f.page ? `<a href="regions/${f.slug}/">${esc(f.name)}</a>` : esc(f.name)} <span class="n">${nStories(f.n)}</span></h3><ol>${f.top.length ? f.top.map((s) => `<li><a href="${storyLink(s, '')}">${esc(s.headline)}</a> ${timeDM(newsKey(s))}</li>`).join('') : `<li class="none">No stories from ${esc(f.name)} yet.</li>`}</ol></section>`).join('')}</div></section>
+${earlierWeeks.length ? `<section class="earlier" aria-labelledby="ew-h"><h2 id="ew-h" class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<h3 class="wkh"><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul class="dense">${w.stories.map((s) => `<li>${storyLi(s)}</li>`).join('')}</ul>${atcPanel(w.atc, '', w.id)}`).join('')}
+<p class="meta"><a href="weeks/">Every week</a></p></section>` : ''}
 <h2 class="sec">Connecting the dots</h2>
 <div class="mapwrap"><figure style="margin:0">${map}
 <figcaption class="meta">${esc(caption)}</figcaption></figure>
-<div><h2 class="sec" style="margin-top:0;border:0;padding:0">The country by region</h2><div class="regions">${panel.map((r) => `<section class="rg" style="--c:${r.colour}"><h3><a href="regions/${r.slug}/">${esc(r.name)}</a> <span class="n">${r.count}</span></h3><ul>${r.towns.map((t) => `<li><a href="towns/${t.id}/">${esc(townName(t.id))}</a> <span class="n">${nStories(t.count)}</span></li>`).join('')}${r.across ? `<li>Across the region <span class="n">${nStories(r.across)}</span></li>` : ''}</ul></section>`).join('')}</div></div></div>
-</div>`;
+<div><h2 class="sec" style="margin-top:0;border:0;padding:0">The country by region</h2><div class="regions">${panel.map((r) => `<section class="rg" style="--c:${r.colour}"><h3><a href="regions/${r.slug}/">${esc(r.name)}</a> <span class="n">${r.count}</span></h3><ul>${r.towns.map((t) => `<li><a href="towns/${t.id}/">${esc(townName(t.id))}</a> <span class="n">${nStories(t.count)}</span></li>`).join('')}${r.across ? `<li>Across the region <span class="n">${nStories(r.across)}</span></li>` : ''}</ul></section>`).join('')}</div></div></div>`;
 }
 
 // Weeks index (design/pages/weeks.html): one row per week, newest first, with its first two headlines.
