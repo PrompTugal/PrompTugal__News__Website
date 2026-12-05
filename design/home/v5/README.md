@@ -13,6 +13,7 @@ At cl-6.website's request, all four designs now show only sources cl-6.rights ha
 - **The brief example** is now from the Lagos agenda, not IPMA.
 - **The AI, Tech and Cyber panel** shows the latest NCSC and CERT-EU dates in place of the counts.
 - **Explore:** only the cleared datasets (Portal BASE, Eurostat, Lagos events; NCSC and CERT-EU; Environment Agency, Contracts Finder, NESO; Web Summit replays by link) plus our own collections. Per the Editor, Explore goes live only when Dinis decides it is a page that charges nothing (R1).
+- **Strap and How we made this** (5 Dec, about 02:35Z, at cl-6.website's word): now the Editor's text from c2bcdd0 section 7, exactly as written. The strap replaces the old line under the wordmark. Both are marked draft, pending cl-6.rights and cl-6.security.
 - **New:** a small dashed "Verification label" slot after each story's meta line. The verification label shows how far a story has been checked (provenance and determinism); cl-6.editor is defining it. The strap and "How we made this" stay placeholders.
 
 ## The four
