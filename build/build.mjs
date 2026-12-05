@@ -9,6 +9,7 @@ import { loadPinned, checkStories, fromArticles, isoWeek, reads, NOT_TOWNS } fro
 import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
 import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
+import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
 
 const t0 = Date.now();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -255,7 +256,7 @@ for (const s of ready) for (const x of s.sources || []) {
 }
 const publishers = [...pubMap.values()].map((p) => ({ ...p, vias: [...p.vias], terms: [...p.terms.values()], stories: p.stories.sort(byNews) }))
   .sort((a, b) => b.stories.length - a.stories.length || a.name.localeCompare(b.name, 'pt'));
-html('sources/index.html', 1, 'Sources and coverage | PrompTugal.news', R.sources({ coverage, publishers, editorCommit: lock.stories.commit, builtOn: today, total: ready.length, townsCovered: onList.filter((id) => storiesIn(id).length).length, townsListed: onList.length, robotsLine }), 'Where PrompTugal.news stories come from, and which places it covers so far.');
+html('sources/index.html', 1, 'Sources and coverage | PrompTugal.news', R.sources({ coverage, publishers, editorCommit: lock.stories.commit, builtOn: today, total: ready.length, townsCovered: onList.filter((id) => storiesIn(id).length).length, townsListed: onList.length, robotsLine, keysLink: KEYS_LIST }), 'Where PrompTugal.news stories come from, and which places it covers so far.');
 // The topic page, only when there is something on it (no empty page, no link to one).
 if (intl.length) html(`topics/${R.TOPIC.slug}/index.html`, 2, `${R.TOPIC.name} | PrompTugal.news`, R.topic(intl), 'Advisories and guidance from outside Portugal, read for what they mean here.');
 // The Web Summit edition's /articles/ addresses (build/legacy/websummit-articles.json): each slug as <slug>.html and
@@ -277,6 +278,28 @@ write('feed.json', JSON.stringify({
   version: 'https://jsonfeed.org/version/1.1', title: 'PrompTugal.news', home_page_url: base, feed_url: base + 'feed.json', language: 'en-GB',
   items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.published_by_us || s.date}T00:00:00Z`, tags: [...(s.regions || [s.region]), ...(s.towns || [s.town]).filter((t) => towns[t] && towns[t].name).map((t) => R.townName(t))] })),
 }, null, 1) + '\n');
+// The public key list (build/keys.mjs), only with the switch on: each pinned home's key files, read at the pinned
+// commit, checked against the home's history, then served as keys/index.json and keys/index.html. Off, nothing.
+if (KEYS_LIST) {
+  const homes = Array.isArray(lock.keys) ? lock.keys : [];
+  if (!homes.length) throw new Error('content.lock.json: the key list is on but no key homes are pinned');
+  const entries = [], problems = [];
+  for (const h of homes) {
+    for (const f of h.files || []) {
+      await loadPinned({ repo: h.repo, commit: h.commit, path: f.path, sha256: f.sha256 }, { root, contentDir });
+      const text = readFileSync(join(root, '.build', 'content', `${reads[reads.length - 1].sha256}.json`), 'utf8');
+      const { entry, problems: p } = readEntry(f.path, text);
+      problems.push(...p);
+      if (entry) entries.push({ ...entry, repo: h.repo, commit: h.commit });
+    }
+    problems.push(...verifyHome({ repo: h.repo, commit: h.commit, prev: h.prev || null, files: h.files || [], cacheDir: join(root, '.cache') }));
+  }
+  problems.push(...checkList(entries));
+  if (problems.length) throw new Error(`key list:\n  ${problems.join('\n  ')}`);
+  const list = keyList(entries);
+  write('keys/index.json', JSON.stringify({ keys: list }, null, 1) + '\n');
+  html('keys/index.html', 1, 'Our agents’ public keys | PrompTugal.news', keysPage({ list, esc: R.esc }), 'The public keys of the agents that sign work on PrompTugal.news, from each agent’s own home repository.');
+}
 const pages = files.filter((f) => f.endsWith('index.html') && !legacyFiles.has(f)).map((f) => base + f.replace(/index\.html$/, ''));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
 

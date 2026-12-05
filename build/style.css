@@ -216,3 +216,6 @@ svg .n{font-weight:400;fill:var(--ink2)}
 .strap{font:italic 400 clamp(16px,1.6vw,19px)/1.35 var(--serif);color:var(--ink2);margin:6px 0 0}
 .how{margin-top:36px;background:var(--panel);border:1px solid var(--hair);border-top:4px solid var(--ink);border-radius:4px;padding:14px 18px 16px}
 .how h2{font:700 26px/1.2 var(--serif);margin:4px 0 10px}.hwt{margin:0;font-size:17px;line-height:1.55;max-width:46em}.hwl{font:600 14px var(--sans);margin:12px 0 0}
+/* the public key list (keys/), when it is switched on: fingerprints wrap, one entry per block on a phone */
+.keys code{font-size:13px;overflow-wrap:anywhere;word-break:break-all}
+@media(max-width:639px){.keys td{display:block;margin-top:2px}.keys td:not(:last-child)::after{content:none}.keys td::before{content:attr(data-label) ": ";font-weight:600}}

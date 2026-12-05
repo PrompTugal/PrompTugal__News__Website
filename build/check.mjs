@@ -11,6 +11,8 @@ import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
+import { KEYS_LIST, readEntry, checkList, keyList } from './keys.mjs';
+import { esc } from './render.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const mf = join(root, '.build', 'manifest.json');
@@ -58,11 +60,13 @@ for (const [k, pin] of Object.entries(m.pins)) {
   if (!HEX40.test(pin.commit || '')) fail.push(`pin ${k} is not a full 40-hex commit`);
   if (!HEX64.test(pin.sha256 || '')) fail.push(`pin ${k} has no passed sha256`);
 }
+const KEY_SOURCES = new Set(KEYS_LIST && Array.isArray(m.pins.keys) ? m.pins.keys.flatMap((h) => ['site/keys', 'site/keys/superseded'].map((d) => `https://github.com/${h.repo}/tree/${h.commit}/${d}`)) : []);
 if (!Array.isArray(m.reads) || !m.reads.length) fail.push('the manifest lists no content reads');
 for (const r of m.reads || []) {
   if (!HEX40.test(r.commit || '')) fail.push(`content read ${r.path} is not at a full 40-hex commit`);
   if (!HEX64.test(r.passed_sha256 || '') || r.sha256 !== r.passed_sha256) fail.push(`content read ${r.path} at ${String(r.commit).slice(0, 7)} is not the sha256 security passed`);
-  if (!Object.values(m.pins).some((p) => p && p.repo === r.repo && p.commit === r.commit && p.path === r.path)) fail.push(`content read ${r.path} is not in content.lock.json`);
+  const keyPin = KEYS_LIST && Array.isArray(m.pins.keys) && m.pins.keys.some((h) => h.repo === r.repo && h.commit === r.commit && (h.files || []).some((f) => f.path === r.path));
+  if (!keyPin && !Object.values(m.pins).some((p) => p && p.repo === r.repo && p.commit === r.commit && p.path === r.path)) fail.push(`content read ${r.path} is not in content.lock.json`);
 }
 
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
@@ -141,6 +145,8 @@ for (const f of htmlFiles) {
     if (f === 'index.html' && href === SHOWREEL_LINK) continue;
     if (f === 'about/reader/index.html' && href === READER_LINK) continue;
     if (f === 'sources/index.html' && href === DATA_SOURCE_MAP) continue;
+    // The key list links each entry to its home's repository, pinned commit and directory, and to nothing else.
+    if (f === 'keys/index.html' && KEY_SOURCES.has(href)) continue;
     const fp = isExternal(href) ? firstParty(href) : null;
     if (fp && fp.length) fail.push(`${f}: first-party link ${href}: ${fp.join(', ')}`);
     if (fp && !fp.length) continue;
@@ -467,6 +473,42 @@ for (const f of htmlFiles) if (f !== '404.html' && !f.startsWith('articles/') &&
 const home = statSync(join(out, 'index.html')).size;
 if (home > HOME_MAX) fail.push(`home is ${home} bytes, over ${HOME_MAX}`);
 try { JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not JSON'); }
+
+// The public key list (build/keys.mjs). Off: nothing under keys/. On: keys/index.json must equal the list rebuilt here
+// from the kept bytes of the pinned key files (a hand-edited list fails), with one active key per agent and public
+// fields only, and the page shows each entry and no role or label. On or off, no page names a file under
+// site/keys/superseded/ (those names carry session ids). The homes' history (signatures, superseded_in, one-way
+// status) is checked by the build, which fails before anything is written; the gate does not fetch.
+{
+  const served = all.filter((f) => f.startsWith('keys/'));
+  if (!KEYS_LIST) { if (served.length) fail.push(`keys/: the key list is switched off, but the build has ${served.join(', ')}`); }
+  else {
+    const homes = Array.isArray(m.pins.keys) ? m.pins.keys : [];
+    if (!homes.length) fail.push('keys: the key list is on but no key homes are pinned');
+    const entries = [];
+    for (const h of homes) for (const f of h.files || []) {
+      const r = (m.reads || []).find((x) => x.repo === h.repo && x.commit === h.commit && x.path === f.path);
+      const kept = r && join(root, '.build', 'content', `${r.sha256}.json`);
+      if (!kept || !existsSync(kept)) { fail.push(`keys: no kept bytes for ${h.repo} ${f.path}`); continue; }
+      if (f.sha256 && f.sha256 !== r.sha256) fail.push(`keys: ${h.repo} ${f.path} read ${r.sha256}, pinned ${f.sha256}`);
+      const { entry, problems } = readEntry(f.path, readFileSync(kept, 'utf8'));
+      for (const p of problems) fail.push(`keys: ${p}`);
+      if (entry) entries.push({ ...entry, repo: h.repo, commit: h.commit });
+    }
+    for (const p of checkList(entries)) fail.push(`keys: ${p}`);
+    const list = keyList(entries);
+    if (text.get('keys/index.json') !== JSON.stringify({ keys: list }, null, 1) + '\n') fail.push('keys/index.json: not the list rebuilt from the pinned key files');
+    const PUBLIC = new Set(['agent', 'status', 'signing_fingerprint', 'ssh_fingerprint', 'ssh', 'sign', 'encryption_fingerprint', 'superseded_in', 'superseded_at', 'home', 'source', 'role', 'label']);
+    let shown = [];
+    try { shown = JSON.parse(text.get('keys/index.json') || '{}').keys || []; } catch { fail.push('keys/index.json is not JSON'); }
+    for (const k of shown) for (const f of Object.keys(k)) if (!PUBLIC.has(f)) fail.push(`keys/index.json: ${k.agent} carries ${f}, not a public field`);
+    const page = text.get('keys/index.html') || '';
+    if ((page.match(/<tr data-agent=/g) || []).length !== list.length) fail.push('keys/index.html: does not show every entry of the list');
+    for (const k of list) for (const f of ['role', 'label']) if (k[f] && page.includes(esc(k[f]))) fail.push(`keys/index.html: shows ${k.agent}'s ${f}, which goes in the JSON only`);
+    for (const f of served) if (f !== 'keys/index.json' && f !== 'keys/index.html') fail.push(`keys/: ${f} is not part of the key list`);
+  }
+  for (const [f, t] of text) if (/site\/keys\/superseded\/[^"'<\s]*\.json/.test(t)) fail.push(`${f}: names a superseded key file`);
+}
 
 if (fail.length) { console.error(`gate: FAIL (${fail.length})\n  ` + [...new Set(fail)].join('\n  ')); process.exit(1); }
 console.log(`gate: OK (${htmlFiles.length} pages, ${m.ready.length} ready, ${m.held.length} held left out, home ${home} bytes, build ${m.duration_ms} ms)`);

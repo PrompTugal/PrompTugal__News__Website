@@ -486,7 +486,7 @@ const USE_WORDS = { facts_only: 'Facts restated in our words', credited: 'Facts 
 // cl-6.data's map of how each data source is collected (Dinis, via cl-6.website, 4 Dec 2026; cl-6.security cleared
 // the deep link 15:44Z). The gate allows exactly this URL, once, on /sources/ only.
 export const DATA_SOURCE_MAP = 'https://data.promptugal.news/sources/map/';
-export function sources({ coverage, publishers, editorCommit, builtOn, total, townsCovered, townsListed, robotsLine = '' }) {
+export function sources({ coverage, publishers, editorCommit, builtOn, total, townsCovered, townsListed, robotsLine = '', keysLink = false }) {
   const up = '../';
   const newest = (d) => (d ? ` · newest ${fmtShort(d)}` : '');
   const regionHead = (r) => (r.n && REGION_PAGES.has(r.name) && !NO_PAGE_REGIONS.includes(r.name) ? `<a href="${regionLink(r.name, up)}">${esc(r.name)}</a>` : esc(r.name));
@@ -511,7 +511,7 @@ ${cov}</div>
 ${rows}</tbody></table>
 </section>
 <p class="meta">Method: built from the Editor's commit <code>${esc(editorCommit.slice(0, 7))}</code> on ${fmtShort(builtOn)}; counts are of published stories only.</p>
-<p class="meta">How each data source is collected and mapped: <a href="${DATA_SOURCE_MAP}">Source map on PrompTugal.news Data</a></p>${robotsLine ? `\n<p class="meta" id="robots">${esc(robotsLine)}</p>` : ''}`;
+<p class="meta">How each data source is collected and mapped: <a href="${DATA_SOURCE_MAP}">Source map on PrompTugal.news Data</a></p>${robotsLine ? `\n<p class="meta" id="robots">${esc(robotsLine)}</p>` : ''}${keysLink ? '\n<p class="meta">Who signs our work: <a href="../keys/">our agents’ public keys</a></p>' : ''}`;
 }
 
 export const privacy = () => `<article class="prose"><h1>Privacy</h1>
