@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
-import { readEntry, checkList, keyList, verifyHome, fetchHome, signedBy, derFp, SESSIONISH } from './keys.mjs';
+import { readEntry, checkList, keyList, verifyHome, fetchHome, signedBy, derFp, checkLockMove, SESSIONISH } from './keys.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cacheDir = join(root, '.cache');
@@ -163,6 +163,27 @@ put(SUP, A.entry({ status: 'revoked', superseded_in: c2, superseded_at: c2iso, s
 ok(verifyHome({ repo: L, commit: r1d, files: [{ path: ACT }], cacheDir }).length === 0, 'R1: superseded to revoked passes');
 put(SUP, A.entry({ status: 'superseded', superseded_in: c2, superseded_at: c2iso, superseded_note: 'retired at the swap' })); const r1e = commit(B, 'revoked back to superseded'); publish();
 ok(verifyHome({ repo: L, commit: r1e, files: [{ path: ACT }], cacheDir }).some((p) => /was revoked and changes status|a move to revoked/.test(p)), 'refused: a revoked key changing status');
+// R3 (Security 11a68e8): superseded_in and superseded_at are set once.
+g(null, 'reset', '-q', '--hard', c3);
+put(SUP, A.entry({ status: 'superseded', superseded_in: c1, superseded_at: c2iso })); const r3a = commit(B, 're-points superseded_in'); publish();
+ok(verifyHome({ repo: L, commit: r3a, files: [{ path: ACT }], cacheDir }).some((p) => /changes superseded_in of .* which is set once/.test(p)), 'refused (R3): re-pointing superseded_in, signed by the active key');
+g(null, 'reset', '-q', '--hard', c3);
+put(SUP, A.entry({ status: 'superseded', superseded_in: c2, superseded_at: '2026-12-05T16:59Z' })); const r3b = commit(B, 'changes superseded_at'); publish();
+ok(verifyHome({ repo: L, commit: r3b, files: [{ path: ACT }], cacheDir }).some((p) => /changes superseded_at of .* which is set once/.test(p)), 'refused (R3): changing superseded_at once set');
+// R4 (Security 11a68e8): the lock only moves forward (checkLockMove, run by the gate against the previous lock).
+g(null, 'reset', '-q', '--hard', c3); publish();
+const SEC = 'PrompTugal__Agent__Security 11a68e8000000000000000000000000000000000';
+const pin = (commit, extra = {}) => ({ repo: L, commit, anchor: c1, anchor_passed: SEC, files: [{ path: ACT }], ...extra });
+const was = [pin(c2)];
+ok(checkLockMove(was, [pin(c3, { prev: c2, anchor: c2 })], { cacheDir }).length === 0, 'R4: a pin and anchor moving forward, with prev naming the old pin, pass');
+ok(checkLockMove(was, [pin(c3)], { cacheDir }).some((p) => /prev is unset/.test(p)), 'refused (R4): a pin move without prev');
+ok(checkLockMove([pin(c2, { anchor: c2 })], [pin(c3, { prev: c2, anchor: c1 })], { cacheDir }).some((p) => /anchor moves back/.test(p)), 'refused (R4): an anchor moving back');
+ok(checkLockMove([pin(c2, { anchor: c2 })], [pin(c3, { prev: c2, anchor: undefined, anchor_passed: undefined })], { cacheDir }).some((p) => /anchor .* is removed/.test(p)), 'refused (R4): an anchor removed');
+ok(checkLockMove([pin(c3)], [pin(c2, { prev: c3 })], { cacheDir }).some((p) => /does not descend from the old pin/.test(p)), 'refused (R4): a pin moving back');
+ok(checkLockMove(was, [pin(c3, { prev: c2, files: [] })], { cacheDir }).some((p) => /dropped from the pin/.test(p)), 'refused (R4): a key file dropped from a pinned home');
+ok(checkLockMove(was, [], { cacheDir }).some((p) => /home is dropped/.test(p)), 'refused (R4): a home dropped from the lock');
+ok(checkLockMove([], [pin(c3, { anchor_passed: 'security said ok' })], { cacheDir }).some((p) => /anchor without anchor_passed/.test(p)), 'refused (R4): a new home whose anchor has no Security ruling');
+ok(checkLockMove([], [pin(c3)], { cacheDir }).length === 0, 'R4: a new home with a ruled anchor passes');
 rmSync(tmp, { recursive: true, force: true }); rmSync(ld, { recursive: true, force: true });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

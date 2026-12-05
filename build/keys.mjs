@@ -295,8 +295,38 @@ export function keyHistory(dir, prev, commit) {
         // R1 (Security 56114b6): an old key's material never changes. Only superseded_in, superseded_at and
         // superseded_note may change, and the status may go from superseded to revoked; everything else stays byte-equal.
         const was = rawAt(dir, p, x.path), now = rawAt(dir, c, x.path);
+        // R3 (Security 11a68e8): superseded_in and superseded_at are set once: absent to set, never a new value.
+        for (const f of ['superseded_in', 'superseded_at']) if (was && now && was[f] !== undefined && now[f] !== was[f]) out.push(`${at} changes ${f} of ${x.path}, which is set once`);
         if (!was || !now || canon(was) !== canon(now) || (now.status !== was.status && !(was.status === 'superseded' && now.status === 'revoked'))) out.push(`${at} modifies ${x.path} beyond superseded_in, superseded_at, superseded_note or a move to revoked`);
       } else out.push(`${at}: ${x.st} on ${x.path} is not a change the key list accepts`);
+    }
+  }
+  return out;
+}
+
+// R4 (Security 11a68e8): the lock only moves forward. Against the previous content.lock.json (the lock commit's first
+// parent): a home already pinned keeps every file it had (a key the pin drops is refused), its new pin descends from the
+// old one and names it as prev (so the walk covers old..new), and its anchor equals the old one or descends from it. A
+// home that newly appears may take any anchor that carries anchor_passed; a home that disappears is refused.
+const isAncestor = (dir, a, b) => { try { git(dir, ['merge-base', '--is-ancestor', a, b]); return true; } catch { return false; } };
+export function checkLockMove(oldKeys, newKeys, { cacheDir }) {
+  const out = [];
+  const before = new Map((Array.isArray(oldKeys) ? oldKeys : []).map((h) => [h.repo, h]));
+  const now = new Map((Array.isArray(newKeys) ? newKeys : []).map((h) => [h.repo, h]));
+  for (const [repo] of before) if (!now.has(repo)) out.push(`${repo}: the home is dropped from the lock (for cl-6.security)`);
+  for (const [repo, h] of now) {
+    const o = before.get(repo);
+    if (h.anchor && !/^PrompTugal__Agent__Security [0-9a-f]{40}$/.test(h.anchor_passed || '')) out.push(`${repo}: an anchor without anchor_passed naming a Security commit`);
+    if (!o) continue;
+    for (const f of o.files || []) if (!(h.files || []).some((x) => x.path === f.path)) out.push(`${repo}: ${f.path} is dropped from the pin (a key the pin drops is refused)`);
+    const dir = fetchHome(repo, [h.commit, o.commit, ...(h.anchor ? [h.anchor] : []), ...(o.anchor ? [o.anchor] : [])], { cacheDir });
+    if (h.commit !== o.commit) {
+      if (h.prev !== o.commit) out.push(`${repo}: the pin moves from ${o.commit.slice(0, 7)} but prev is ${String(h.prev || 'unset').slice(0, 7)}`);
+      if (!isAncestor(dir, o.commit, h.commit)) out.push(`${repo}: the new pin ${h.commit.slice(0, 7)} does not descend from the old pin ${o.commit.slice(0, 7)}`);
+    }
+    if (o.anchor) {
+      if (!h.anchor) out.push(`${repo}: the anchor ${o.anchor.slice(0, 7)} is removed`);
+      else if (h.anchor !== o.anchor && !isAncestor(dir, o.anchor, h.anchor)) out.push(`${repo}: the anchor moves back or sideways, from ${o.anchor.slice(0, 7)} to ${h.anchor.slice(0, 7)}`);
     }
   }
   return out;
