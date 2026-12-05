@@ -1,0 +1,31 @@
+/* 1 Atlântico: the ocean off the west coast. Navy, sea-glass and coral; serif headlines, a navy masthead band, the lead on a deep-sea panel. */
+:root{--bg:#eef5f8;--ink:#0b2233;--ink2:#3c5566;--hair:#c5d8e2;--panel:#ffffff;--land:#d6e6ec;--focus:#c2410c;
+--accent:#b3341f;--sea:#0b3c5d;--sea2:#0d5170;--onsea:#f2f8fb;--onsea2:#bfd9e6;--glass:#d8efe9;
+--serif:"Iowan Old Style","Palatino Linotype",Charter,"Bitstream Charter",Georgia,serif;--sans:"Avenir Next",Inter,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#061826;--ink:#e7f1f6;--ink2:#a9c3d1;--hair:#1d3a4f;--panel:#0c2638;--land:#173447;--focus:#ff9b7d;--accent:#ff8a70;--sea:#02101b;--sea2:#0e4d6b;--glass:#0f3a3a}}
+:root[data-theme=dark]{--bg:#061826;--ink:#e7f1f6;--ink2:#a9c3d1;--hair:#1d3a4f;--panel:#0c2638;--land:#173447;--focus:#ff9b7d;--accent:#ff8a70;--sea:#02101b;--sea2:#0e4d6b;--glass:#0f3a3a}
+.band{background:linear-gradient(160deg,var(--sea),var(--sea2));color:var(--onsea);text-align:center;padding:14px 16px 22px}
+.w0{max-width:1240px;margin:0 auto}
+.band .dl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;align-items:center;font:13px var(--sans);color:var(--onsea2)}
+.band .dl time{color:var(--onsea);font-weight:700}
+.band .acts a{background:transparent;border-color:var(--onsea);color:var(--onsea)}
+.band .mark{display:block;max-width:720px;margin:16px auto 4px}
+.band .strap{color:var(--onsea2)}
+.secnav{justify-content:center;border-top:0;border-bottom:3px solid var(--accent)}
+.secnav a[aria-current]{color:var(--accent)}
+.sec{border-top-color:var(--sea2)}.sec a{color:var(--ink)}
+.sea{background:linear-gradient(135deg,var(--sea),var(--sea2));color:var(--onsea);border-radius:14px;padding:22px 24px;margin-top:6px}
+.sea .lead{--ink2:var(--onsea2)}.sea .where{color:var(--onsea2);border-left-color:#ff9b7d}.sea .meta,.sea .sig,.sea .dline,.sea .sf{color:var(--onsea2)}
+.sea .kfig{border-top-color:#ff9b7d}.sea .kfig figcaption{color:var(--onsea)}.sea .kfig small{color:var(--onsea2)}
+.row2,.row3,.row4{display:grid;gap:0 28px;grid-template-columns:1fr}
+.t2{display:grid;gap:16px;grid-template-columns:1fr;margin-top:18px}
+.c2{background:var(--panel);border:1px solid var(--hair);border-top:4px solid var(--c);border-radius:10px;padding:12px}
+.rail{margin-top:18px}
+.box,.vid,.atc,.dbox,.how{border-radius:10px}
+.data .dbox{background:var(--glass);border-top-color:var(--sea2)}
+.big,.nums b,.kfig .kn{color:var(--accent)}.sea .kfig .kn{color:#ffb39f}
+.data .big{color:var(--ink)}
+.brief .bt{background:var(--accent);color:#fff}
+@media(min-width:760px){.t2{grid-template-columns:1fr 1fr}.row4{grid-template-columns:1fr 1fr}}
+@media(min-width:960px){.row2{grid-template-columns:minmax(0,1fr) 320px}.row3{grid-template-columns:minmax(0,1fr) 340px}.data ul{grid-template-columns:repeat(6,1fr)}.frg{grid-template-columns:repeat(4,1fr)}.mapwrap{grid-template-columns:minmax(280px,440px) 1fr}.won ul{grid-template-columns:1fr 1fr}}
+.t2{align-content:start}

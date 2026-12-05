@@ -1,0 +1,40 @@
+/* 3 Mercado: the market-hall poster. Orange, bottle green and pink blocks on warm cream; heavy sans headlines, tabloid scale. */
+:root{--bg:#fff4e0;--ink:#2b1400;--ink2:#5c3a14;--hair:#ecd3ad;--panel:#fffaf0;--land:#f4dfbd;--focus:#0f5132;
+--or:#c2410c;--gr:#0f5132;--pk:#b0124f;--cream:#fff4e0;
+--serif:"Arial Black","Inter Display",Inter,Impact,system-ui,sans-serif;--sans:Inter,"Helvetica Neue",Arial,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1c0e02;--ink:#ffecd2;--ink2:#e0bf96;--hair:#4a2c10;--panel:#2a1606;--land:#3a2410;--focus:#7ee2a8;--or:#a8380a;--gr:#0c3f27;--pk:#8e0f40}}
+:root[data-theme=dark]{--bg:#1c0e02;--ink:#ffecd2;--ink2:#e0bf96;--hair:#4a2c10;--panel:#2a1606;--land:#3a2410;--focus:#7ee2a8;--or:#a8380a;--gr:#0c3f27;--pk:#8e0f40}
+body{font-family:var(--sans)}
+.tab{border-bottom:8px solid var(--ink);padding:12px 0 10px}
+.tabtop{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;font:700 13px var(--sans);text-transform:uppercase;letter-spacing:.06em}
+.tab .mark{display:block;max-width:880px;margin:10px 0 0}
+.tab .strap{font:italic 700 18px var(--sans);color:var(--ink)}
+.acts a{border-width:2px;font-weight:800}
+.secnav{border:0;background:var(--ink);padding:4px 12px;margin-top:10px}
+.secnav a{color:var(--bg);font-weight:700}.secnav a[aria-current],.secnav a:hover{color:var(--bg);text-decoration:underline;text-decoration-thickness:3px}
+.sec{border-top:6px solid var(--ink);font-size:14px}
+.block-lead{background:var(--or);color:#fff;margin:6px -16px 0;padding:22px 16px 26px}
+.block-lead .lead h2{font:900 clamp(38px,7vw,84px)/.98 var(--serif);text-transform:none;letter-spacing:-.02em}
+.block-lead .where,.block-lead .meta,.block-lead .sig,.block-lead .dline,.block-lead .sf{color:#fff}.block-lead .where{border-left-color:#fff}
+.block-lead .kfig{border-top-color:#fff}.block-lead .kfig figcaption,.block-lead .kfig small{color:#fff}
+.block-lead .kfig .kn{font-family:var(--serif)}
+.blocks{display:grid;gap:0;grid-template-columns:1fr;margin:0 -16px}
+.blocks .c2{border:0;padding:16px;grid-template-columns:96px 1fr;color:#fff}
+.blocks .c2:nth-child(1){background:var(--gr)}.blocks .c2:nth-child(2){background:var(--pk)}.blocks .c2:nth-child(3){background:#2b1400}.blocks .c2:nth-child(4){background:#7a2e00}
+.blocks .c2 .where,.blocks .c2 .meta,.blocks .c2 .sf{color:#fff}.blocks .c2 .where{border-left-color:#fff}
+.blocks .c2 h3{font:900 21px/1.12 var(--serif)}
+.blocks .th{background:#fff;border:0}.blocks .th figcaption{color:#3a2410}.blocks .th text{fill:#2b1400}
+.greenband{background:var(--gr);color:#fff;margin:24px -16px 0;padding:4px 16px 18px}
+.greenband .strip{border-top:0}.greenband .sh a,.greenband .src{color:#e2f3e9}.greenband .bh{color:#fff}
+.greenband .dbox{background:#fff;color:#2b1400;border:0;border-top:6px solid #ffb38a}
+.greenband .dbox .sk,.greenband .dbox .src,.greenband .dbox .u{color:#5c3a14}.greenband .dbox .go{color:#0f5132}
+.pinkband{background:var(--pk);color:#fff;margin:24px -16px 0;padding:4px 16px 18px}
+.pinkband .strip{border-top:0}.pinkband .sh a,.pinkband .src,.pinkband small,.pinkband time{color:#ffe3ee}.pinkband .won li{border-top-color:#fff}
+.row3{display:grid;gap:0 28px;grid-template-columns:1fr;margin-top:18px}
+.lead h2,.card h3,.c2 h3,.fr h3,.how h2,.big,.nums b{font-family:var(--serif)}
+.big{font-weight:900}.dense a{font-weight:700;font-family:var(--sans)}
+.brief .bt{background:var(--pk);color:#fff}
+@media(min-width:760px){.blocks{grid-template-columns:1fr 1fr}}
+@media(min-width:960px){.blocks{grid-template-columns:repeat(4,1fr)}.blocks .c2{grid-template-columns:1fr}.blocks .th{max-width:150px}
+ .row3{grid-template-columns:minmax(0,1fr) 300px 320px}.data ul{grid-template-columns:repeat(6,1fr)}.won ul{grid-template-columns:repeat(4,1fr)}.wx ul{grid-template-columns:repeat(4,1fr)}.frg{grid-template-columns:repeat(4,1fr)}.mapwrap{grid-template-columns:minmax(280px,440px) 1fr}}
+.blocks .th{--ink:#2b1400;--ink2:#5c3a14;--land:#f4dfbd;--hair:#ecd3ad;color:#2b1400}

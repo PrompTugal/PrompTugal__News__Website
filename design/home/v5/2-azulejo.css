@@ -1,0 +1,38 @@
+/* 2 Azulejo: blue-and-white tiles. Cobalt on white with an ochre glaze; a tiled frame round the masthead; the front as a mosaic of square tiles; bold sans. */
+:root{--bg:#fbfcff;--ink:#0f1f4d;--ink2:#3a4a78;--hair:#c9d4f2;--panel:#ffffff;--land:#e3e9fb;--focus:#b45309;
+--cob:#1c3f94;--cob2:#2f5bd3;--ochre:#e3a21a;--ochretxt:#8a5a00;--tile:#1c3f94;
+--serif:Inter,"Helvetica Neue",Arial,system-ui,sans-serif;--sans:Inter,"Helvetica Neue",Arial,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a1433;--ink:#f2f5ff;--ink2:#b5c2ec;--hair:#24366e;--panel:#101e48;--land:#1b2a5c;--focus:#ffc94d;--cob:#9db4ff;--cob2:#6f8ef0;--ochretxt:#ffc94d;--tile:#3a5bc4}}
+:root[data-theme=dark]{--bg:#0a1433;--ink:#f2f5ff;--ink2:#b5c2ec;--hair:#24366e;--panel:#101e48;--land:#1b2a5c;--focus:#ffc94d;--cob:#9db4ff;--cob2:#6f8ef0;--ochretxt:#ffc94d;--tile:#3a5bc4}
+body{font-family:var(--sans)}
+.tileframe{margin-top:14px;padding:18px;border-radius:4px;
+background-color:var(--tile);
+background-image:radial-gradient(circle at 50% 50%,var(--ochre) 0 6px,transparent 7px),radial-gradient(circle at 0 0,#fff 0 9px,transparent 10px),radial-gradient(circle at 100% 0,#fff 0 9px,transparent 10px),radial-gradient(circle at 0 100%,#fff 0 9px,transparent 10px),radial-gradient(circle at 100% 100%,#fff 0 9px,transparent 10px),linear-gradient(45deg,transparent 46%,rgba(255,255,255,.55) 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,rgba(255,255,255,.55) 46% 54%,transparent 54%);
+background-size:40px 40px}
+.tilein{background:var(--bg);padding:16px 18px 18px;text-align:center;border-radius:2px}
+.tilein .dl{font:600 13px var(--sans);color:var(--ink2);margin:0}
+.tilein .mark{display:block;max-width:680px;margin:12px auto 2px}
+.tilein .acts{justify-content:center;margin-top:10px}
+.strap{font-style:normal;font-family:var(--sans)}
+.secnav{justify-content:center;border-top:0;border-bottom:4px solid var(--cob);font-weight:600}
+.secnav a{color:var(--ink)}.secnav a[aria-current]{color:var(--cob)}
+.sec{border-top:4px solid var(--cob)}
+.lead h2,.card h3,.c2 h3{font-family:var(--sans);font-weight:800;letter-spacing:-.02em}
+.mosaic{display:grid;gap:10px;grid-template-columns:1fr}
+.mosaic>*{background:var(--panel);border:2px solid var(--cob);border-radius:2px;padding:14px}
+.mosaic .m-lead{background:var(--cob);color:#fff;border-color:var(--cob)}
+.m-lead .where,.m-lead .meta,.m-lead .sig,.m-lead .dline,.m-lead .sf{color:#dfe6ff}.m-lead .where{border-left-color:var(--ochre)}
+.m-lead .kfig{border-top-color:var(--ochre)}.m-lead .kfig figcaption{color:#fff}.m-lead .kfig small{color:#dfe6ff}.m-lead .kfig .kn{color:var(--ochre)}
+.mosaic .c2{border-top:6px solid var(--c);grid-template-columns:1fr}.mosaic .th{max-width:180px}
+.mosaic .m-vid{padding:0;border:0;background:none}.m-vid .vid{margin:0;height:100%;border:2px solid var(--cob);border-radius:2px}
+.row3{display:grid;gap:10px 24px;grid-template-columns:1fr;margin-top:10px}
+.box,.atc,.dbox,.how,.vid{border-radius:2px;border-color:var(--cob)}
+.dbox{border-top:6px solid var(--ochre)}.big,.nums b{color:var(--cob)}
+.atc{border-left-color:var(--cob)}
+.brief .bt{background:var(--cob);color:#fff}
+.where{color:var(--ink2)}
+.pin{color:var(--ochretxt)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .mosaic .m-lead{background:#1c3f94;border-color:#1c3f94}}:root[data-theme=dark] .mosaic .m-lead{background:#1c3f94;border-color:#1c3f94}
+@media(min-width:640px){.mosaic{grid-template-columns:1fr 1fr}.mosaic .m-lead{grid-column:1/-1}}
+@media(min-width:960px){.mosaic{grid-template-columns:repeat(4,1fr)}.mosaic .m-lead{grid-column:1/4;grid-row:1}.mosaic .m-vid{grid-column:4;grid-row:1}
+ .row3{grid-template-columns:1.3fr 1fr 1fr}.data ul{grid-template-columns:repeat(6,1fr)}.wx ul{grid-template-columns:repeat(4,1fr)}.won ul{grid-template-columns:repeat(4,1fr)}.frg{grid-template-columns:repeat(4,1fr)}.mapwrap{grid-template-columns:minmax(280px,440px) 1fr}}
