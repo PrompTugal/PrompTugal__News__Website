@@ -245,6 +245,10 @@ export function verifyHome({ repo, commit, files, prev = null, anchor = null, ca
 }
 
 const entryAt = (dir, c, p) => { try { const { entry, problems } = readEntry(p, git(dir, ['show', `${c}:${p}`]), { swapping: true }); return entry && !problems.length ? entry : (entry ? { ...entry, bad: true } : { bad: true }); } catch { return null; } };
+const rawAt = (dir, c, p) => { try { return JSON.parse(git(dir, ['show', `${c}:${p}`])); } catch { return null; } };
+// A superseded entry without the fields that may change after the swap, keys sorted at every level, for comparison.
+const MAY_CHANGE = new Set(['superseded_in', 'superseded_at', 'superseded_note', 'status']);
+const canon = (o) => { const sort = (v) => (Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v); return JSON.stringify(sort(Object.fromEntries(Object.entries(o).filter(([k]) => !MAY_CHANGE.has(k))))); };
 export function keyHistory(dir, prev, commit) {
   const out = [];
   // Path-limited rev-list rewrites parents, so each commit's real parents are read on their own.
@@ -288,6 +292,10 @@ export function keyHistory(dir, prev, commit) {
         if (after.status === 'active') out.push(`${at}: ${x.path} goes back to active`);
         if (!onlyKeys) out.push(`${at} modifies ${x.path} and touches more than site/keys/`);
         if (!current || current.bad || current.status !== 'active' || !signedBy(dir, c, [current])) out.push(`${at} modifies ${x.path} without being signed by the agent's active key at the parent`);
+        // R1 (Security 56114b6): an old key's material never changes. Only superseded_in, superseded_at and
+        // superseded_note may change, and the status may go from superseded to revoked; everything else stays byte-equal.
+        const was = rawAt(dir, p, x.path), now = rawAt(dir, c, x.path);
+        if (!was || !now || canon(was) !== canon(now) || (now.status !== was.status && !(was.status === 'superseded' && now.status === 'revoked'))) out.push(`${at} modifies ${x.path} beyond superseded_in, superseded_at, superseded_note or a move to revoked`);
       } else out.push(`${at}: ${x.st} on ${x.path} is not a change the key list accepts`);
     }
   }

@@ -149,6 +149,20 @@ ok(verifyHome({ repo: L, commit: c7, files: [{ path: ACT }], cacheDir }).some((p
 g(null, 'reset', '-q', '--hard', c3);
 put('site/keys/cl-6.other.json', { ...E.entry(), agent: 'cl-6.other@PrompTugal.dinis' }); put('README.md', 'z\n'); const c8 = commit(E, 'a new key added with another file'); publish();
 ok(verifyHome({ repo: L, commit: c8, files: [{ path: ACT }], cacheDir }).some((p) => /adds site\/keys\/cl-6.other.json together with other files/.test(p)), 'refused: a first publish that carries other files');
+// R1 (Security 56114b6): an old key's material is fixed once superseded; only the supersession fields and a move to revoked.
+g(null, 'reset', '-q', '--hard', c3);
+put(SUP, E.entry({ status: 'superseded', superseded_in: c2, superseded_at: c2iso })); const r1 = commit(B, 'rewrites the old key material'); publish();
+ok(verifyHome({ repo: L, commit: r1, files: [{ path: ACT }], cacheDir }).some((p) => /beyond superseded_in, superseded_at, superseded_note or a move to revoked/.test(p)), 'refused (R1): rewriting a superseded key, signed by the active key');
+g(null, 'reset', '-q', '--hard', c3);
+put(SUP, A.entry({ status: 'superseded', superseded_in: c2, superseded_at: c2iso, created: '2026-12-01' })); const r1b = commit(B, 'changes another field'); publish();
+ok(verifyHome({ repo: L, commit: r1b, files: [{ path: ACT }], cacheDir }).some((p) => /beyond superseded_in/.test(p)), 'refused (R1): changing any other field of a superseded entry');
+g(null, 'reset', '-q', '--hard', c3);
+put(SUP, A.entry({ status: 'superseded', superseded_in: c2, superseded_at: c2iso, superseded_note: 'retired at the swap' })); const r1c = commit(B, 'adds a note'); publish();
+ok(verifyHome({ repo: L, commit: r1c, files, cacheDir }).length === 0, 'R1: adding superseded_note passes');
+put(SUP, A.entry({ status: 'revoked', superseded_in: c2, superseded_at: c2iso, superseded_note: 'retired at the swap' })); const r1d = commit(B, 'superseded to revoked'); publish();
+ok(verifyHome({ repo: L, commit: r1d, files: [{ path: ACT }], cacheDir }).length === 0, 'R1: superseded to revoked passes');
+put(SUP, A.entry({ status: 'superseded', superseded_in: c2, superseded_at: c2iso, superseded_note: 'retired at the swap' })); const r1e = commit(B, 'revoked back to superseded'); publish();
+ok(verifyHome({ repo: L, commit: r1e, files: [{ path: ACT }], cacheDir }).some((p) => /was revoked and changes status|a move to revoked/.test(p)), 'refused: a revoked key changing status');
 rmSync(tmp, { recursive: true, force: true }); rmSync(ld, { recursive: true, force: true });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

@@ -285,7 +285,8 @@ if (KEYS_LIST) {
   if (!homes.length) throw new Error('content.lock.json: the key list is on but no key homes are pinned');
   const entries = [], problems = [];
   for (const h of homes) {
-    if (h.anchor && !(typeof h.anchor_passed === 'string' && h.anchor_passed)) throw new Error(`content.lock.json: ${h.repo} has an anchor with no ruling from cl-6.security (anchor_passed)`);
+    // An anchor is valid only with cl-6.security's ruling, named as "PrompTugal__Agent__Security <full commit>" (R2).
+    if (h.anchor && !/^PrompTugal__Agent__Security [0-9a-f]{40}$/.test(h.anchor_passed || '')) throw new Error(`content.lock.json: ${h.repo} has an anchor whose anchor_passed is not "PrompTugal__Agent__Security <40-hex>"`);
     for (const f of h.files || []) {
       await loadPinned({ repo: h.repo, commit: h.commit, path: f.path, sha256: f.sha256 }, { root, contentDir });
       const text = readFileSync(join(root, '.build', 'content', `${reads[reads.length - 1].sha256}.json`), 'utf8');
