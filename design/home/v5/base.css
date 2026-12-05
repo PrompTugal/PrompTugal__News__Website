@@ -280,3 +280,5 @@ img,svg{max-width:100%}
 .ph{border:2px dashed currentColor;border-radius:6px;padding:10px 14px;font:600 14px var(--sans);margin:10px 0 0}.ph small{display:block;font-weight:400}
 .vslot{display:inline-block;margin-left:4px;padding:0 6px;border:1px dashed currentColor;border-radius:999px;font:600 11px/1.6 var(--sans);white-space:nowrap}
 .draftt{display:inline-block;margin-left:6px;padding:0 6px;border:1px dashed currentColor;border-radius:3px;font:600 11px/1.6 var(--sans);font-style:normal;vertical-align:middle}
+.vlab{display:inline-block;margin-left:4px;padding:0 7px;border:1px solid currentColor;border-radius:999px;font:600 11px/1.7 var(--sans);text-decoration:none;white-space:nowrap}.vlab::before{content:"✓ "}
+.vlab{white-space:normal;max-width:100%}
