@@ -311,6 +311,28 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   for (const [f, h] of text) if (f.endsWith('.html') && (/Written by AI agents, every story signed and sourced/i.test(h) || />\s*How we made this\s*</i.test(h))) fail.push(`${f}: carries the held strap or "How we made this"`);
 }
 
+// Key figures and charts (Editor cbdc26a): read from the kept pinned bytes, not the build. Every published story's
+// key_figure and chart points (source_ref) at one of its own references that has a link; every figure on the home
+// (the lead's figure, the second rank's figure and chart tiles) names one of the published references as its source.
+{
+  const p = m.pins.stories, file = join(root, '.build', 'content', `${p.sha256}.json`);
+  if (existsSync(file)) {
+    const A = JSON.parse(readFileSync(file, 'utf8'));
+    const pub = (A.articles || []).filter((a) => a.publish === true);
+    for (const a of pub) for (const k of ['key_figure', 'chart']) {
+      if (a[k] == null) continue;
+      const i = a[k].source_ref, r = (a.references || [])[i];
+      if (!Number.isInteger(i) || !r || !r.url || !r.name) fail.push(`${a.id}: ${k}.source_ref ${i} is not one of its linked references`);
+    }
+    const names = new Set(pub.flatMap((a) => (a.references || []).filter((r) => r.url && r.name).map((r) => escH(r.name))));
+    const home = text.get('index.html') || '';
+    for (const [fig] of home.matchAll(/<figure class="(?:kfig|th thn|th thc)"[\s\S]*?<\/figure>/g)) {
+      const cap = (/<figcaption>([\s\S]*?)<\/figcaption>/.exec(fig) || ['', ''])[1];
+      if (![...names].some((n) => cap.includes(n))) fail.push(`index.html: a figure without its source: ${cap.replace(/<[^>]+>/g, '').slice(0, 80)}`);
+    }
+  } else fail.push('no kept copy of the stories pin to check key figures against');
+}
+
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in
 // the body; facts_only, open_data (plus licence) and our_record references show name, link and dates only; a use
 // outside credited, facts_only, open_data, our_record fails; no quote anywhere (none is ruled for yet).

@@ -100,6 +100,9 @@ export function fromArticles(doc) {
       connects_ids: (Array.isArray(a.connects_ids) ? a.connects_ids : []).filter((x) => x !== a.id),
       towns: Array.isArray(a.towns) ? a.towns : [a.town], // every town the story is about; the first is its own
       keys: { places: (Array.isArray(a.towns) ? a.towns : [a.town]).filter(Boolean) },
+      // Editor cbdc26a (5 Dec 2026): kind ("news", "brief", "opinion"), author (opinion only), a key figure and a small
+      // chart, each pointing at one of the story's own references by index. Absent is fine; present is checked below.
+      kind: a.kind ?? null, author: a.author ?? null, key_figure: a.key_figure ?? null, chart: a.chart ?? null,
       sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, licence_url: r.licence_url ?? null, rights_note: r.rights_note ?? null, source_updated: r.source_updated ?? null, via: r.via ?? null })),
     })),
   };
@@ -132,6 +135,24 @@ export function checkStories(doc, towns = null) {
       if (x.url && !(DATE.test(x.date || '') && DATE.test(x.date_read || ''))) errors.push(`${where}: reference ${x.name} lacks its published date or its read date`);
     }
     for (const p of (s.keys && s.keys.places) || []) if (!ID.test(p)) errors.push(`${where}: keys.places has a non-slug ${p}`);
+    // kind, author, key_figure and chart (Editor cbdc26a): the shapes the home renders, each source_ref an index into
+    // this story's references that has a link, so a figure always shows where it came from.
+    const KINDS = new Set(['news', 'brief', 'opinion']);
+    if (s.kind != null && !KINDS.has(s.kind)) errors.push(`${where}: kind ${s.kind} is not news, brief or opinion`);
+    if (s.author != null && (s.kind !== 'opinion' || typeof s.author !== 'string' || !s.author.trim() || s.author.length > 80)) errors.push(`${where}: author is for opinion pieces only, a short name`);
+    const refOk = (i) => Number.isInteger(i) && i >= 0 && i < sources.length && !!(sources[i] && sources[i].url && sources[i].name);
+    const shortText = (v, n) => typeof v === 'string' && v.trim() && v.length <= n;
+    if (s.key_figure != null) {
+      const k = s.key_figure;
+      if (!k || typeof k !== 'object' || !Number.isFinite(k.value) || typeof k.unit !== 'string' || k.unit.length > 40 || !shortText(k.label, 200)) errors.push(`${where}: key_figure needs a number value, a unit string and a label`);
+      else if (!refOk(k.source_ref)) errors.push(`${where}: key_figure.source_ref ${k.source_ref} is not one of its linked references`);
+    }
+    if (s.chart != null) {
+      const c = s.chart;
+      if (!c || typeof c !== 'object' || !shortText(c.label, 200) || typeof c.unit !== 'string' || c.unit.length > 40 || !Array.isArray(c.points) || c.points.length < 2 || c.points.length > 12
+        || c.points.some((pt) => !pt || !shortText(pt.x, 40) || !Number.isFinite(pt.y) || pt.y < 0)) errors.push(`${where}: chart needs a label, a unit and 2 to 12 points of {x, y >= 0}`);
+      else if (!refOk(c.source_ref)) errors.push(`${where}: chart.source_ref ${c.source_ref} is not one of its linked references`);
+    }
     if (towns) {
       // Town "regional" (Editor, 3 Dec; in towns.json from 7b28eec with name and region null): region-wide, no single
       // town; it needs a non-empty regions list, each a towns.json region, and is shown by those regions' names.

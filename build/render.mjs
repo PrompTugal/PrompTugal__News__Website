@@ -111,7 +111,10 @@ const intlLabel = (s) => { const b = intlBody(s); return `${esc(s.region)}${b ? 
 const colourOf = (s) => (isIntl(s) ? TOPIC.colour : COLOURS[(s.regions || [s.region])[0]] || '');
 const cvar = (s) => (colourOf(s) ? ` style="--c:${colourOf(s)}"` : '');
 // "Region · Town"; a story over several regions, or a regional one, is labelled by its regions; national is Portugal.
+// An opinion piece (Editor c2bcdd0, section 7) carries "Opinion · <author>" in place of its place, everywhere.
+const opinionKicker = (s) => (s.kind === 'opinion' && s.author ? `Opinion · ${esc(s.author)}` : '');
 export const whereLabel = (s) => {
+  if (opinionKicker(s)) return opinionKicker(s);
   const regs = s.regions || [s.region];
   if (s.town === 'regional' || regs.length > 1) return regs.map(esc).join(' · ');
   if (s.town === 'national') return esc(townName('national'));
@@ -211,6 +214,33 @@ const dline = (s) => {
   const when = s.news_date ? `${s.news_date_kind && s.news_date_kind !== 'published' ? esc(NEWS_KIND_WORDS[s.news_date_kind] || s.news_date_kind) : 'news of'} ${dayMonth(s.news_date)}` : '';
   return [placeOf(s), when, reads.length ? `read ${dayMonth(reads[reads.length - 1])}` : ''].filter(Boolean).join(' · ');
 };
+// Figures and charts from the Editor's own fields (cbdc26a): each names its reference, so the source always shows.
+// A key figure keeps the number as given (thousands separators from 10,000 up, so a year stays a year).
+const fmtFig = (v) => (Number.isInteger(v) && Math.abs(v) >= 10000 ? v.toLocaleString('en-GB') : String(v));
+const fmtVal = (y, unit) => (unit === '%' ? `${y}%` : y >= 1e6 ? `${(y / 1e6).toFixed(2)}m` : y >= 1e4 ? y.toLocaleString('en-GB') : String(y));
+const refOf = (s, i) => (s.sources || [])[i] || {};
+// "Eurostat · period ending 31 Dec 2025": the reference and what its date is, in the Editor's own words for that date.
+const figSource = (s, i) => { const r = refOf(s, i); const lab = DATE_LABELS[r.date_kind]; return `${esc(r.name)}${r.date && lab ? ` · ${esc(lab.toLowerCase())} ${timeShort(r.date)}` : ''}`; };
+const keyFigure = (s) => {
+  const k = s.key_figure;
+  if (!k) return '';
+  return `<figure class="kfig"${cvar(s)}><p class="kn">${fmtFig(k.value)}</p><figcaption>${k.unit ? `${esc(k.unit)} ` : ''}${esc(k.label)}<small>${figSource(s, k.source_ref)}</small></figcaption></figure>`;
+};
+// A small bar chart from zero, one bar per point, values above the bars; the x labels go under them only when all are
+// short, and always into the accessible name with the values.
+const chartSvg = (c) => {
+  const W = 200, H = 110, top = 30, n = c.points.length, bw = W / n, max = Math.max(...c.points.map((p) => p.y)) || 1;
+  const shortX = c.points.every((p) => p.x.length <= 6);
+  const bars = c.points.map((p, i) => { const h = Math.max(1, Math.round((p.y / max) * H)), x = i * bw + bw * 0.14, w = bw * 0.72;
+    return `<rect x="${x.toFixed(1)}" y="${top + H - h}" width="${w.toFixed(1)}" height="${h}"/><text x="${(x + w / 2).toFixed(1)}" y="${top + H - h - 6}" text-anchor="middle">${esc(fmtVal(p.y, c.unit))}</text>${shortX ? `<text x="${(x + w / 2).toFixed(1)}" y="${top + H + 24}" text-anchor="middle">${esc(p.x)}</text>` : ''}`; }).join('');
+  return `<svg class="bars" viewBox="0 0 ${W} ${top + H + (shortX ? 32 : 4)}" role="img" aria-label="${esc(c.label)}: ${c.points.map((p) => `${esc(p.x)} ${esc(fmtVal(p.y, c.unit))}`).join(', ')}">${bars}</svg>`;
+};
+// The second rank's thumbnail: the story's chart, else its key figure as a tile, else a locator map.
+const thumb = (s, loc) => {
+  if (s.chart) return `<figure class="th thc"${cvar(s)}>${chartSvg(s.chart)}<figcaption>${esc(s.chart.label)} · ${figSource(s, s.chart.source_ref)}</figcaption></figure>`;
+  if (s.key_figure) { const k = s.key_figure; return `<figure class="th thn"${cvar(s)}><p>${fmtFig(k.value)}</p><figcaption>${k.unit ? `${esc(k.unit)} ` : ''}${esc(k.label)} · ${figSource(s, k.source_ref)}</figcaption></figure>`; }
+  return loc ? `<figure class="th">${loc}<figcaption>${placeOf(s)}</figcaption></figure>` : '';
+};
 const cardMeta = (s) => `<p class="meta">${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p>`;
 
 export function homeMast({ builtOn, sections }) {
@@ -229,14 +259,14 @@ export function home({ builtOn, thisWeek, lead, second, also, recent, numbers, f
   return `<p class="fresh"><span><b>Updated</b> ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}${leadFrom ? ` · lead from ${esc(leadFrom)}` : ''}</span></p>
 <h2 class="sec wk">${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">This week so far · ${span}</a>` : `This week so far · ${span}`}</h2>
 <div class="front">
-<div class="f-lead">${lead ? `<article class="hlead"${cvar(lead)}><span class="where">${whereLabel(lead)}</span>
+<div class="f-lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><span class="where">${whereLabel(lead)}</span>
 <h2><a href="${storyLink(lead, '')}">${esc(lead.headline)}</a></h2>
 <p class="dline">${dline(lead)}</p>
-${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}${cardMeta(lead)}</article>` : '<p>No stories yet this week. The most recent are listed alongside.</p>'}</div>
+${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}${cardMeta(lead)}</div>${keyFigure(lead)}</article>` : '<p>No stories yet this week. The most recent are listed alongside.</p>'}</div>
 <aside class="f-rail" aria-label="Video and the most recent stories">${showreelBox(poster)}<section class="box recent" aria-labelledby="rc-h"><h2 id="rc-h" class="bh">Most recent</h2><ol>${recent.map((s) => `<li>${timeDM(newsKey(s))}<span><span class="tag"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a></span></li>`).join('')}</ol><p class="more"><a href="weeks/">Every week</a></p></section></aside>
-${second.length ? `<div class="f-two">${second.map(({ s, th }) => `<article class="card${th ? ' c2' : ''}"${cvar(s)}>${th ? `<figure class="th">${th}<figcaption>${placeOf(s)}</figcaption></figure>` : ''}<div><span class="where">${whereLabel(s)}</span><h3><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h3>${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}${cardMeta(s)}</div></article>`).join('')}</div>` : ''}
+${second.length ? `<div class="f-two">${second.map(({ s, th }) => { const t = thumb(s, th); return `<article class="card${t ? ' c2' : ''}"${cvar(s)}>${t}<div><span class="where">${whereLabel(s)}</span><h3><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h3>${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}${cardMeta(s)}</div></article>`; }).join('')}</div>` : ''}
 </div>
-<div class="f-three">${also.length ? `<section aria-labelledby="t3-h"><h2 id="t3-h" class="bh">Also this week</h2><ul class="dense">${also.map((s) => `<li>${storyLi(s)}${s.standfirst ? `<p class="one">${esc(s.standfirst)}</p>` : ''}</li>`).join('')}</ul></section>` : '<div></div>'}<section class="box nums" aria-labelledby="nm-h"><h2 id="nm-h" class="bh">This week in numbers</h2><ul>${numbers.map(([n, text]) => `<li><b>${n}</b><span>${text}</span></li>`).join('')}</ul></section></div>
+<div class="f-three">${also.length ? `<section aria-labelledby="t3-h"><h2 id="t3-h" class="bh">Also this week</h2><ul class="dense">${also.map((s) => `<li>${storyLi(s)}${s.standfirst ? `<p class="one">${esc(s.standfirst)}</p>` : ''}</li>`).join('')}</ul></section>` : '<div></div>'}<section class="box nums" aria-labelledby="nm-h"><h2 id="nm-h" class="bh">This week in numbers</h2><ul>${numbers.map(([n, text]) => `<li><b>${n}</b><span>${text}</span></li>`).join('')}${thisWeek.stories.filter((s) => s.key_figure && s !== lead).slice(0, 3).map((s) => `<li><b>${fmtFig(s.key_figure.value)}</b><span><a href="${storyLink(s, '')}">${s.key_figure.unit ? `${esc(s.key_figure.unit)} ` : ''}${esc(s.key_figure.label)}</a></span></li>`).join('')}</ul></section></div>
 ${atcPanel(thisWeek.atc, '', thisWeek.id)}
 <section class="fronts" aria-labelledby="fr-h"><h2 id="fr-h" class="sec">The country, region by region</h2><div class="frg">${fronts.map((f) => `<section class="fr" style="--c:${f.colour}" data-front="${esc(f.key)}" data-n="${f.n}"><h3>${f.page ? `<a href="regions/${f.slug}/">${esc(f.name)}</a>` : esc(f.name)} <span class="n">${nStories(f.n)}</span></h3><ol>${f.top.length ? f.top.map((s) => `<li><a href="${storyLink(s, '')}">${esc(s.headline)}</a> ${timeDM(newsKey(s))}</li>`).join('') : `<li class="none">No stories from ${esc(f.name)} yet.</li>`}</ol></section>`).join('')}</div></section>
 ${earlierWeeks.length ? `<section class="earlier" aria-labelledby="ew-h"><h2 id="ew-h" class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<h3 class="wkh"><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul class="dense">${w.stories.map((s) => `<li>${storyLi(s)}</li>`).join('')}</ul>${atcPanel(w.atc, '', w.id)}`).join('')}
@@ -257,6 +287,7 @@ export function weeksIndex(list, thisWeekId = '') {
 // A story's label with links (story pages only): "Region · Town" each to its page; several regions, or a regional
 // story, link each region; national reads Portugal. A region without a page is plain text.
 const whereLinks = (s, up) => {
+  if (opinionKicker(s)) return opinionKicker(s);
   const reg = (r) => (REGION_PAGES.has(r) && !NO_PAGE_REGIONS.includes(r) ? `<a href="${regionLink(r, up)}">${esc(r)}</a>` : esc(r));
   const regs = s.regions || [s.region];
   if (s.town === 'regional' || regs.length > 1) return regs.map(reg).join(' · ');
@@ -274,7 +305,7 @@ export function story(s, connected, more) {
   return `<article class="story"${cvar(s)}>
 <p class="where"${cvar(s)}>${whereLinks(s, up)}</p>
 <h1>${esc(s.headline)}</h1>
-${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}
+${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${opinionKicker(s) ? '\n<p class="meta">This is an opinion piece. It gives the author\'s view; the facts it relies on are sourced below.</p>' : ''}
 <p class="meta byline">${cardDate(s)}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>
 <div class="body">
 ${paras(s.body)}
