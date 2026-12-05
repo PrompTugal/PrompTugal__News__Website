@@ -198,6 +198,8 @@ const weekNational = thisWeek.stories.some((s) => s.town === 'national');
 const weekRefs = thisWeek.stories.flatMap((s) => (s.sources || []).filter((x) => x.url));
 const weekPubs = new Set(weekRefs.filter((x) => x.use !== 'our_record' && x.name).map((x) => x.name));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Publishers cited across every ready story, counted as /sources/ counts them (named, linked, not our own records).
+const publishersCited = new Set(ready.flatMap((s) => (s.sources || []).filter((x) => x.url && x.use !== "our_record" && x.name).map((x) => x.name))).size;
 const homeNumbers = [
   [thisWeek.stories.length, `Portuguese ${thisWeek.stories.length === 1 ? 'story' : 'stories'} this week${weekRegions.length || weekNational ? `: ${[weekRegions.length ? plural(weekRegions.length, 'region', 'regions') : '', weekNational ? 'Portugal-wide' : ''].filter(Boolean).join(' and ')}` : ''}`],
   [weekRefs.length, `references behind this week's stories, from ${plural(weekPubs.size, 'publisher', 'publishers')}`],
@@ -213,7 +215,7 @@ const homeFronts = [
 const homeSections = [['./', 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About']];
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
   mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, sections: homeSections }),
-  body: R.home({ builtOn: today, data, how: !!robotsLine, thisWeek, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: [...portuguese].sort(byNews).slice(0, 8), numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) }));
+  body: R.home({ builtOn: today, data, publishers: publishersCited, how: !!robotsLine, thisWeek, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: [...portuguese].sort(byNews).slice(0, 8), numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) }));
 html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList, thisWeekId), '', 'weeks');
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s), moreFrom(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t, locSvg({ places, towns, counts, here: [t.id], label: R.townName(t.id) })));

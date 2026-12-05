@@ -360,7 +360,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
 //    the commit and the hashes; c. each file has the top-level shape it had at 3c2e4794; d. each is under 10 MB;
 // e. none carries a session or trigger id, an e-mail address, a phone number or script; and every data figure on the
 // home equals a recount from those bytes. No link may lead to an uncleared source's page on data.promptugal.news,
-// and the weather chip carries no values. (b, the signatures on News__Data commits, is checked outside this gate.)
+// and the weather card carries no values. (b, the signatures on News__Data commits, is checked outside this gate.)
 {
   const keys = Object.keys(m.pins).filter((k) => m.pins[k] && m.pins[k].repo === DATA_REPO);
   const home = text.get('index.html') || '';
@@ -396,7 +396,28 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   } else if (/data-fig=/.test(home)) fail.push('index.html: data figures with no News__Data pin');
   const CLEARED = new Set(['base-gov-pt', 'eurostat-tourism', 'events-pt', 'map']);
   for (const [f, t] of text) for (const [, id] of t.matchAll(/href="https:\/\/data\.promptugal\.news\/sources\/([^/"]+)\//g)) if (!CLEARED.has(id)) fail.push(`${f}: links data.promptugal.news's page for ${id}, a source not cleared for display`);
-  for (const [, inner] of home.matchAll(/<a class="wchip" href="https:\/\/weather\.promptugal\.news\/">([^<]*)<\/a>/g)) if (/\d/.test(inner)) fail.push('index.html: the weather chip carries values');
+  // The six-card band (5 Dec, at Dinis's word): six cards once, the weather card a bare link with no values and no
+  // source named, and our own counts equal to what the pages they link to show.
+  const band = (/<section class="strip data top"[\s\S]*?<\/section>/.exec(home) || [''])[0];
+  if (keys.length) {
+    if ((home.match(/<section class="strip data/g) || []).length !== 1) fail.push('index.html: the data band is not there exactly once');
+    if ((band.match(/<li class="dbox/g) || []).length !== 6) fail.push('index.html: the data band does not have six cards');
+  }
+  for (const [wx] of band.matchAll(/<li class="dbox wx">[\s\S]*?<\/li>/g)) {
+    if (/\d/.test(wx.replace(/<[^>]*>/g, ''))) fail.push('index.html: the weather card carries values');
+    if (/IPMA|MeteoAlarm|Open-Meteo/i.test(wx)) fail.push('index.html: the weather card names a source not cleared');
+    if (!wx.includes('<a class="go" href="https://weather.promptugal.news/">')) fail.push('index.html: the weather card does not link weather.promptugal.news');
+  }
+  const own = Object.fromEntries([...band.matchAll(/<b data-own="([a-z]+)">([^<]*)<\/b>/g)].map(([, k, v]) => [k, v]));
+  if ('stories' in own) {
+    const nums = (/<section class="box nums"[\s\S]*?<li><b>(\d+)<\/b><span>Portuguese stor/.exec(home) || [])[1];
+    if (own.stories !== nums) fail.push(`index.html: the stories card shows ${own.stories}, This week in numbers shows ${nums}`);
+  }
+  if ('publishers' in own) {
+    const n = (/ · (\d+) publishers<\/p><\/div><\/header>/.exec(text.get('sources/index.html') || '') || [])[1];
+    if (own.publishers !== n) fail.push(`index.html: the publishers card shows ${own.publishers}, /sources/ shows ${n}`);
+  }
+  for (const k of Object.keys(own)) if (k !== 'stories' && k !== 'publishers') fail.push(`index.html: an own count ${k} the gate does not know`);
 }
 
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in

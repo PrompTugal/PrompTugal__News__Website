@@ -243,27 +243,34 @@ const thumb = (s, loc) => {
 };
 const cardMeta = (s) => `<p class="meta">${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p>`;
 
-// News__Data figures (part 2b, cleared sources only): the four figures at the top and the band of boxes. Each names
-// its source and when it was read; a figure read more than a day before the build says "last read". The figures
-// link to their pages on data.promptugal.news (first-party, record r3); the weather chip is a link with no values.
+// News__Data figures and our own counts (cleared sources only): the six-card band at the top of the home, in place
+// of the thin figure strip (Dinis, 5 Dec 15:44Z, via cl-6.website). Each card has a big figure, a label, two lines of
+// context, its source and when it was read or counted, and a link. Data figures link to their pages on
+// data.promptugal.news (first-party, record r3); a figure read more than a day before the build says "last read".
+// Our own counts link to our own pages. The weather card is a link with no values and names no source.
 const DATA_SITE = 'https://data.promptugal.news/';
+const WEATHER_SITE = 'https://weather.promptugal.news/';
 const utcShort = (iso) => `<time datetime="${esc(iso)}">${Number(iso.slice(8, 10))} ${SHORT[Number(iso.slice(5, 7)) - 1]} ${esc(iso.slice(11, 16))} UTC</time>`;
 const readWord = (iso, builtOn) => (Date.parse(builtOn) - Date.parse(iso.slice(0, 10)) > 864e5 ? 'last read' : 'read');
 const fmtInt = (n) => n.toLocaleString('en-GB');
 const millions = (n) => `${(n / 1e6).toFixed(1)}m`;
-const dataTop = (d, weekN, builtOn) => {
-  if (!d) return '';
-  const latest = [d.contracts.readAt, d.nights.readAt, d.lagos.readAt].sort().pop();
-  return `<p class="live"><span class="lv-d">Data ${readWord(latest, builtOn)} ${utcShort(latest)}</span><span><b>${weekN}</b> Portuguese ${weekN === 1 ? 'story' : 'stories'} this week</span><a href="${DATA_SITE}sources/base-gov-pt/"><b data-fig="contracts">${fmtInt(d.contracts.n)}</b> council contracts in ${d.contracts.days} days</a><a href="${DATA_SITE}sources/eurostat-tourism/"><b data-fig="nights">${millions(d.nights.n)}</b> tourist nights, Algarve ${esc(d.nights.year)}</a><a href="${DATA_SITE}sources/events-pt/"><b data-fig="lagos">${fmtInt(d.lagos.n)}</b> events listed in Lagos</a></p>`;
+const nightsChange = (n) => {
+  if (!(n.prevN > 0)) return `Nights in tourist accommodation in ${esc(n.year)}.`;
+  const pct = ((n.n - n.prevN) / n.prevN) * 100;
+  return `Nights in tourist accommodation, ${Math.abs(pct).toFixed(1)}% ${pct < 0 ? 'below' : 'above'} ${esc(n.prevYear)}; the change is ours.`;
 };
-const dataBand = (d, builtOn) => {
+const card = ({ sk, big, attr = '', unit, lab, when, href, go }) => `<li class="dbox"><p class="sk">${sk}</p><p class="big"><b${attr}>${big}</b> <span class="u">${unit}</span></p><p class="lab">${lab}</p><p class="src">${when}</p><a class="go" href="${href}">${go}</a></li>`;
+const dataBand = (d, { weekN, weekId, publishers, builtOn }) => {
   if (!d) return '';
-  const pct = ((d.nights.n - d.nights.prevN) / d.nights.prevN) * 100;
-  const box = (sk, big, unit, lab, src, readAt, href) => `<li class="dbox"><p class="sk">${sk}</p><p class="big">${big} <span class="u">${unit}</span></p><p class="lab">${lab}</p><p class="src">${src} · ${readWord(readAt, builtOn)} ${utcShort(readAt)}</p><a class="go" href="${href}">The data</a></li>`;
-  return `<section class="strip data" aria-labelledby="ds-h"><div class="sh"><h2 id="ds-h" class="bh">What the data says</h2><a href="${DATA_SITE}">All data on data.promptugal.news</a></div><ul>${[
-    box('Council contracts', fmtInt(d.contracts.n), `in ${d.contracts.days} days`, `Published by ${d.contracts.places} councils in Lisbon and the Algarve; the counts are ours.`, 'Portal BASE (IMPIC), via dados.gov.pt, public domain', d.contracts.readAt, `${DATA_SITE}sources/base-gov-pt/`),
-    box('Tourist nights', millions(d.nights.n), `Algarve, ${esc(d.nights.year)}`, `Nights in tourist accommodation, ${Math.abs(pct).toFixed(1)}% ${pct < 0 ? 'below' : 'above'} ${esc(d.nights.prevYear)}; the change is ours.`, `Source: Eurostat (${esc(d.nights.dataset)})`, d.nights.readAt, `${DATA_SITE}sources/eurostat-tourism/`),
-    box('What’s on in Lagos', fmtInt(d.lagos.n), 'listings', 'Dated events from Lagos council’s own agenda; facts and links only.', 'Câmara Municipal de Lagos', d.lagos.readAt, `${DATA_SITE}sources/events-pt/`),
+  const read = (src, at) => `${src} · ${readWord(at, builtOn)} ${utcShort(at)}`;
+  const counted = `PrompTugal.news, our own count · counted ${timeShort(builtOn)}`;
+  return `<section class="strip data top" aria-labelledby="ds-h"><div class="sh"><h2 id="ds-h" class="bh">What the data says</h2><a href="${DATA_SITE}">All data on data.promptugal.news</a></div><ul>${[
+    card({ sk: 'Council contracts', big: fmtInt(d.contracts.n), attr: ' data-fig="contracts"', unit: `in ${d.contracts.days} days`, lab: `Published by ${d.contracts.places} councils in Lisbon and the Algarve; the counts are ours.`, when: read('Portal BASE (IMPIC), via dados.gov.pt, public domain', d.contracts.readAt), href: `${DATA_SITE}sources/base-gov-pt/`, go: 'The data' }),
+    card({ sk: 'Tourist nights', big: millions(d.nights.n), attr: ' data-fig="nights"', unit: `Algarve, ${esc(d.nights.year)}`, lab: nightsChange(d.nights), when: read(`Source: Eurostat (${esc(d.nights.dataset)})`, d.nights.readAt), href: `${DATA_SITE}sources/eurostat-tourism/`, go: 'The data' }),
+    card({ sk: 'What’s on in Lagos', big: fmtInt(d.lagos.n), attr: ' data-fig="lagos"', unit: 'listings', lab: 'Dated events from Lagos council’s own agenda; facts and links only.', when: read('Câmara Municipal de Lagos', d.lagos.readAt), href: `${DATA_SITE}sources/events-pt/`, go: 'The data' }),
+    card({ sk: 'Stories this week', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: 'Portuguese stories with a news date this week, each with its sources and how far it has been checked.', when: counted, href: `weeks/${esc(weekId)}/`, go: 'The stories' }),
+    card({ sk: 'Publishers cited', big: fmtInt(publishers), attr: ' data-own="publishers"', unit: publishers === 1 ? 'publisher' : 'publishers', lab: 'Every publisher our stories cite, with how we may use each one.', when: counted, href: 'sources/', go: 'The sources' }),
+    `<li class="dbox wx"><p class="sk">Across Portugal</p><p class="big"><b>Weather</b> <span class="u">on its own site</span></p><p class="lab">The weather has a site of its own in the PrompTugal.news family.</p><p class="src">PrompTugal.news Weather</p><a class="go" href="${WEATHER_SITE}">The weather</a></li>`,
   ].join('')}</ul></section>`;
 };
 
@@ -282,12 +289,12 @@ export function homeMast({ builtOn, sections }) {
 </header>`;
 }
 
-export function home({ builtOn, data, how = false, thisWeek, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
+export function home({ builtOn, data, publishers = 0, how = false, thisWeek, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
   const newest = recent.length ? newsKey(recent[0]) : '';
   const leadFrom = lead ? firstPublisher(lead) : '';
   const storyLi = (s) => `<span class="where"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a>`;
-  return `${dataTop(data, thisWeek.stories.length, builtOn)}<p class="fresh"><span><b>Updated</b> ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}${leadFrom ? ` · lead from ${esc(leadFrom)}` : ''}</span><a class="wchip" href="https://weather.promptugal.news/">Weather on PrompTugal.news Weather</a></p>
+  return `${dataBand(data, { weekN: thisWeek.stories.length, weekId: thisWeek.id, publishers, builtOn })}<p class="fresh"><span><b>Updated</b> ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}${leadFrom ? ` · lead from ${esc(leadFrom)}` : ''}</span></p>
 <h2 class="sec wk">${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">This week so far · ${span}</a>` : `This week so far · ${span}`}</h2>
 <div class="front">
 <div class="f-lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><span class="where">${whereLabel(lead)}</span>
@@ -299,7 +306,6 @@ ${second.length ? `<div class="f-two">${second.map(({ s, th }) => { const t = th
 </div>
 <div class="f-three">${also.length ? `<section aria-labelledby="t3-h"><h2 id="t3-h" class="bh">Also this week</h2><ul class="dense">${also.map((s) => `<li>${storyLi(s)}${s.standfirst ? `<p class="one">${esc(s.standfirst)}</p>` : ''}</li>`).join('')}</ul></section>` : '<div></div>'}<section class="box nums" aria-labelledby="nm-h"><h2 id="nm-h" class="bh">This week in numbers</h2><ul>${numbers.map(([n, text]) => `<li><b>${n}</b><span>${text}</span></li>`).join('')}${thisWeek.stories.filter((s) => s.key_figure && s !== lead).slice(0, 3).map((s) => `<li><b>${fmtFig(s.key_figure.value)}</b><span><a href="${storyLink(s, '')}">${s.key_figure.unit ? `${esc(s.key_figure.unit)} ` : ''}${esc(s.key_figure.label)}</a></span></li>`).join('')}</ul></section></div>
 ${atcPanel(thisWeek.atc, '', thisWeek.id)}
-${dataBand(data, builtOn)}
 <section class="fronts" aria-labelledby="fr-h"><h2 id="fr-h" class="sec">The country, region by region</h2><div class="frg">${fronts.map((f) => `<section class="fr" style="--c:${f.colour}" data-front="${esc(f.key)}" data-n="${f.n}"><h3>${f.page ? `<a href="regions/${f.slug}/">${esc(f.name)}</a>` : esc(f.name)} <span class="n">${nStories(f.n)}</span></h3><ol>${f.top.length ? f.top.map((s) => `<li><a href="${storyLink(s, '')}">${esc(s.headline)}</a> ${timeDM(newsKey(s))}</li>`).join('') : `<li class="none">No stories from ${esc(f.name)} yet.</li>`}</ol></section>`).join('')}</div></section>
 ${how ? howBlock() : ''}
 ${earlierWeeks.length ? `<section class="earlier" aria-labelledby="ew-h"><h2 id="ew-h" class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<h3 class="wkh"><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul class="dense">${w.stories.map((s) => `<li>${storyLi(s)}</li>`).join('')}</ul>${atcPanel(w.atc, '', w.id)}`).join('')}
