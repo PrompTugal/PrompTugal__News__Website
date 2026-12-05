@@ -297,6 +297,24 @@ const whereLinks = (s, up) => {
 };
 const fmtMonthShort = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); return m ? `${SHORT[Number(m[2]) - 1]} ${m[1]}` : esc(ym); };
 
+// How far a story has been checked (Editor 0aa26b2, section 7): a short line under the byline, linking to the trail,
+// which lists every signed step with who, when and its ref (a commit, record or event id). Shown only from the record.
+const VER_LABEL = { 1: 'Drafted by agents', 2: 'Checked by agents', 4: 'Verified by two or more people' };
+const STEP_SHORT = { drafted: 'drafted', edited: 'editor', security: 'security', rights: 'rights' };
+const STEP_NAME = { drafted: 'Drafted', edited: 'Edited', security: 'Passed', rights: 'Ruled on', reviewed: 'Reviewed', verified: 'Verified' };
+const verLabel = (v) => (v.level === 3 ? `Reviewed by ${esc((v.steps.find((t) => t.step === 'reviewed') || {}).by || '')}` : VER_LABEL[v.level]);
+const verLine = (s) => {
+  const v = s.verification;
+  if (!v) return '';
+  return `<p class="meta ver"><a href="#trail">${verLabel(v)}</a>${v.steps.filter((t) => t.step !== 'drafted').map((t) => ` · ${STEP_SHORT[t.step] || esc(t.by)} ${timeDM(t.at)}`).join('')}</p>`;
+};
+const verTrail = (s) => {
+  const v = s.verification;
+  if (!v) return '';
+  return `<section aria-labelledby="trail"><h2 id="trail" class="sec">How far it has been checked</h2><p class="meta">${verLabel(v)}. Every story says how far it has been checked: drafted by agents, checked by agents, reviewed by a named person, or verified by two or more people.</p>
+<ol class="trail">${v.steps.map((t) => `<li>${STEP_NAME[t.step]} by ${esc(t.by)}${t.kind === 'agent' ? ' (an AI agent)' : ''} · ${timeShort(t.at)} · <code>${esc(t.ref)}</code></li>`).join('')}</ol></section>`;
+};
+
 // The story page (design/pages/story-*.html): one 680 px reading column.
 export function story(s, connected, more) {
   const up = '../../';
@@ -306,13 +324,14 @@ export function story(s, connected, more) {
 <p class="where"${cvar(s)}>${whereLinks(s, up)}</p>
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${opinionKicker(s) ? '\n<p class="meta">This is an opinion piece. It gives the author\'s view; the facts it relies on are sourced below.</p>' : ''}
-<p class="meta byline">${cardDate(s)}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>
+<p class="meta byline">${cardDate(s)}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}
 <div class="body">
 ${paras(s.body)}
 </div>
 ${note ? `<div class="note">${note}</div>` : ''}
 ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
 ${s.published_by_us ? `<p class="meta">Written by PrompTugal.news from the sources below; published ${timeShort(s.published_by_us)}.</p>` : ''}
+${verTrail(s)}
 <section class="references" aria-labelledby="refs"><h2 id="refs" class="sec">References</h2>
 <ol>
 ${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.licence && (x.use === 'open_data' || (x.use === 'credited' && x.licence_url)) ? licenceSpan(x) : ''}${x.via ? ` <span class="via">via ${esc(x.via)}</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}

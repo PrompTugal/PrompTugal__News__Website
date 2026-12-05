@@ -81,6 +81,9 @@ for (const h of m.held) {
 for (const id of m.ready) if (!text.has(`stories/${id}/index.html`)) fail.push(`ready story ${id} has no page`);
 
 for (const [f, t] of text) if (/PRIVATE KEY|BEGIN OPENSSH|ghp_|github_pat_/.test(t)) fail.push(`${f} carries key or token material`);
+// Session ids and session URLs never reach a published page (cl-6.security, 5 Dec; verification refs are commit,
+// record or event ids only).
+for (const [f, t] of text) if (/session_01|claude\.ai\/code/i.test(t)) fail.push(`${f} names a session id or session URL`);
 // The canonical host is promptugal.news (cl-6.website, 4 Dec 2026): no built file may name the old GitHub Pages
 // project address (404 base, feed.json, sitemap.xml or any page).
 for (const [f, t] of text) if (/promptugal\.github\.io/i.test(t)) fail.push(`${f} names promptugal.github.io, not the canonical promptugal.news`);
@@ -104,6 +107,7 @@ const links = new Map();
 for (const f of htmlFiles) {
   const t = text.get(f);
   if (!/<title>[^<\s][^<]*<\/title>/.test(t)) fail.push(`${f} has no title`);
+  if (/\s[a-z-]+="[^"]*""/i.test(t)) fail.push(`${f}: a malformed attribute (a doubled quote)`);
   const scripts = [...t.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   const scriptTags = (t.match(/<script\b/gi) || []).length;
   if (f === 'index.html') {

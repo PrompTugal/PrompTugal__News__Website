@@ -103,6 +103,8 @@ export function fromArticles(doc) {
       // Editor cbdc26a (5 Dec 2026): kind ("news", "brief", "opinion"), author (opinion only), a key figure and a small
       // chart, each pointing at one of the story's own references by index. Absent is fine; present is checked below.
       kind: a.kind ?? null, author: a.author ?? null, key_figure: a.key_figure ?? null, chart: a.chart ?? null,
+      // How far the story has been checked (Editor 0aa26b2, section 7 of its front-page plan): level 1 to 4 and its steps.
+      verification: a.verification ?? null,
       sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, licence_url: r.licence_url ?? null, rights_note: r.rights_note ?? null, source_updated: r.source_updated ?? null, via: r.via ?? null })),
     })),
   };
@@ -146,6 +148,23 @@ export function checkStories(doc, towns = null) {
       const k = s.key_figure;
       if (!k || typeof k !== 'object' || !Number.isFinite(k.value) || typeof k.unit !== 'string' || k.unit.length > 40 || !shortText(k.label, 200)) errors.push(`${where}: key_figure needs a number value, a unit string and a label`);
       else if (!refOk(k.source_ref)) errors.push(`${where}: key_figure.source_ref ${k.source_ref} is not one of its linked references`);
+    }
+    // verification: a level and the signed steps behind it. The level must match the steps (2: edited and security;
+    // 3: a person's review; 4: two people's verification); nothing is published below 2. A ref is a commit, record or
+    // event id, never a session id or session URL (cl-6.security, 5 Dec), because these pages are published.
+    if (s.verification != null) {
+      const v = s.verification, STEPS = new Set(['drafted', 'edited', 'security', 'rights', 'reviewed', 'verified']);
+      const okStep = (t) => t && STEPS.has(t.step) && shortText(t.by, 60) && (t.kind === 'agent' || t.kind === 'person') && DATE.test(t.at || '')
+        && typeof t.ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:#\/-]{0,79}$/.test(t.ref) && !/session_01|claude\.ai/i.test(t.ref + ' ' + t.by)
+        && (!['reviewed', 'verified'].includes(t.step) || t.kind === 'person');
+      if (!v || typeof v !== 'object' || ![1, 2, 3, 4].includes(v.level) || !Array.isArray(v.steps) || !v.steps.length || !v.steps.every(okStep)) errors.push(`${where}: verification needs a level 1 to 4 and well-formed steps`);
+      else {
+        const has = (st) => v.steps.some((t) => t.step === st);
+        const people = (st) => new Set(v.steps.filter((t) => t.step === st && t.kind === 'person').map((t) => t.by)).size;
+        const need = { 1: true, 2: has('edited') && has('security'), 3: has('edited') && has('security') && people('reviewed') >= 1, 4: has('edited') && has('security') && people('reviewed') >= 1 && people('verified') >= 2 }[v.level];
+        if (!need) errors.push(`${where}: verification level ${v.level} does not match its steps`);
+        if (s.status === 'ready' && v.level < 2) errors.push(`${where}: a published story is below verification level 2`);
+      }
     }
     if (s.chart != null) {
       const c = s.chart;

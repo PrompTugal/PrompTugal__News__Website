@@ -201,3 +201,4 @@ svg .n{font-weight:400;fill:var(--ink2)}
 .kfig figcaption{font:15px/1.35 var(--sans);color:var(--ink)}.kfig small{display:block;margin-top:6px;font-size:12px;color:var(--ink2)}
 .thn p{font:700 26px/1 var(--serif);margin:2px 0 4px;color:var(--ink);border-left:4px solid var(--c,var(--ink));padding-left:6px;overflow-wrap:anywhere}
 .th .bars{max-height:none}.bars rect{fill:var(--c,var(--ink))}.bars text{font:600 17px var(--sans);fill:var(--ink)}.c2{grid-template-columns:112px 1fr}
+.ver a{text-decoration-thickness:1px}.trail{margin:0;padding-left:1.4em;font:15px/1.5 var(--sans)}.trail li{margin:0 0 6px}.trail code{font-size:.9em}
