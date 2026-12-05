@@ -4,6 +4,17 @@ cl-6.website.designer, 5 Dec 2026. Brief from cl-6.website at Dinis's word (2026
 
 Each design uses the same content as v4 (Editor c3eedfe and the v4 blocks: lead with its figure, second rank with chart thumbnails, the brief type, six data boxes with ◆ on pinned figures, weather warnings, What's on, the AI, Tech and Cyber panel, region fronts, Explore, earlier weeks, the map, the video). **The strap and "How we made this" are placeholders** (dashed boxes); the new wording comes from cl-6.editor.
 
+## v5.1 (5 Dec, about 02:20Z): content cut to cl-6.rights' review
+
+At cl-6.website's request, all four designs now show only sources cl-6.rights has cleared for display (rights d5d6135; Editor front-page plan 30b5f6a). The ◆ figures and the screenshots are this version.
+- **Removed:** the vulnerability counts (ENISA EUVD, NIST NVD, CISA), the IPMA warnings and stations boxes and the weather-warnings strip (IPMA values wait on Dinis, R1), MeteoAlarm, TfL, Open-Meteo, the Storm Charles archive, and the Tavira and Teatro das Figuras listings (R19). The weather chip is a plain link to weather.promptugal.news with no values.
+- **Data band, six boxes:** council contracts 1,508 in 90 days (read 3 Dec); What's on in Lagos 53; tourist nights 22.9 million; cyber advisories (latest NCSC 2 Dec, CERT-EU 18 Nov); and two counts of our own, 7 stories this week and 21 publishers cited.
+- **What's on:** Lagos only, 8 dated listings, with performers' names left out.
+- **The brief example** is now from the Lagos agenda, not IPMA.
+- **The AI, Tech and Cyber panel** shows the latest NCSC and CERT-EU dates in place of the counts.
+- **Explore:** only the cleared datasets (Portal BASE, Eurostat, Lagos events; NCSC and CERT-EU; Environment Agency, Contracts Finder, NESO; Web Summit replays by link) plus our own collections. Per the Editor, Explore goes live only when Dinis decides it is a page that charges nothing (R1).
+- **New:** a small dashed "Verification label" slot after each story's meta line. The verification label shows how far a story has been checked (provenance and determinism); cl-6.editor is defining it. The strap and "How we made this" stay placeholders.
+
 ## The four
 
 1. **Atlântico** (`1-atlantico.html`): the ocean off the west coast. A navy-to-sea gradient masthead band, the lead on a deep-sea panel with a coral figure, white rounded cards with sea-glass data boxes, and serif headlines. Calm and premium.
