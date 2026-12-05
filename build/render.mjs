@@ -267,15 +267,22 @@ const dataBand = (d, builtOn) => {
   ].join('')}</ul></section>`;
 };
 
+// The strap and "How we made this" (Editor c2bcdd0, section 7, unchanged at c0efb78; passed by cl-6.rights and
+// cl-6.security), exactly as written. The block goes only with the /sources/ line naming the robots exceptions.
+export const STRAP = 'Sourced by AI agents · written by AI agents and people · Dinis Cruz, editor · every story shows how far it has been checked';
+export const HOW_WE_MADE_THIS = "PrompTugal.news is sourced by AI agents and written by AI agents and people, with Dinis Cruz as editor and journalist. Every day, at set times, our agents read official open sources: Portal BASE for public contracts, Eurostat for tourism, councils' own agendas for events, and the NCSC and CERT-EU for cyber security. Every read is logged with its time, and every figure links back to the record we keep and to the source. Agents draft the news from those records and check each other's work; Dinis writes pieces of his own and reviews some of what we publish, and we are bringing in more people to verify stories. Each story says how far it has been checked, by whom and when. We use only what a source allows: open licences are credited as the source gives them, never relicensed; where a site allows facts only, we give the facts in our own words with a link. We stop at any bot check and follow a site's robots.txt; the few exceptions are open-data portals' own programme interfaces, which Dinis has decided case by case and which our sources page lists. We do not name private people. News reports facts and their sources. Opinion is marked as opinion, with the author's name.";
+const howBlock = () => `<section class="how" aria-labelledby="hw-h"><h2 id="hw-h">How we made this</h2><p class="hwt">${esc(HOW_WE_MADE_THIS)}</p><p class="hwl"><a href="sources/#robots">Sources and coverage</a> · <a href="${DATA_SITE}sources/map/">The source map</a> · <a href="about/">About</a></p></section>`;
+
 export function homeMast({ builtOn, sections }) {
   return `<header class="bmast">
 <div class="dl"><time datetime="${esc(builtOn)}">${longDate(builtOn)}</time><span class="wh">Portugal · town by town · Independent</span><nav class="acts" aria-label="Reader actions"><a href="regions/">Your town</a><a href="feed.json">Follow</a></nav></div>
 <a class="mark" href="./" aria-label="PrompTugal.news, the front page"><img class="wmk wm-l" src="assets/brand/promptugal-wordmark-light.svg" alt="PrompTugal.news" width="1600" height="261"><img class="wmk wm-d" src="assets/brand/promptugal-wordmark-dark.svg" alt="" width="1600" height="261"></a>
+<p class="strap">${esc(STRAP)}</p>
 <nav class="secnav" aria-label="Sections">${sections.map(([href, label], i) => `<a href="${href}"${i ? '' : ' aria-current="page"'}>${esc(label)}</a>`).join('')}</nav>
 </header>`;
 }
 
-export function home({ builtOn, data, thisWeek, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
+export function home({ builtOn, data, how = false, thisWeek, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
   const newest = recent.length ? newsKey(recent[0]) : '';
   const leadFrom = lead ? firstPublisher(lead) : '';
@@ -294,6 +301,7 @@ ${second.length ? `<div class="f-two">${second.map(({ s, th }) => { const t = th
 ${atcPanel(thisWeek.atc, '', thisWeek.id)}
 ${dataBand(data, builtOn)}
 <section class="fronts" aria-labelledby="fr-h"><h2 id="fr-h" class="sec">The country, region by region</h2><div class="frg">${fronts.map((f) => `<section class="fr" style="--c:${f.colour}" data-front="${esc(f.key)}" data-n="${f.n}"><h3>${f.page ? `<a href="regions/${f.slug}/">${esc(f.name)}</a>` : esc(f.name)} <span class="n">${nStories(f.n)}</span></h3><ol>${f.top.length ? f.top.map((s) => `<li><a href="${storyLink(s, '')}">${esc(s.headline)}</a> ${timeDM(newsKey(s))}</li>`).join('') : `<li class="none">No stories from ${esc(f.name)} yet.</li>`}</ol></section>`).join('')}</div></section>
+${how ? howBlock() : ''}
 ${earlierWeeks.length ? `<section class="earlier" aria-labelledby="ew-h"><h2 id="ew-h" class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<h3 class="wkh"><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul class="dense">${w.stories.map((s) => `<li>${storyLi(s)}</li>`).join('')}</ul>${atcPanel(w.atc, '', w.id)}`).join('')}
 <p class="meta"><a href="weeks/">Every week</a></p></section>` : ''}
 <h2 class="sec">Connecting the dots</h2>
@@ -472,7 +480,7 @@ const USE_WORDS = { facts_only: 'Facts restated in our words', credited: 'Facts 
 // cl-6.data's map of how each data source is collected (Dinis, via cl-6.website, 4 Dec 2026; cl-6.security cleared
 // the deep link 15:44Z). The gate allows exactly this URL, once, on /sources/ only.
 export const DATA_SOURCE_MAP = 'https://data.promptugal.news/sources/map/';
-export function sources({ coverage, publishers, editorCommit, builtOn, total, townsCovered, townsListed }) {
+export function sources({ coverage, publishers, editorCommit, builtOn, total, townsCovered, townsListed, robotsLine = '' }) {
   const up = '../';
   const newest = (d) => (d ? ` · newest ${fmtShort(d)}` : '');
   const regionHead = (r) => (r.n && REGION_PAGES.has(r.name) && !NO_PAGE_REGIONS.includes(r.name) ? `<a href="${regionLink(r.name, up)}">${esc(r.name)}</a>` : esc(r.name));
@@ -497,7 +505,7 @@ ${cov}</div>
 ${rows}</tbody></table>
 </section>
 <p class="meta">Method: built from the Editor's commit <code>${esc(editorCommit.slice(0, 7))}</code> on ${fmtShort(builtOn)}; counts are of published stories only.</p>
-<p class="meta">How each data source is collected and mapped: <a href="${DATA_SOURCE_MAP}">Source map on PrompTugal.news Data</a></p>`;
+<p class="meta">How each data source is collected and mapped: <a href="${DATA_SOURCE_MAP}">Source map on PrompTugal.news Data</a></p>${robotsLine ? `\n<p class="meta" id="robots">${esc(robotsLine)}</p>` : ''}`;
 }
 
 export const privacy = () => `<article class="prose"><h1>Privacy</h1>

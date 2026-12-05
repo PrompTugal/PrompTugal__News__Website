@@ -215,3 +215,7 @@ svg .n{font-weight:400;fill:var(--ink2)}
 .big{font:700 clamp(30px,3vw,40px)/1.05 var(--serif);margin:6px 0 4px}.dbox .u{display:block;margin-top:2px;font:600 14px var(--sans);color:var(--ink2)}
 .lab{font-size:14px;line-height:1.35;margin:0}.src{font-size:12px;color:var(--ink2);margin:8px 0 0}.go{font:600 13px var(--sans);margin-top:auto;padding-top:8px}
 @media(min-width:640px){.strip.data ul{grid-template-columns:repeat(3,1fr)}}
+/* home v2 part 2c: the strap and "How we made this" (design/home/v4/v4.css) */
+.strap{font:italic 400 clamp(16px,1.6vw,19px)/1.35 var(--serif);color:var(--ink2);margin:6px 0 0}
+.how{margin-top:36px;background:var(--panel);border:1px solid var(--hair);border-top:4px solid var(--ink);border-radius:4px;padding:14px 18px 16px}
+.how h2{font:700 26px/1.2 var(--serif);margin:4px 0 10px}.hwt{margin:0;font-size:17px;line-height:1.55;max-width:46em}.hwl{font:600 14px var(--sans);margin:12px 0 0}

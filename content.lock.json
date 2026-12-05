@@ -2,18 +2,25 @@
   "about": "The content this site is built from: each repository pinned to a full commit; sha256 is the file as cl-6.security passed it. Moving a pin is a commit here.",
   "stories": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "0aa26b23457efaa5d1e18fd95a134c87cc7cc789",
+    "commit": "c0efb78b5fc29f12428c3dbaa3269f9c9fc0f12b",
     "path": "site/factory/dinis-cruz/account-f/lets/articles.json",
     "shape": "articles",
     "sha256": "92259def7d7064cd433a0c7354aa0a16801773209e177914165a0c33d1034f64",
-    "passed": "cl-6.security 61fd224 (Editor 0aa26b2: key_figure, chart, kind, verification; per cl-6.editor 01:53Z)"
+    "passed": "cl-6.security 61fd224 (articles.json 92259def, unchanged at Editor c0efb78; per cl-6.editor 01:57Z)"
   },
   "towns": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "0aa26b23457efaa5d1e18fd95a134c87cc7cc789",
+    "commit": "c0efb78b5fc29f12428c3dbaa3269f9c9fc0f12b",
     "path": "site/factory/dinis-cruz/account-f/lets/towns.json",
     "sha256": "7cd17acdb91b7c19f1c9d37d9cf00d7844aab3c04c48921bcb6658dce8d34a5c",
     "passed": "cl-6.security (towns.json unchanged since Editor c3eedfe, 7cd17acd)"
+  },
+  "sources_we_read": {
+    "repo": "PrompTugal/PrompTugal__Agent__Editor",
+    "commit": "c0efb78b5fc29f12428c3dbaa3269f9c9fc0f12b",
+    "path": "site/factory/dinis-cruz/account-f/lets/sources-we-read.json",
+    "sha256": "b20382a658b47fe95cc3b4ac84bb4d44e9ce58756392767c83cb7bb6e6b3e877",
+    "passed": "cl-6.security 2b1f882 and cl-6.rights 01:56Z (Editor c0efb78; reader_text.robots_exceptions)"
   },
   "data_contracts": {
     "repo": "PrompTugal/PrompTugal__News__Data",

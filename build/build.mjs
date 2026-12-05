@@ -34,6 +34,14 @@ if (!lock.towns) throw new Error('content.lock.json: no towns pin (the Editor\'s
 const towns = (await loadPinned(lock.towns, { root, contentDir })).towns;
 if (!towns || typeof towns !== 'object') throw new Error('towns.json: no towns map');
 R.setTowns(towns);
+// The Editor's list of the sources we read (lets/sources-we-read.json); only reader_text.robots_exceptions reaches a
+// page, rendered exactly on /sources/. With it, the home's "How we made this" block may show (cl-6.rights, 5 Dec).
+let robotsLine = '';
+if (lock.sources_we_read) {
+  const swr = await loadPinned(lock.sources_we_read, { root, contentDir });
+  robotsLine = swr && swr.reader_text && swr.reader_text.robots_exceptions;
+  if (typeof robotsLine !== 'string' || !robotsLine.trim() || robotsLine.length > 600 || /[<>]/.test(robotsLine)) throw new Error('sources-we-read.json: reader_text.robots_exceptions must be plain text under 600 characters');
+}
 // News__Data figures (home v2 part 2b): only the cleared files, at the fixed paths, one commit for all, under 10 MB,
 // with the shape they had at 3c2e4794 and nothing a page must never carry. Absent pins mean no data figures.
 const dataKeys = Object.keys(lock).filter((k) => lock[k] && lock[k].repo === DATA_REPO);
@@ -205,7 +213,7 @@ const homeFronts = [
 const homeSections = [['./', 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About']];
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
   mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, sections: homeSections }),
-  body: R.home({ builtOn: today, data, thisWeek, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: [...portuguese].sort(byNews).slice(0, 8), numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) }));
+  body: R.home({ builtOn: today, data, how: !!robotsLine, thisWeek, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: [...portuguese].sort(byNews).slice(0, 8), numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) }));
 html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList, thisWeekId), '', 'weeks');
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s), moreFrom(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t, locSvg({ places, towns, counts, here: [t.id], label: R.townName(t.id) })));
@@ -245,7 +253,7 @@ for (const s of ready) for (const x of s.sources || []) {
 }
 const publishers = [...pubMap.values()].map((p) => ({ ...p, vias: [...p.vias], terms: [...p.terms.values()], stories: p.stories.sort(byNews) }))
   .sort((a, b) => b.stories.length - a.stories.length || a.name.localeCompare(b.name, 'pt'));
-html('sources/index.html', 1, 'Sources and coverage | PrompTugal.news', R.sources({ coverage, publishers, editorCommit: lock.stories.commit, builtOn: today, total: ready.length, townsCovered: onList.filter((id) => storiesIn(id).length).length, townsListed: onList.length }), 'Where PrompTugal.news stories come from, and which places it covers so far.');
+html('sources/index.html', 1, 'Sources and coverage | PrompTugal.news', R.sources({ coverage, publishers, editorCommit: lock.stories.commit, builtOn: today, total: ready.length, townsCovered: onList.filter((id) => storiesIn(id).length).length, townsListed: onList.length, robotsLine }), 'Where PrompTugal.news stories come from, and which places it covers so far.');
 // The topic page, only when there is something on it (no empty page, no link to one).
 if (intl.length) html(`topics/${R.TOPIC.slug}/index.html`, 2, `${R.TOPIC.name} | PrompTugal.news`, R.topic(intl), 'Advisories and guidance from outside Portugal, read for what they mean here.');
 // The Web Summit edition's /articles/ addresses (build/legacy/websummit-articles.json): each slug as <slug>.html and
