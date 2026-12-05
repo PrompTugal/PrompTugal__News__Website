@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { loadPinned, checkStories, fromArticles, isoWeek, reads, NOT_TOWNS } from './content.mjs';
 import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
+import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
 
 const t0 = Date.now();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,6 +34,26 @@ if (!lock.towns) throw new Error('content.lock.json: no towns pin (the Editor\'s
 const towns = (await loadPinned(lock.towns, { root, contentDir })).towns;
 if (!towns || typeof towns !== 'object') throw new Error('towns.json: no towns map');
 R.setTowns(towns);
+// News__Data figures (home v2 part 2b): only the cleared files, at the fixed paths, one commit for all, under 10 MB,
+// with the shape they had at 3c2e4794 and nothing a page must never carry. Absent pins mean no data figures.
+const dataKeys = Object.keys(lock).filter((k) => lock[k] && lock[k].repo === DATA_REPO);
+let data = null;
+if (dataKeys.length) {
+  const bad = dataKeys.filter((k) => DATA_PINS[k] !== lock[k].path);
+  if (bad.length || Object.keys(DATA_PINS).some((k) => !lock[k])) throw new Error(`content.lock.json: News__Data pins must be exactly ${Object.entries(DATA_PINS).map(([k, p]) => `${k} (${p})`).join(', ')}`);
+  if (new Set(dataKeys.map((k) => lock[k].commit)).size !== 1) throw new Error('content.lock.json: News__Data pins are not all at one commit');
+  const got = {};
+  for (const k of Object.keys(DATA_PINS)) {
+    const j = await loadPinned(lock[k], { root, contentDir });
+    const bytes = Buffer.byteLength(JSON.stringify(j));
+    if (bytes > DATA_MAX_BYTES) throw new Error(`${lock[k].path}: over 10 MB`);
+    if (JSON.stringify(shapeOf(j)) !== JSON.stringify(DATA_SHAPES[k])) throw new Error(`${lock[k].path}: its shape differs from News__Data 3c2e4794`);
+    const scan = scanProblems(JSON.stringify(j));
+    if (scan.length) throw new Error(`${lock[k].path}: carries ${scan.join(', ')}`);
+    got[k] = j;
+  }
+  data = dataFigures({ contracts: got.data_contracts, tourism: got.data_tourism, events: got.data_events });
+}
 R.setNoPageRegions([towns.national && towns.national.region, towns.international && towns.international.region].filter(Boolean));
 const { ready, held, lead } = checkStories(doc, towns);
 const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
@@ -184,7 +205,7 @@ const homeFronts = [
 const homeSections = [['./', 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About']];
 write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
   mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, sections: homeSections }),
-  body: R.home({ builtOn: today, thisWeek, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: [...portuguese].sort(byNews).slice(0, 8), numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) }));
+  body: R.home({ builtOn: today, data, thisWeek, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: [...portuguese].sort(byNews).slice(0, 8), numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) }));
 html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList, thisWeekId), '', 'weeks');
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s), moreFrom(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t, locSvg({ places, towns, counts, here: [t.id], label: R.townName(t.id) })));

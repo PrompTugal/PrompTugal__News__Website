@@ -14,5 +14,26 @@
     "path": "site/factory/dinis-cruz/account-f/lets/towns.json",
     "sha256": "7cd17acdb91b7c19f1c9d37d9cf00d7844aab3c04c48921bcb6658dce8d34a5c",
     "passed": "cl-6.security (towns.json unchanged since Editor c3eedfe, 7cd17acd)"
+  },
+  "data_contracts": {
+    "repo": "PrompTugal/PrompTugal__News__Data",
+    "commit": "3c2e4794b8fdc19ce7e22542e5c9d66f9d6476fe",
+    "path": "data/base-gov-pt/latest.json",
+    "sha256": "d1c047e3bfdb3df483ffc05f5fe630e769d6980c7d2a86115d9c5ad9ff757c23",
+    "passed": "cl-6.security de693a8 and 23129df (News__Data 3c2e479); cleared for display by cl-6.rights d5d6135"
+  },
+  "data_tourism": {
+    "repo": "PrompTugal/PrompTugal__News__Data",
+    "commit": "3c2e4794b8fdc19ce7e22542e5c9d66f9d6476fe",
+    "path": "data/eurostat-tourism/latest.json",
+    "sha256": "305acd4aa18c38531b6f4cefdbb8a3661f36144dfe48c36efc24299fc2132d9e",
+    "passed": "cl-6.security de693a8 and 23129df (News__Data 3c2e479); cleared for display by cl-6.rights d5d6135"
+  },
+  "data_events": {
+    "repo": "PrompTugal/PrompTugal__News__Data",
+    "commit": "3c2e4794b8fdc19ce7e22542e5c9d66f9d6476fe",
+    "path": "data/events-pt/latest.json",
+    "sha256": "ddce1318ecb386726f73325e9a5aa20ec6cc08f2cb84fedb0563569b4ab9005c",
+    "passed": "cl-6.security de693a8 and 23129df (News__Data 3c2e479); cleared for display by cl-6.rights d5d6135 (counts of Lagos listings only)"
   }
 }

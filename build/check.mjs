@@ -10,6 +10,7 @@ import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const mf = join(root, '.build', 'manifest.json');
@@ -335,6 +336,51 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
       if (![...names].some((n) => cap.includes(n))) fail.push(`index.html: a figure without its source: ${cap.replace(/<[^>]+>/g, '').slice(0, 80)}`);
     }
   } else fail.push('no kept copy of the stories pin to check key figures against');
+}
+
+// News__Data figures (home v2 part 2b; cl-6.security's standing rule 23129df for routine pin moves, cl-6.rights
+// d5d6135 for what may be shown). From the kept pinned bytes, independently of the build:
+// a. the Data pins are exactly the cleared keys at their fixed paths, all at one commit, so a move can change only
+//    the commit and the hashes; c. each file has the top-level shape it had at 3c2e4794; d. each is under 10 MB;
+// e. none carries a session or trigger id, an e-mail address, a phone number or script; and every data figure on the
+// home equals a recount from those bytes. No link may lead to an uncleared source's page on data.promptugal.news,
+// and the weather chip carries no values. (b, the signatures on News__Data commits, is checked outside this gate.)
+{
+  const keys = Object.keys(m.pins).filter((k) => m.pins[k] && m.pins[k].repo === DATA_REPO);
+  const home = text.get('index.html') || '';
+  if (keys.length) {
+    for (const k of keys) if (DATA_PINS[k] !== m.pins[k].path) fail.push(`content.lock.json: ${k} is not a cleared News__Data pin at its fixed path`);
+    for (const k of Object.keys(DATA_PINS)) if (!m.pins[k]) fail.push(`content.lock.json: no ${k} pin`);
+    if (new Set(keys.map((k) => m.pins[k].commit)).size !== 1) fail.push('content.lock.json: News__Data pins are not all at one commit');
+    const J = {};
+    for (const k of Object.keys(DATA_PINS)) {
+      const p = m.pins[k]; if (!p) continue;
+      const file = join(root, '.build', 'content', `${p.sha256}.json`);
+      if (!existsSync(file)) { fail.push(`no kept copy of ${k}`); continue; }
+      const b = readFileSync(file, 'utf8');
+      if (Buffer.byteLength(b) > 10 * 1024 * 1024) fail.push(`${k}: over 10 MB`);
+      if (/session_01|claude\.ai\/code|\btrig_[A-Za-z0-9]{6,}|\bcse_[A-Za-z0-9]{6,}/.test(b)) fail.push(`${k}: carries a session or trigger id`);
+      if ((b.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).some((x) => !/@PrompTugal\.dinis$/.test(x))) fail.push(`${k}: carries an e-mail address`);
+      if (/(?:\+|00)(?:351|44)[\s.-]?\d(?:[\s.-]?\d){7,10}\b|\b(?:2\d|9[1236])\d[\s.-]?\d{3}[\s.-]?\d{3}\b/.test(b)) fail.push(`${k}: carries a phone number`);
+      if (/<script|javascript:/i.test(b)) fail.push(`${k}: carries script`);
+      J[k] = JSON.parse(b);
+      const shape = Object.fromEntries(Object.keys(J[k]).sort().map((x) => [x, J[k][x] === null ? 'null' : Array.isArray(J[k][x]) ? 'array' : typeof J[k][x]]));
+      if (JSON.stringify(shape) !== JSON.stringify(DATA_SHAPES[k])) fail.push(`${k}: its shape differs from News__Data 3c2e4794`);
+    }
+    const want = {};
+    if (J.data_contracts) want.contracts = J.data_contracts.counts.contracts.toLocaleString('en-GB');
+    if (J.data_tourism) {
+      const rows = J.data_tourism.rows.filter((r) => r.dataset === 'tour_occ_nin2' && r.geo === 'PT15' && r.partner === 'TOTAL' && /^\d{4}$/.test(r.time));
+      const last = rows.sort((a, b) => (a.time < b.time ? -1 : 1)).pop();
+      if (last) want.nights = `${(last.nights / 1e6).toFixed(1)}m`;
+    }
+    if (J.data_events) want.lagos = J.data_events.counts.by_source['www.cm-lagos.pt'].toLocaleString('en-GB');
+    const shown = [...home.matchAll(/<b data-fig="([a-z]+)">([^<]*)<\/b>/g)];
+    for (const [, k, v] of shown) if (!(k in want)) fail.push(`index.html: a data figure ${k} with no cleared, pinned source`); else if (v !== want[k]) fail.push(`index.html: data figure ${k} shows ${v}, the pinned bytes give ${want[k]}`);
+  } else if (/data-fig=/.test(home)) fail.push('index.html: data figures with no News__Data pin');
+  const CLEARED = new Set(['base-gov-pt', 'eurostat-tourism', 'events-pt', 'map']);
+  for (const [f, t] of text) for (const [, id] of t.matchAll(/href="https:\/\/data\.promptugal\.news\/sources\/([^/"]+)\//g)) if (!CLEARED.has(id)) fail.push(`${f}: links data.promptugal.news's page for ${id}, a source not cleared for display`);
+  for (const [, inner] of home.matchAll(/<a class="wchip" href="https:\/\/weather\.promptugal\.news\/">([^<]*)<\/a>/g)) if (/\d/.test(inner)) fail.push('index.html: the weather chip carries values');
 }
 
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in
