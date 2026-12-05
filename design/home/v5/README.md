@@ -24,3 +24,4 @@ Files: `base.css` (the v4 components, without v4.1's link flags) plus one CSS fi
 
 - What Dinis likes from these can be carried into A Broadsheet as a palette and type layer: v5's tokens are the same names as v4's.
 - The strap and "How we made this" wording waits on cl-6.editor.
+Screenshots are 256-colour PNGs to stay under the repository's 2 MB file limit.
