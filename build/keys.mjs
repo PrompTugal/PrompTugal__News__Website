@@ -332,6 +332,27 @@ export function checkLockMove(oldKeys, newKeys, { cacheDir }) {
   return out;
 }
 
+// R5 (Security 5b0b8c8): every lock move is checked, not only the last. Walks the first-parent commits that change
+// content.lock.json, oldest first, then the working lock being built, and runs checkLockMove on each consecutive pair
+// of versions in which either side pins key homes; so a bad move followed by another commit in the same push is still
+// caught. A shallow clone is unshallowed first; if that fails, the check fails plainly.
+export function lockHistoryProblems({ repoDir, currentKeys, cacheDir }) {
+  const run = (args) => execFileSync('git', ['-C', repoDir, ...args], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
+  try { if (run(['rev-parse', '--is-shallow-repository']).trim() === 'true') run(['fetch', '-q', '--unshallow']); } catch { return ['the full history of content.lock.json cannot be read (shallow clone, unshallow failed), so lock moves cannot be checked']; }
+  let commits;
+  try { commits = run(['log', '--first-parent', '--format=%H', 'HEAD', '--', 'content.lock.json']).trim().split('\n').filter(Boolean).reverse(); } catch { return ['the history of content.lock.json cannot be read']; }
+  const keysOf = (c) => { try { return JSON.parse(run(['show', `${c}:content.lock.json`])).keys || []; } catch { return []; } };
+  const versions = commits.map((c) => ({ at: c.slice(0, 7), keys: keysOf(c) }));
+  versions.push({ at: 'the lock being built', keys: Array.isArray(currentKeys) ? currentKeys : [] });
+  const out = [];
+  for (let i = 1; i < versions.length; i++) {
+    const a = versions[i - 1], b = versions[i];
+    if (!a.keys.length && !b.keys.length) continue;
+    for (const p of checkLockMove(a.keys, b.keys, { cacheDir })) out.push(`lock move ${a.at} to ${b.at}: ${p}`);
+  }
+  return out;
+}
+
 // --- The page. ---
 export function keysPage({ list, esc }) {
   const row = (k) => `<tr data-agent="${esc(k.agent)}" data-status="${esc(k.status)}"><th scope="row" data-label="Agent">${esc(k.agent)}</th><td data-label="Status">${esc(k.status)}${k.superseded_at ? ` <span class="meta">since ${esc(k.superseded_at)}</span>` : ''}</td><td data-label="Signing key"><code>${esc(k.signing_fingerprint)}</code><br><code>${esc(k.ssh_fingerprint)}</code></td><td data-label="Source"><a href="${esc(k.source)}">${esc(k.home.repo)} at ${esc(k.home.commit.slice(0, 7))}</a></td></tr>`;

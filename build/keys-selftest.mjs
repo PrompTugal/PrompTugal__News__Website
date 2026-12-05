@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
-import { readEntry, checkList, keyList, verifyHome, fetchHome, signedBy, derFp, checkLockMove, SESSIONISH } from './keys.mjs';
+import { readEntry, checkList, keyList, verifyHome, fetchHome, signedBy, derFp, checkLockMove, lockHistoryProblems, SESSIONISH } from './keys.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cacheDir = join(root, '.cache');
@@ -184,6 +184,20 @@ ok(checkLockMove(was, [pin(c3, { prev: c2, files: [] })], { cacheDir }).some((p)
 ok(checkLockMove(was, [], { cacheDir }).some((p) => /home is dropped/.test(p)), 'refused (R4): a home dropped from the lock');
 ok(checkLockMove([], [pin(c3, { anchor_passed: 'security said ok' })], { cacheDir }).some((p) => /anchor without anchor_passed/.test(p)), 'refused (R4): a new home whose anchor has no Security ruling');
 ok(checkLockMove([], [pin(c3)], { cacheDir }).length === 0, 'R4: a new home with a ruled anchor passes');
+// R5 (Security 5b0b8c8): a push of two commits, a bad lock move L and then an unrelated Z, is still caught at Z.
+const site = join(tmp, 'site'); mkdirSync(site, { recursive: true });
+const s = (...a) => execFileSync('git', ['-C', site, '-c', 'user.name=selftest', '-c', 'user.email=selftest@PrompTugal.dinis', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' }).trim();
+s('init', '-q');
+const lockWith = (keys) => writeFileSync(join(site, 'content.lock.json'), JSON.stringify({ keys }, null, 1));
+lockWith([pin(c2)]); s('add', '-A'); s('commit', '-q', '-m', 'first key pin');
+lockWith([pin(c3, { prev: c2, anchor: c2 })]); s('add', '-A'); s('commit', '-q', '-m', 'a good move');
+const good = [pin(c3, { prev: c2, anchor: c2 })];
+ok(lockHistoryProblems({ repoDir: site, currentKeys: good, cacheDir }).length === 0, 'R5: a history of good lock moves passes');
+lockWith([pin(c2, { prev: c3, anchor: c1 })]); s('add', '-A'); s('commit', '-q', '-m', 'L: pin and anchor moved back');
+writeFileSync(join(site, 'README.md'), 'z\n'); s('add', '-A'); s('commit', '-q', '-m', 'Z: unrelated');
+const atZ = lockHistoryProblems({ repoDir: site, currentKeys: [pin(c2, { prev: c3, anchor: c1 })], cacheDir });
+ok(atZ.some((p) => /does not descend from the old pin/.test(p)) && atZ.some((p) => /anchor moves back/.test(p)), 'refused (R5): a bad lock move L, then Z in the same push, checked at Z');
+ok(lockHistoryProblems({ repoDir: site, currentKeys: [pin(c3, { anchor: c1 })], cacheDir }).some((p) => /to the lock being built: .*prev is unset/.test(p)), 'refused (R5): the lock being built, a pin move without prev, against the last committed lock');
 rmSync(tmp, { recursive: true, force: true }); rmSync(ld, { recursive: true, force: true });
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

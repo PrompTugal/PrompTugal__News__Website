@@ -11,8 +11,7 @@ import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
-import { KEYS_LIST, readEntry, checkList, keyList, checkLockMove } from './keys.mjs';
-import { execFileSync } from 'node:child_process';
+import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
 import { esc } from './render.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -479,21 +478,13 @@ try { JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not J
 // from the kept bytes of the pinned key files (a hand-edited list fails), with one active key per agent and public
 // fields only, and the page shows each entry and no role or label. On or off, no page names a file under
 // site/keys/superseded/ (those names carry session ids). The homes' history (signatures, superseded_in, one-way
-// status) is checked by the build, which fails before anything is written; the gate does not fetch.
+// status) is checked by the build, which fails before anything is written. The gate fetches only for the lock moves
+// below: the branch history when the clone is shallow, and a home the build has not already cached.
 {
-  // R4 (Security 11a68e8): whenever key homes are pinned, compare the lock with the previous one, read from this
-  // commit's first parent (deepening a shallow clone by one if need be), so pins and anchors only move forward.
-  if (Array.isArray(m.pins.keys)) {
-    const run = (args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    let parent = null;
-    try { parent = run(['rev-parse', '--verify', '-q', 'HEAD^']).trim(); } catch { try { run(['fetch', '-q', '--deepen=1']); parent = run(['rev-parse', '--verify', '-q', 'HEAD^']).trim(); } catch { /* none */ } }
-    if (!parent) fail.push('keys: the previous content.lock.json cannot be read (no first parent), so the lock move cannot be checked');
-    else {
-      let oldKeys = [];
-      try { oldKeys = JSON.parse(run(['show', `${parent}:content.lock.json`])).keys || []; } catch { oldKeys = []; }
-      for (const p of checkLockMove(oldKeys, m.pins.keys, { cacheDir: join(root, '.cache') })) fail.push(`keys: ${p}`);
-    }
-  }
+  // R4 and R5 (Security 11a68e8, 5b0b8c8): whenever key homes are pinned, every move of content.lock.json in this
+  // branch's first-parent history, and the lock being built, is checked, so pins and anchors only move forward. The
+  // build job's checkout is shallow, so this unshallows it (a network fetch) and fails plainly if it cannot.
+  if (Array.isArray(m.pins.keys)) for (const p of lockHistoryProblems({ repoDir: root, currentKeys: m.pins.keys, cacheDir: join(root, '.cache') })) fail.push(`keys: ${p}`);
   const served = all.filter((f) => f.startsWith('keys/'));
   if (!KEYS_LIST) { if (served.length) fail.push(`keys/: the key list is switched off, but the build has ${served.join(', ')}`); }
   else {
