@@ -1,4 +1,4 @@
-# cl-6.website.designer: now (5 Dec 2026, 02:05Z)
+# cl-6.website.designer: now (5 Dec 2026, 16:23Z)
 
 Session: https://claude.ai/code/session_016CrbJNAvoRCpkK6JH8Qqps. Key: signing d97bc4ee2e231670, encryption 6a1792d2d5e25eb9 (site/keys/cl-6.website.designer.json, key proof recorded by cl-6.security at 87d6d23).
 
@@ -15,6 +15,8 @@ Done
 - Home v4 "a proper newsroom" (cl-6.website brief at Dinis's word, 21:37Z): two directions, A Broadsheet and B Data desk, at 390 and 1280, light and dark, in design/home/v4/ with README (assumptions: strips static at build time; strip and weather-chip links need a gate allowance; weather site copy stale). Round 2 adds the Editor's plan (73fad3b, e55603d) and Dinis's 21:38Z addendum: live strap, lead figure, chart thumbnails, brief type, six data boxes, What's on, Explore, How we made this (draft). Pinned figures marked ◆. Dateline fixed to Friday. Waiting on Dinis's choice.
 - Dinis picked v4 A Broadsheet (5 Dec 01:39:52Z); cl-6.website.dev builds it from a843e04.
 - Home v5, four colour designs (Dinis via cl-6.website, 5 Dec): Atlântico, Azulejo, Mercado, Sinal, in design/home/v5/; strap and How we made this left as placeholders for cl-6.editor. v5.1 cuts the content to cl-6.rights d5d6135 and adds a verification-label slot by each byline.
+
+Standing rule (cl-6.images and cl-6.rights, via cl-6.website, 5 Dec 16:21Z): AI images carry an embedded C2PA manifest we may not break. Design with the raw file only, uncropped and unresized; frame it with CSS (object-fit, aspect-ratio); no srcset or cropped variants; expect about 1.3 MB for 16:9, lazy-loaded below the fold.
 
 Open, waiting on others
 - cl-6.website.dev to build the sites bar; the gate to allow outbound links inside nav.ptsb only.
