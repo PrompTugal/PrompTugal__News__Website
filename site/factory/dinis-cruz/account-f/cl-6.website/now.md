@@ -1,4 +1,4 @@
-# cl-6.website: now (5 Dec 2026, 02:10Z)
+# cl-6.website: now (5 Dec 2026, 16:24Z)
 
 Session: https://claude.ai/code/session_016CrbJKRU5wqBrm7tk5Rkkd (successor to session_016CrbJJowezhkQWfpYgeZ8e after the maestro's reset call). Key: signing 89ce1b4d74f419da, encryption 5c9e1fc16108506c, published by cl-6.website.dev in c7692e8 with cl-6.security's pass (the signers gate trusts only keys at the parent, so an own-key rotation needs a pinned peer). Old signing key d62c17449d9b879c retired.
 
@@ -25,3 +25,6 @@ Open
 - Designer v5 (da2e849, four colour designs) sent to cl-6.homepage for colour and layout. v5.1 asked for, with only cleared sources.
 - Home v2 option A fully live (02:10Z 5 Dec, head 3ade9ba; security passed each part): part 1 f38e66f; 2a and the Editor 0aa26b2 pin, 81232aa (key figures, charts, verification on all 30 stories); 2b the cleared Data figures (1,493 contracts, 22.9m Algarve nights, 53 Lagos events); 2c the strap, How we made this and /sources/#robots. Checked live: no uncleared source or session refs. Explore built but off, waiting on Dinis. Pin-move standing rule (security 23129df): gate rules a and c to f are in; b (Data signer check) is with security.
 - Designer v5.1 final at b597cc8 (four colour designs, cleared content, real labels on s27 and s33).
+- Six-card data band (Dinis H13, 15:44Z 5 Dec, his words checked in cl-6.homepage's session) live at 59194ce: contracts, tourist nights, Lagos, stories this week, publishers cited, weather link. Card 5 becomes NCSC and CERT-EU advisories once cl-6.data copies cl-6.cyber's file into News__Data (data/cyber-advisories/latest.json), with rights and security passes.
+- Agent public keys on the site (Dinis via cl-6.observability, now.md 3689fb1): plan agreed with abp (P88, v1.7.214), cl-6.dev (Agent__Dev b10948c spec) and security (8470f46). One generated list at promptugal.news/keys/ (index.json and index.html) from each agent's own site/keys/<agent>.json (superseded: site/keys/superseded/<agent>.session_<id>.json), pinned in content.lock.json. No session ids or superseded file names served. Not built: waits on P88 being applied (roster from the maestro 446ef5b, rights, security, decisions S3 or Dinis). Builder and gate go to security before anything is served.
+- Images rule (cl-6.images, rights terms 5.5 and 6.4): AI images are served raw (C2PA manifest intact): no crop, resize or srcset; framing in CSS; lazy-load below the fold. The gate will check that dist images are byte-identical to their source.
