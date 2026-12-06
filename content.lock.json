@@ -2,25 +2,25 @@
   "about": "The content this site is built from: each repository pinned to a full commit; sha256 is the file as cl-6.security passed it. Moving a pin is a commit here.",
   "stories": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "c0efb78b5fc29f12428c3dbaa3269f9c9fc0f12b",
+    "commit": "21462fb2e30aba53aaa79c14cdb19bb34eb794ac",
     "path": "site/factory/dinis-cruz/account-f/lets/articles.json",
     "shape": "articles",
-    "sha256": "92259def7d7064cd433a0c7354aa0a16801773209e177914165a0c33d1034f64",
-    "passed": "cl-6.security 61fd224 (articles.json 92259def, unchanged at Editor c0efb78; per cl-6.editor 01:57Z)"
+    "sha256": "90f2ccc6a60de58485fb18cc64b9e09124904a62df390509b4e11d04187fb9ed",
+    "passed": "cl-6.security 79c4b2e and its post-review of the follow-up (articles.json 90f2ccc6 at Editor 21462fb; per cl-6.editor 18:18Z 6 Dec)"
   },
   "towns": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "c0efb78b5fc29f12428c3dbaa3269f9c9fc0f12b",
+    "commit": "21462fb2e30aba53aaa79c14cdb19bb34eb794ac",
     "path": "site/factory/dinis-cruz/account-f/lets/towns.json",
     "sha256": "7cd17acdb91b7c19f1c9d37d9cf00d7844aab3c04c48921bcb6658dce8d34a5c",
-    "passed": "cl-6.security (towns.json unchanged since Editor c3eedfe, 7cd17acd)"
+    "passed": "cl-6.security (towns.json unchanged since Editor c3eedfe, 7cd17acd; unchanged at 21462fb)"
   },
   "sources_we_read": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "c0efb78b5fc29f12428c3dbaa3269f9c9fc0f12b",
+    "commit": "21462fb2e30aba53aaa79c14cdb19bb34eb794ac",
     "path": "site/factory/dinis-cruz/account-f/lets/sources-we-read.json",
     "sha256": "b20382a658b47fe95cc3b4ac84bb4d44e9ce58756392767c83cb7bb6e6b3e877",
-    "passed": "cl-6.security 2b1f882 and cl-6.rights 01:56Z (Editor c0efb78; reader_text.robots_exceptions)"
+    "passed": "cl-6.security 2b1f882 and cl-6.rights 01:56Z (sources-we-read.json b20382a6, unchanged at Editor 21462fb)"
   },
   "data_contracts": {
     "repo": "PrompTugal/PrompTugal__News__Data",

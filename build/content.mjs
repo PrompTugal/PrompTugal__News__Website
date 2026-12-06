@@ -93,6 +93,7 @@ export function fromArticles(doc) {
       news_date: a.news_date ?? null, news_date_kind: a.news_date_kind ?? null,
       method: typeof a.method === 'string' && a.method.trim() ? a.method : null,
       date: a.latest_source_date, published_by_us: a.published_by_us,
+      updated_by_us: a.updated_by_us ?? null, // when we last updated a published story (Editor 21462fb), optional
       reference_period: a.reference_period || null, // "YYYY-MM": the period a data story covers
       status: a.publish === true ? 'ready' : 'not for publishing',
       quotes: a.quotes || [], credit: a.credit || null,
@@ -196,6 +197,7 @@ export function checkStories(doc, towns = null) {
       for (const r of regs) if (!known.has(r)) errors.push(`${where}: region ${r} is not a region in towns.json`);
     }
     if (s.news_date != null && !DATE.test(s.news_date)) errors.push(`${where}: news_date is not YYYY-MM-DD`);
+    if (s.updated_by_us != null && (!DATE.test(s.updated_by_us) || (s.published_by_us && s.updated_by_us < s.published_by_us))) errors.push(`${where}: updated_by_us is not a YYYY-MM-DD on or after published_by_us`);
     if (s.news_date != null && !NEWS_KINDS.has(s.news_date_kind)) errors.push(`${where}: news_date_kind ${s.news_date_kind} is not one the site knows`);
     if (s.reference_period != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(s.reference_period)) errors.push(`${where}: reference_period is not YYYY-MM`);
     for (const x of sources) {

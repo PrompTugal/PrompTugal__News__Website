@@ -363,7 +363,7 @@ export function story(s, connected, more) {
 <p class="where"${cvar(s)}>${whereLinks(s, up)}</p>
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${opinionKicker(s) ? '\n<p class="meta">This is an opinion piece. It gives the author\'s view; the facts it relies on are sourced below.</p>' : ''}
-<p class="meta byline">${cardDate(s)}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}
+<p class="meta byline">${cardDate(s)}${s.updated_by_us ? ` · <span class="upd">Updated <time datetime="${esc(s.updated_by_us)}">${dayMonth(s.updated_by_us)}</time></span>` : ''}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}
 <div class="body">
 ${paras(s.body)}
 </div>
