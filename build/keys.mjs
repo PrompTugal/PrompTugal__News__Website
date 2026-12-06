@@ -63,7 +63,11 @@ const privateProblems = (text) => {
 // be the signing or encryption key; an ssh line, the ssh key; an OpenSSH SHA256: fingerprint, the ssh key's; and a
 // sha256:<16 hex> fingerprint (or 16 bare hex in a field named fingerprint), the signing or encryption key's.
 const SSH_LINE = /\b(?:ssh-(?:rsa|ed25519|dss)|ecdsa-sha2-nistp(?:256|384|521)|sk-[a-z0-9-]+@openssh\.com) [A-Za-z0-9+/]{20,}={0,3}/g;
-const PEM_BLOCK = /-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----\n?/g;
+// R6 (Security, 6 Dec 11:08Z): any armoured block counts, PEM (-----BEGIN <type>-----) or SSH2 (---- BEGIN <type> ----).
+// A PUBLIC KEY block must be the entry's own key; any other type (RSA PUBLIC KEY, CERTIFICATE, SSH2 PUBLIC KEY, ...) is
+// unexpected key material and fails. PRIVATE blocks are also refused by the private scan.
+const ARMOUR = /-{4,5} ?BEGIN ([A-Z0-9 ]+?) ?-{4,5}/g;
+const PUBLIC_PEM = /-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----\n?/;
 function materialProblems(j, e) {
   const out = [];
   const fps = new Set([e.signing_fp, e.encryption_fp].filter(Boolean));
@@ -71,7 +75,13 @@ function materialProblems(j, e) {
     if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`, key)); return; }
     if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) walk(x, at ? `${at}.${k}` : k, k); return; }
     if (typeof v !== 'string') return;
-    for (const pem of v.match(PEM_BLOCK) || []) { let fp = null; try { fp = derFp(pem); } catch { /* fails below */ } if (!fp || !fps.has(fp)) out.push(`${at} holds a public key that is not this entry's`); }
+    for (const mm of v.matchAll(ARMOUR)) {
+      const [hdr, type] = mm;
+      if (type !== 'PUBLIC KEY' || !hdr.startsWith('-----BEGIN')) { out.push(`${at} holds unexpected key material (${type})`); continue; }
+      const pem = (PUBLIC_PEM.exec(v.slice(mm.index)) || [])[0];
+      let fp = null; try { fp = pem && derFp(pem); } catch { /* fails below */ }
+      if (!fp || !fps.has(fp)) out.push(`${at} holds a public key that is not this entry's`);
+    }
     for (const line of v.match(SSH_LINE) || []) if (sshKey(line) !== e.ssh) out.push(`${at} holds an ssh key that is not this entry's`);
     for (const f of v.match(/SHA256:[A-Za-z0-9+/]{43}/g) || []) if (f !== e.ssh_fp) out.push(`${at} holds ${f}, not this entry's ssh fingerprint ${e.ssh_fp}`);
     for (const [, h] of v.matchAll(/sha256:([0-9a-f]{16})(?![0-9a-f])/g)) if (!fps.has(h)) out.push(`${at} holds sha256:${h}, not this entry's signing or encryption fingerprint`);

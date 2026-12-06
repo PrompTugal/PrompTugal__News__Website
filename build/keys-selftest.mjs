@@ -76,6 +76,13 @@ refused('a phone number in a dropped field', 'site/keys/cl-6.dev.json', { ...dev
 refused('an e-mail address in a dropped field', 'site/keys/cl-6.dev.json', { ...dev, contact: 'someone@example.org' });
 refused('a field named secret in a dropped object', 'site/keys/cl-6.dev.json', { ...dev, extra: { api_secret: 'x' } });
 refused('an inline superseded list', 'site/keys/cl-6.dev.json', { ...dev, superseded: [{ ssh: dev.ssh }] });
+// R6 (Security, 6 Dec 11:08Z): any armoured block that is not the entry's own PUBLIC KEY fails.
+const rsaPub = '-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEAx\n-----END RSA PUBLIC KEY-----\n';
+refused('a BEGIN RSA PUBLIC KEY block in a dropped field', 'site/keys/cl-6.website.json', { ...web, old: rsaPub });
+refused('a BEGIN CERTIFICATE block in a dropped field', 'site/keys/cl-6.website.json', { ...web, cert: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n' });
+refused('an SSH2 PUBLIC KEY block in a dropped field', 'site/keys/cl-6.website.json', { ...web, putty: '---- BEGIN SSH2 PUBLIC KEY ----\nAAAAE2VjZHNh\n---- END SSH2 PUBLIC KEY ----\n' });
+refused("a second PUBLIC KEY block, another agent's, after the entry's own in one field", 'site/keys/cl-6.website.json', { ...web, both: web.signing.public_key_pem + dev.bundle.sign });
+passes("the entry's own PUBLIC KEY repeated in a dropped field passes", 'site/keys/cl-6.website.json', { ...web, copy: web.signing.public_key_pem });
 const withSession = passes('a session id in a dropped field reads clean', 'site/keys/cl-6.website.json', { ...web, note: 'made in https://claude.ai/code/session_016CrbJKRU5wqBrm7tk5Rkkd' });
 const servedWith = JSON.stringify(keyList([{ ...withSession, repo: h0.repo, commit: h0.commit }]));
 ok(!SESSIONISH.test(servedWith) && !servedWith.includes('made in'), 'a session id in a dropped field is never served');
