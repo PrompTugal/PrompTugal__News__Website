@@ -17,7 +17,9 @@ export const KEYS_LIST = false;
 // session id, so it is never served: the list links to the repository, commit and directory instead.
 export const ACTIVE_PATH = /^site\/keys\/([a-z0-9][a-z0-9.-]*[a-z0-9])\.json$/;
 export const SUPERSEDED_PATH = /^site\/keys\/superseded\/([a-z0-9][a-z0-9.-]*[a-z0-9])\.session_([A-Za-z0-9]{8,64})\.json$/;
-const AGENT = /^([a-z0-9][a-z0-9.-]*[a-z0-9])@PrompTugal\.dinis$/;
+// Agent ids (Security c4929c6, condition 6): <name>@dinis or <name>@<ns>.dinis (one namespace label, such as
+// PrompTugal); <name> must equal the file name, and the home must be the roster's (checkList).
+const AGENT = /^([a-z0-9][a-z0-9.-]*[a-z0-9])@(?:[A-Za-z0-9-]+\.)?dinis$/;
 const SHA = /^[0-9a-f]{40}$/;
 const FP16 = /^[0-9a-f]{16}$/;
 const STATUS = new Set(['active', 'superseded', 'revoked']);
@@ -51,10 +53,33 @@ const privateProblems = (text) => {
   const out = [];
   if (/PRIVATE KEY/.test(text)) out.push('carries a private key');
   if (/"[^"]*(private|secret|token|password|passphrase)[^"]*"\s*:/i.test(text)) out.push('has a field named private, secret, token or password');
-  if ((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).some((m) => !/@PrompTugal\.dinis$/.test(m) && !/@anthropic\.com$/.test(m))) out.push('carries an e-mail address');
+  if ((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []).some((m) => !/@(?:[A-Za-z0-9-]+\.)?dinis$/.test(m) && !/@anthropic\.com$/.test(m))) out.push('carries an e-mail address');
   if (/(?:\+|00)(?:351|44)[\s.-]?\d(?:[\s.-]?\d){7,10}\b/.test(text)) out.push('carries a phone number');
   return out;
 };
+
+// Security c4929c6 (6 Dec 10:57Z), condition 1: unknown fields are dropped, never served, but any key material
+// anywhere in the file, at any depth and under any name, must be the entry's own key, or the file fails: a PEM must
+// be the signing or encryption key; an ssh line, the ssh key; an OpenSSH SHA256: fingerprint, the ssh key's; and a
+// sha256:<16 hex> fingerprint (or 16 bare hex in a field named fingerprint), the signing or encryption key's.
+const SSH_LINE = /\b(?:ssh-(?:rsa|ed25519|dss)|ecdsa-sha2-nistp(?:256|384|521)|sk-[a-z0-9-]+@openssh\.com) [A-Za-z0-9+/]{20,}={0,3}/g;
+const PEM_BLOCK = /-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----\n?/g;
+function materialProblems(j, e) {
+  const out = [];
+  const fps = new Set([e.signing_fp, e.encryption_fp].filter(Boolean));
+  const walk = (v, at, key) => {
+    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${at}[${i}]`, key)); return; }
+    if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) walk(x, at ? `${at}.${k}` : k, k); return; }
+    if (typeof v !== 'string') return;
+    for (const pem of v.match(PEM_BLOCK) || []) { let fp = null; try { fp = derFp(pem); } catch { /* fails below */ } if (!fp || !fps.has(fp)) out.push(`${at} holds a public key that is not this entry's`); }
+    for (const line of v.match(SSH_LINE) || []) if (sshKey(line) !== e.ssh) out.push(`${at} holds an ssh key that is not this entry's`);
+    for (const f of v.match(/SHA256:[A-Za-z0-9+/]{43}/g) || []) if (f !== e.ssh_fp) out.push(`${at} holds ${f}, not this entry's ssh fingerprint ${e.ssh_fp}`);
+    for (const [, h] of v.matchAll(/sha256:([0-9a-f]{16})(?![0-9a-f])/g)) if (!fps.has(h)) out.push(`${at} holds sha256:${h}, not this entry's signing or encryption fingerprint`);
+    if (/fingerprint/i.test(key || '') && FP16.test(v) && !fps.has(v)) out.push(`${at} holds ${v}, not this entry's signing or encryption fingerprint`);
+  };
+  walk(j, '', '');
+  return [...new Set(out)];
+}
 
 // One entry, from one file, in either shape: cl-6.website's (signing/encryption objects) or cl-6.dev's (bundle).
 // Returns the normalised entry and its problems; nothing is guessed.
@@ -68,11 +93,15 @@ export function readEntry(path, text, { swapping = false } = {}) {
   if (!j || typeof j !== 'object' || Array.isArray(j)) return { problems: [`${path}: not one JSON object`] };
   problems.push(...privateProblems(text).map((p) => `${path}: ${p}`));
   const m = AGENT.exec(j.agent || '');
-  if (!m) problems.push(`${path}: agent ${JSON.stringify(j.agent)} is not <name>@PrompTugal.dinis`);
+  if (!m) problems.push(`${path}: agent ${JSON.stringify(j.agent)} is not <name>@dinis or <name>@<ns>.dinis`);
   else if (where && m[1] !== where[1]) problems.push(`${path}: agent ${j.agent} does not match the file name`);
   const shape = j.bundle ? 'theirs' : j.signing ? 'ours' : null;
-  const e = { path, agent: j.agent, name: m ? m[1] : '', shape, status: j.status || 'active', label: typeof j.label === 'string' ? j.label : '', role: typeof j.role === 'string' ? j.role : '' };
-  const extra = (obj, allowed, what) => { for (const k of Object.keys(obj || {})) if (!allowed.has(k)) problems.push(`${path}: unknown field ${what}${k}`); };
+  const e = { path, agent: j.agent, name: m ? m[1] : '', shape, status: j.status || 'active', label: shape === 'theirs' && typeof j.label === 'string' ? j.label : '', role: shape === 'theirs' && typeof j.role === 'string' ? j.role : '', dropped: [] };
+  // Security c4929c6, condition 4: an inline list of old keys is refused; old keys live in site/keys/superseded/.
+  if (Object.prototype.hasOwnProperty.call(j, 'superseded')) problems.push(`${path}: has an inline superseded list; old keys must be reshaped into site/keys/superseded/ files`);
+  // Unknown fields are dropped (Security c4929c6): never read, never served, but still covered by the private scan
+  // above and the key-material check below.
+  const extra = (obj, allowed, what) => { for (const k of Object.keys(obj || {})) if (!allowed.has(k)) e.dropped.push(`${what}${k}`); };
   let pem = '', stated = '', encPem = '', encStated = '';
   if (shape === 'ours') {
     extra(j, OURS, ''); extra(j.signing, OURS_SIGNING, 'signing.'); extra(j.encryption, OURS_ENC, 'encryption.');
@@ -105,6 +134,7 @@ export function readEntry(path, text, { swapping = false } = {}) {
     } catch { problems.push(`${path}: the encryption key does not parse`); }
   }
   if (j.ssh) { e.ssh = sshKey(j.ssh); e.ssh_fp = sshFp(j.ssh); }
+  if (e.signing_fp && e.ssh) problems.push(...materialProblems(j, e).map((x) => `${path}: ${x}`));
   if (!STATUS.has(e.status)) problems.push(`${path}: status ${JSON.stringify(e.status)} is not active, superseded or revoked`);
   if (superFile && e.status === 'active') problems.push(`${path}: a file under superseded/ says active`);
   if (!superFile && e.status === 'superseded') problems.push(`${path}: a superseded key outside site/keys/superseded/`);

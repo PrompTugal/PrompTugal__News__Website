@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
-import { readEntry, checkList, keyList, verifyHome, fetchHome, signedBy, derFp, checkLockMove, lockHistoryProblems, SESSIONISH } from './keys.mjs';
+import { readEntry, checkList, keyList, verifyHome, fetchHome, signedBy, derFp, sshFp, checkLockMove, lockHistoryProblems, SESSIONISH } from './keys.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cacheDir = join(root, '.cache');
@@ -53,6 +53,7 @@ ok(typeof list.find((k) => k.agent === 'cl-6.dev@PrompTugal.dinis').role === 'st
 for (const k of list) ok(/^sha256:[0-9a-f]{16}$/.test(k.signing_fingerprint) && /^SHA256:[A-Za-z0-9+/]{43}$/.test(k.ssh_fingerprint), `${k.agent}: ${k.signing_fingerprint} ${k.ssh_fingerprint}`);
 
 // Breaks, each of which must be refused.
+const h0 = FIXTURES[0];
 const dev = JSON.parse(texts.get('site/keys/cl-6.dev.json'));
 const web = JSON.parse(texts.get('site/keys/cl-6.website.json'));
 const refused = (what, path, obj) => { const { problems } = readEntry(path, typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1)); ok(problems.length > 0, `refused: ${what}${problems.length ? ` (${problems[0]})` : ''}`); };
@@ -61,7 +62,33 @@ refused("another agent's ssh line", 'site/keys/cl-6.website.json', { ...web, ssh
 refused('signing_fingerprint differing from the bundle', 'site/keys/cl-6.dev.json', { ...dev, signing_fingerprint: 'sha256:0000000000000000' });
 refused('a field named private_key', 'site/keys/cl-6.website.json', { ...web, private_key: 'x' });
 refused('a private key anywhere', 'site/keys/cl-6.website.json', { ...web, created: '-----BEGIN PRIVATE KEY-----' });
-refused('an unknown field', 'site/keys/cl-6.dev.json', { ...dev, phone_home: 'x' });
+// Security c4929c6: unknown fields are dropped, on six conditions.
+const passes = (what, path, obj) => { const { entry, problems } = readEntry(path, JSON.stringify(obj, null, 1)); ok(!problems.length && entry, `${what}${problems.length ? ` (${problems.join('; ')})` : ''}`); return entry; };
+const dn = passes('a dropped note passes (and is listed as dropped)', 'site/keys/cl-6.website.json', { ...web, note: 'made in a fresh session', how: 'openssl' });
+ok(dn && dn.dropped.includes('note') && dn.dropped.includes('how'), 'the dropped fields are recorded as dropped');
+passes('a dropped field carrying the entry\'s own fingerprints passes', 'site/keys/cl-6.website.json', { ...web, ssh_fingerprint: sshFp(web.ssh), fingerprint: `sha256:${web.signing.fingerprint}`, ssh_public_key: web.ssh });
+refused('a dropped fingerprint field that is not the key (sha256:)', 'site/keys/cl-6.website.json', { ...web, fingerprint: 'sha256:0000000000000000' });
+refused('a dropped fingerprint field that is not the key (16 hex)', 'site/keys/cl-6.website.json', { ...web, fingerprint: '0123456789abcdef' });
+refused('a dropped OpenSSH fingerprint that is not the key', 'site/keys/cl-6.website.json', { ...web, ssh_sha256: sshFp(dev.ssh) });
+refused("a dropped ssh_public_key that is another agent's", 'site/keys/cl-6.website.json', { ...web, ssh_public_key: dev.ssh });
+refused("another agent's PEM nested deep in a dropped field", 'site/keys/cl-6.website.json', { ...web, history: [{ old: { pem: dev.bundle.sign } }] });
+refused('a phone number in a dropped field', 'site/keys/cl-6.dev.json', { ...dev, phone_home: '+351 912 345 678' });
+refused('an e-mail address in a dropped field', 'site/keys/cl-6.dev.json', { ...dev, contact: 'someone@example.org' });
+refused('a field named secret in a dropped object', 'site/keys/cl-6.dev.json', { ...dev, extra: { api_secret: 'x' } });
+refused('an inline superseded list', 'site/keys/cl-6.dev.json', { ...dev, superseded: [{ ssh: dev.ssh }] });
+const withSession = passes('a session id in a dropped field reads clean', 'site/keys/cl-6.website.json', { ...web, note: 'made in https://claude.ai/code/session_016CrbJKRU5wqBrm7tk5Rkkd' });
+const servedWith = JSON.stringify(keyList([{ ...withSession, repo: h0.repo, commit: h0.commit }]));
+ok(!SESSIONISH.test(servedWith) && !servedWith.includes('made in'), 'a session id in a dropped field is never served');
+const ours = passes("an ours-shape label is not served (only cl-6.dev's shape carries label and role)", 'site/keys/cl-6.website.json', { ...web, label: 'x', role: 'y' });
+ok(ours && !('label' in keyList([{ ...ours, repo: h0.repo, commit: h0.commit }])[0]) && !('role' in keyList([{ ...ours, repo: h0.repo, commit: h0.commit }])[0]), 'label and role from an ours-shape file are dropped, not served');
+// Agent ids (condition 6).
+passes('<name>@dinis passes', 'site/keys/cl-6.website.json', { ...web, agent: 'cl-6.website@dinis' });
+passes('<name>@PrompTugal.dinis passes', 'site/keys/cl-6.website.json', { ...web, agent: 'cl-6.website@PrompTugal.dinis' });
+passes('<name>@<ns>.dinis passes', 'site/keys/cl-6.website.json', { ...web, agent: 'cl-6.website@SGit.dinis' });
+refused('<name>@<a>.<b>.dinis', 'site/keys/cl-6.website.json', { ...web, agent: 'cl-6.website@a.b.dinis' });
+refused('<name>@dinis.com', 'site/keys/cl-6.website.json', { ...web, agent: 'cl-6.website@dinis.com' });
+refused('another name at @dinis', 'site/keys/cl-6.website.json', { ...web, agent: 'cl-6.other@dinis' });
+refused('no namespace at all', 'site/keys/cl-6.website.json', { ...web, agent: 'cl-6.website' });
 refused('an e-mail address', 'site/keys/cl-6.dev.json', { ...dev, role: 'write to someone@example.org' });
 refused('the agent not matching the file name', 'site/keys/cl-6.dev.json', { ...dev, agent: 'cl-6.other@PrompTugal.dinis' });
 refused('a superseded file at the old path', 'site/keys/cl-6.dev.superseded-eccc8a811c5abad4.json', { ...dev, status: 'superseded' });
@@ -82,7 +109,7 @@ const fullWeb = verifyHome({ repo: h.repo, commit: h.commit, files: [], cacheDir
 ok(fullWeb.some((p) => /6afdb69 adds site\/keys\/cl-6.website.dev.json/.test(p)) && fullWeb.some((p) => /c7692e8 modifies site\/keys\/cl-6.website.json without being signed/.test(p)), 'full walk of this repo: 6afdb69 (squad keys added by cl-6.website) and c7692e8 (rotation signed by website.dev) are named for a ruling');
 const d = FIXTURES[1];
 const fullDev = verifyHome({ repo: d.repo, commit: d.commit, files: [], cacheDir });
-ok(fullDev.some((p) => /98bd8af/.test(p)) && fullDev.some((p) => /017c59f/.test(p)), "full walk of Agent__Dev: 98bd8af and 017c59f (the older entry shape and the old superseded name) are named for a ruling");
+ok(!fullDev.some((p) => /98bd8af/.test(p)) && fullDev.some((p) => /017c59f/.test(p)), "full walk of Agent__Dev: 98bd8af's extra bundle.fingerprint is now dropped (it is its own key); 017c59f (the old superseded name) is still named for a ruling");
 ok(verifyHome({ repo: h.repo, commit: h.commit, anchor: h.commit, files: [], cacheDir }).length === 0, 'with the pinned commit as anchor, 59194ce passes');
 ok(verifyHome({ repo: h.repo, commit: '318be79f6962ad91b806e07ebf301739bc29c849', anchor: '318be79f6962ad91b806e07ebf301739bc29c849', files: [], cacheDir }).length === 0, '318be79 (signed by cl-6.website, active at its parent) passes the pinned-commit check');
 ok(verifyHome({ repo: h.repo, commit: h.commit, anchor: 'e4e7f01f11f24b628401ed8da1108c2a6dc6634e', files: [], cacheDir }).some((p) => /anchor .* is not an ancestor/.test(p)), 'refused: an anchor that is not an ancestor of the pin');
