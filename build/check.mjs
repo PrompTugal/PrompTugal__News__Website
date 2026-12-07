@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
 import { esc } from './render.mjs';
+import { ADMIN, adminProblems } from './admin.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const mf = join(root, '.build', 'manifest.json');
@@ -57,6 +58,8 @@ if (!(m.duration_ms <= MAX_MS)) fail.push(`build took ${m.duration_ms} ms, over 
 const HEX40 = /^[0-9a-f]{40}$/, HEX64 = /^[0-9a-f]{64}$/;
 for (const [k, pin] of Object.entries(m.pins)) {
   if (!pin || typeof pin !== 'object' || Array.isArray(pin)) continue;
+  // /admin/ holds a list of decision record pins (and, later, the vault pin), each checked like any pin.
+  if (k === 'admin') { for (const [i, p] of (Array.isArray(pin.decisions) ? pin.decisions : []).entries()) { if (!HEX40.test(p.commit || '')) fail.push(`pin admin.decisions[${i}] is not a full 40-hex commit`); if (!HEX64.test(p.sha256 || '')) fail.push(`pin admin.decisions[${i}] has no passed sha256`); } continue; }
   if (!HEX40.test(pin.commit || '')) fail.push(`pin ${k} is not a full 40-hex commit`);
   if (!HEX64.test(pin.sha256 || '')) fail.push(`pin ${k} has no passed sha256`);
 }
@@ -66,7 +69,8 @@ for (const r of m.reads || []) {
   if (!HEX40.test(r.commit || '')) fail.push(`content read ${r.path} is not at a full 40-hex commit`);
   if (!HEX64.test(r.passed_sha256 || '') || r.sha256 !== r.passed_sha256) fail.push(`content read ${r.path} at ${String(r.commit).slice(0, 7)} is not the sha256 security passed`);
   const keyPin = KEYS_LIST && Array.isArray(m.pins.keys) && m.pins.keys.some((h) => h.repo === r.repo && h.commit === r.commit && (h.files || []).some((f) => f.path === r.path));
-  if (!keyPin && !Object.values(m.pins).some((p) => p && p.repo === r.repo && p.commit === r.commit && p.path === r.path)) fail.push(`content read ${r.path} is not in content.lock.json`);
+  const adminPin = ADMIN && m.pins.admin && Array.isArray(m.pins.admin.decisions) && m.pins.admin.decisions.some((p) => p.repo === r.repo && p.commit === r.commit && p.path === r.path);
+  if (!keyPin && !adminPin && !Object.values(m.pins).some((p) => p && p.repo === r.repo && p.commit === r.commit && p.path === r.path)) fail.push(`content read ${r.path} is not in content.lock.json`);
 }
 
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
@@ -468,7 +472,7 @@ for (let q = ['index.html']; q.length;) {
   const f = q.shift();
   for (const p of links.get(f) || []) if (!depth.has(p)) { depth.set(p, depth.get(f) + 1); q.push(p); }
 }
-for (const f of htmlFiles) if (f !== '404.html' && !f.startsWith('articles/') && !(depth.get(f) <= 2)) fail.push(`${f} is ${depth.has(f) ? depth.get(f) + ' clicks' : 'not reachable'} from the home`);
+for (const f of htmlFiles) if (f !== '404.html' && !f.startsWith('articles/') && !f.startsWith('admin/') && !(depth.get(f) <= 2)) fail.push(`${f} is ${depth.has(f) ? depth.get(f) + ' clicks' : 'not reachable'} from the home`);
 
 const home = statSync(join(out, 'index.html')).size;
 if (home > HOME_MAX) fail.push(`home is ${home} bytes, over ${HOME_MAX}`);
@@ -513,6 +517,16 @@ try { JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not J
     for (const f of served) if (f !== 'keys/index.json' && f !== 'keys/index.html') fail.push(`keys/: ${f} is not part of the key list`);
   }
   for (const [f, t] of text) if (/site\/keys\/superseded\/[^"'<\s]*\.json/.test(t)) fail.push(`${f}: names a superseded key file`);
+}
+
+// /admin/ (build/admin.mjs, Security 6f4829c). Off: nothing under admin/. On: robots.txt disallows /admin/; no sitemap,
+// feed or public page names it; every page is noindex, nofollow, script-free and srcset-free, with one lazy first-party
+// image per view; each served image equals the pinned manifest (sha256, size, C2PA) and its view carries the DRAFT
+// caption, its credit and its rights ruling. The session-id refusal above covers /admin/ like every page.
+{
+  let manifest = null;
+  if (ADMIN) { try { manifest = JSON.parse(readFileSync(join(root, '.build', 'admin-manifest.json'), 'utf8')); } catch { fail.push('admin: no manifest from the build'); } }
+  for (const p of adminProblems({ on: ADMIN, files: all, text, bytes: (f) => readFileSync(join(out, f)), manifest })) fail.push(p);
 }
 
 if (fail.length) { console.error(`gate: FAIL (${fail.length})\n  ` + [...new Set(fail)].join('\n  ')); process.exit(1); }

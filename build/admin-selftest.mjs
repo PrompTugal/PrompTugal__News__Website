@@ -1,0 +1,101 @@
+// Self-test for build/admin.mjs, with local fixtures only: tiny PNG, JPEG and WebP files made here, with and without
+// a C2PA container, a manifest, a decision record shaped like cl-6.decisions' (session fields included, to check
+// they are dropped), and the gate's checks on a built tree held in memory. No vault is read. Run by hand:
+// node build/admin-selftest.mjs. It writes nothing.
+import { createHash } from 'node:crypto';
+import { crc32 } from 'node:zlib';
+import * as A from './admin.mjs';
+import { page, esc } from './render.mjs';
+
+let failed = 0;
+const ok = (cond, what) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`); if (!cond) failed++; };
+const has = (list, re) => list.some((p) => re.test(p));
+
+// Fixture images.
+const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type, 'latin1'), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td) >>> 0); return Buffer.concat([len, td, crc]); };
+const png = (withC2pa) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0])), ...(withC2pa ? [chunk('caBX', Buffer.from('jumbc2pa-test', 'latin1'))] : []), chunk('IDAT', Buffer.from([0x78, 0x9c, 0x63, 0, 0, 0, 1, 0, 1])), chunk('IEND', Buffer.alloc(0))]);
+const seg = (marker, data) => { const h = Buffer.from([0xff, marker, 0, 0]); h.writeUInt16BE(data.length + 2, 2); return Buffer.concat([h, data]); };
+const jpg = (withC2pa) => Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, Buffer.from('JFIF\0', 'latin1')), ...(withC2pa ? [seg(0xeb, Buffer.from('JP\0\x01jumbc2pa', 'latin1'))] : []), seg(0xda, Buffer.from([0, 0])), Buffer.from([0x00, 0xff, 0xd9])]);
+const webp = (withC2pa) => { const c = (t, d) => { const h = Buffer.alloc(8); h.write(t, 0, 'latin1'); h.writeUInt32LE(d.length, 4); return Buffer.concat([h, d, d.length % 2 ? Buffer.alloc(1) : Buffer.alloc(0)]); }; const body = Buffer.concat([Buffer.from('WEBP', 'latin1'), ...(withC2pa ? [c('C2PA', Buffer.from('jumbc2pa', 'latin1'))] : []), c('VP8 ', Buffer.alloc(10))]); const h = Buffer.alloc(8); h.write('RIFF', 0, 'latin1'); h.writeUInt32LE(body.length, 4); return Buffer.concat([h, body]); };
+ok(A.hasC2pa(png(true), 'a.png') && !A.hasC2pa(png(false), 'a.png'), 'C2PA found in a PNG caBX chunk, and not when absent');
+ok(A.hasC2pa(jpg(true), 'a.jpg') && !A.hasC2pa(jpg(false), 'a.jpg'), 'C2PA found in a JPEG APP11 JUMBF segment, and not when absent');
+ok(A.hasC2pa(webp(true), 'a.webp') && !A.hasC2pa(webp(false), 'a.webp'), 'C2PA found in a WebP C2PA chunk, and not when absent');
+ok(!A.hasC2pa(Buffer.from('not an image c2pa jumb caBX'), 'a.png'), 'C2PA not found in a file that is not the format its name says');
+
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+const img = png(true);
+const entry = (extra = {}) => ({ path: 's32-hero.png', sha256: sha(img), size: img.length, c2pa: true, job_id: 'job-0001', model: 'an image model', credit: 'Image: generated for PrompTugal.news, AI', story_id: 's32', verification_level: 2, rights_ruling: 'cl-6.rights r-0001: cleared for display, AI-labelled', date: '2026-12-07', ...extra });
+
+// The manifest.
+ok(A.checkManifest([entry()]).length === 0, 'a full manifest entry passes');
+ok(has(A.checkManifest([entry({ rights_ruling: '' })]), /no rights_ruling|no rights clearance/), 'refused: an image with no rights clearance');
+for (const f of A.MANIFEST_FIELDS) { const e = entry(); delete e[f]; ok(has(A.checkManifest([e]), new RegExp(`no ${f}`)), `refused: no ${f}`); }
+ok(has(A.checkManifest([entry({ path: '../x.png' })]), /not a plain image file name/), 'refused: a path outside images/');
+ok(has(A.checkManifest([entry({ path: 'x.svg' })]), /not a plain image file name/), 'refused: an SVG (not a plain raster image)');
+ok(has(A.checkManifest([entry({ c2pa: false })]), /c2pa is not true/), 'refused: c2pa false');
+ok(has(A.checkManifest([entry({ verification_level: 5 })]), /verification_level/), 'refused: a verification level outside 1 to 4');
+ok(has(A.checkManifest([entry({ credit: 'see https://claude.ai/code/session_01abc' })]), /names a session/), 'refused: a session id in the credit');
+ok(has(A.checkManifest([entry(), entry()]), /twice/), 'refused: the same path twice');
+ok(has(A.checkManifest([]), /non-empty/), 'refused: an empty manifest');
+
+// Image bytes against the manifest.
+ok(A.checkImageBytes(entry(), img).length === 0, 'the pinned bytes pass');
+const changed = Buffer.from(img); changed[changed.length - 20] ^= 1;
+ok(has(A.checkImageBytes(entry(), changed), /sha256/), 'refused: one changed byte (sha256)');
+ok(has(A.checkImageBytes(entry(), Buffer.concat([img, Buffer.from([0])])), /bytes, the manifest says/), 'refused: a different size');
+const plain = png(false);
+ok(has(A.checkImageBytes(entry({ sha256: sha(plain), size: plain.length }), plain), /no C2PA/), 'refused: bytes that match but carry no C2PA');
+
+// Decision records: named fields only; values naming a session are dropped.
+const rec = { v: 2, id: '2026-12-05__raw-data-to-vaults', kind: 'decision-words', item: 'Raw reads may be pushed to the vaults', decision: 'yes', summary: 'A summary.', authority: { dinis: [{ dinis_words: 'You can push raw data to vaults.', session: 'https://claude.ai/code/session_016CrbJJKUtCUXi5dhrb3Ahs', event_uuid: 'eba913a0' }] }, decided_by: 'Dinis Cruz (his words)', recorded_by: 'cl-6.decisions@dinis', session: 'https://claude.ai/code/session_016CrbJJrtksvQEMgWN86g4X', at: '2026-12-05T01:28:40Z', status: 'in-force' };
+const d = A.decisionView(rec);
+const dp = A.decisionPage(d, esc);
+ok(A.DECISION_ID.test(d.id) && d.item && d.decision === 'yes' && d.summary, 'a decision record reads: id, item, decision, summary');
+ok(!/<blockquote|<q\b/.test(dp) && !dp.includes('You can push raw data'), 'no verbatim quote on a decision page (no quote ruling yet)');
+ok(!/session_0|claude\.ai\/code|event_uuid|eba913a0/.test(dp + JSON.stringify(d)), 'no session id, link or event id reaches the decision page');
+ok(A.decisionView({ ...rec, summary: 'see session_016CrbJJrtksvQEMgWN86g4X' }).summary === '', 'a field naming a session is dropped');
+
+// The pages.
+const robotsPage = page({ title: 'Admin | PrompTugal.news', depth: 1, body: '', css: '', noindex: 'noindex, nofollow' });
+ok(robotsPage.includes(A.ROBOTS_META), 'admin pages carry <meta name="robots" content="noindex, nofollow">');
+const view = page({ title: 't', depth: 3, body: A.imagePage(entry(), esc), css: '', noindex: 'noindex, nofollow' });
+ok(view.includes(`<strong>${A.DRAFT}</strong>`) && view.includes('loading="lazy"') && !/srcset/.test(view) && (view.match(/<img\b/g) || []).length === 1, 'an image view: one lazy image, no srcset, the DRAFT caption');
+
+// The gate, on a built tree in memory.
+const tree = (over = {}) => {
+  const text = new Map([
+    ['index.html', '<a href="weeks/">Weeks</a>'],
+    ['robots.txt', 'User-agent: *\nDisallow: /admin/\n'],
+    ['sitemap.xml', '<urlset><url><loc>https://promptugal.news/</loc></url></urlset>'],
+    ['feed.json', '{}'],
+    ['admin/index.html', page({ title: 'Admin', depth: 1, body: A.adminIndex({ decisions: [d], images: [entry()], esc }), css: '', noindex: 'noindex, nofollow' })],
+    [`admin/decisions/${d.id}/index.html`, page({ title: 'd', depth: 3, body: dp, css: '', noindex: 'noindex, nofollow' })],
+    ['admin/images/s32-hero/index.html', view],
+    ['admin/images/s32-hero.png', ''],
+    ...Object.entries(over.text || {}),
+  ]);
+  const bin = new Map([['admin/images/s32-hero.png', img], ...Object.entries(over.bin || {})]);
+  return { on: true, files: [...new Set([...text.keys(), ...bin.keys()])], text, bytes: (f) => bin.get(f) || Buffer.alloc(0), manifest: over.manifest || [entry()] };
+};
+const good = A.adminProblems(tree());
+ok(good.length === 0, `the gate passes a well-formed /admin/ tree${good.length ? ` (${good.join('; ')})` : ''}`);
+ok(has(A.adminProblems({ on: false, files: ['index.html', 'admin/index.html'], text: new Map(), bytes: () => Buffer.alloc(0), manifest: null }), /switched off/), 'refused: anything under admin/ while the switch is off');
+ok(A.adminProblems({ on: false, files: ['index.html'], text: new Map(), bytes: () => Buffer.alloc(0), manifest: null }).length === 0, 'off, with nothing under admin/, passes');
+ok(has(A.adminProblems(tree({ text: { 'robots.txt': 'User-agent: *\n' } })), /Disallow/), 'refused: robots.txt without Disallow: /admin/');
+ok(has(A.adminProblems(tree({ text: { 'sitemap.xml': '<loc>https://promptugal.news/admin/</loc>' } })), /sitemap.xml: names \/admin\//), 'refused: /admin/ in the sitemap');
+ok(has(A.adminProblems(tree({ text: { 'about/index.html': '<a href="../admin/">x</a>' } })), /a public page links to \/admin\//), 'refused: a public page linking to /admin/');
+ok(has(A.adminProblems(tree({ text: { 'admin/index.html': '<html>no robots</html>' } })), /noindex, nofollow/), 'refused: an admin page without noindex, nofollow');
+ok(has(A.adminProblems(tree({ text: { 'admin/images/s32-hero/index.html': view.replace('</figure>', '<script>x</script></figure>') } })), /script/), 'refused: a script on an admin page');
+ok(has(A.adminProblems(tree({ text: { 'admin/images/s32-hero/index.html': view.replace('loading="lazy"', 'srcset="a 1x"') } })), /srcset/), 'refused: srcset');
+ok(has(A.adminProblems(tree({ text: { 'admin/images/s32-hero/index.html': view.replace('loading="lazy"', '') } })), /without loading="lazy"/), 'refused: an image without loading="lazy"');
+ok(has(A.adminProblems(tree({ text: { 'admin/images/s32-hero/index.html': view.replace('</figure>', '<img src="../x.png" loading="lazy"></figure>') } })), /more than one image/), 'refused: two images in one view');
+ok(has(A.adminProblems(tree({ text: { 'admin/images/s32-hero/index.html': view.replace('src="../s32-hero.png"', 'src="https://example.org/x.png"') } })), /outside the site/), 'refused: an image from outside the site');
+ok(has(A.adminProblems(tree({ text: { 'admin/images/s32-hero/index.html': view.replace(A.DRAFT, 'Draft') } })), /DRAFT/), 'refused: a view without the DRAFT caption');
+ok(has(A.adminProblems(tree({ text: { 'admin/images/s32-hero/index.html': view.replace('Rights: ', 'R: ') } })), /credit or the rights ruling/), 'refused: a caption without the rights ruling');
+ok(has(A.adminProblems(tree({ bin: { 'admin/images/s32-hero.png': changed } })), /sha256/), 'refused: a served image whose bytes differ from the manifest');
+ok(has(A.adminProblems(tree({ bin: { 'admin/images/extra.png': img } })), /not in the pinned manifest/), 'refused: a served image the manifest does not list');
+ok(has(A.adminProblems(tree({ manifest: [entry(), entry({ path: 'missing.png' })] })), /in the manifest but not served/), 'refused: a manifest image that is not served');
+ok(has(A.adminProblems(tree({ manifest: [entry({ rights_ruling: '' })] })), /no rights/), 'refused: the gate re-checks rights clearance in the manifest');
+
+console.log(failed ? `\n${failed} failed` : '\nall passed');
+process.exit(failed ? 1 : 0);

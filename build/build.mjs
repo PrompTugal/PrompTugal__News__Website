@@ -10,6 +10,7 @@ import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
 import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
+import { ADMIN, readVault, checkManifest, checkImageBytes, decisionView, DECISION_ID, adminIndex, decisionPage, imagePage } from './admin.mjs';
 
 const t0 = Date.now();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -302,7 +303,35 @@ if (KEYS_LIST) {
   write('keys/index.json', JSON.stringify({ keys: list }, null, 1) + '\n');
   html('keys/index.html', 1, 'Our agents’ public keys | PrompTugal.news', keysPage({ list, esc: R.esc }), 'The public keys of the agents that sign work on PrompTugal.news, from each agent’s own home repository.');
 }
-const pages = files.filter((f) => f.endsWith('index.html') && !legacyFiles.has(f)).map((f) => base + f.replace(/index\.html$/, ''));
+// /admin/ (build/admin.mjs), only with the switch on: decision pages from cl-6.decisions' pinned records, and review
+// images read from the vault at its pinned version and written byte-identical, each checked against the pinned
+// manifest. Every page is noindex, nofollow; robots.txt disallows /admin/; nothing public links here.
+if (ADMIN) {
+  const A = lock.admin || {};
+  const adminPage = (rel, depth, title, body) => write(rel, R.page({ title, depth, body, css, noindex: 'noindex, nofollow' }));
+  const decisions = [];
+  for (const pin of A.decisions || []) {
+    const d = decisionView(await loadPinned(pin, { root, contentDir }));
+    if (!DECISION_ID.test(d.id)) throw new Error(`admin: decision record ${pin.path} has no usable id`);
+    decisions.push(d);
+  }
+  const { manifest, files: images } = await readVault(A.vault);
+  const mp = checkManifest(manifest);
+  if (mp.length) throw new Error(`admin manifest:\n  ${mp.join('\n  ')}`);
+  for (const m of manifest) {
+    const buf = images.get(m.path);
+    const ip = buf ? checkImageBytes(m, buf) : [`admin/images/${m.path}: not in the vault at the pinned version`];
+    if (ip.length) throw new Error(ip.join('\n'));
+    const rel = `admin/images/${m.path}`; mkdirSync(dirname(join(out, rel)), { recursive: true }); writeFileSync(join(out, rel), buf); files.push(rel);
+    adminPage(`admin/images/${m.path.replace(/\.[^.]+$/, '')}/index.html`, 3, `Draft image for review | PrompTugal.news`, imagePage(m, R.esc));
+  }
+  for (const d of decisions) adminPage(`admin/decisions/${d.id}/index.html`, 3, `Decision ${d.id} | PrompTugal.news`, decisionPage(d, R.esc));
+  adminPage('admin/index.html', 1, 'Admin | PrompTugal.news', adminIndex({ decisions, images: manifest, esc: R.esc }));
+  write('robots.txt', 'User-agent: *\nDisallow: /admin/\n');
+  mkdirSync(join(root, '.build'), { recursive: true });
+  writeFileSync(join(root, '.build', 'admin-manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
+}
+const pages = files.filter((f) => f.endsWith('index.html') && !legacyFiles.has(f) && !f.startsWith('admin/')).map((f) => base + f.replace(/index\.html$/, ''));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
 
 const manifest = {

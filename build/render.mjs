@@ -50,7 +50,7 @@ export function page({ title, depth, body, css, desc = '', base = '', script = '
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${esc(csp({ script, base }))}">
 ${base ? `<base href="${esc(base)}">\n` : ''}<title>${esc(title)}</title>
-${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}${noindex ? '<meta name="robots" content="noindex">\n' : ''}<link rel="alternate" type="application/feed+json" href="${up}feed.json" title="PrompTugal.news">
+${desc ? `<meta name="description" content="${esc(desc)}">\n` : ''}${noindex ? `<meta name="robots" content="${noindex === true ? 'noindex' : esc(noindex)}">\n` : ''}<link rel="alternate" type="application/feed+json" href="${up}feed.json" title="PrompTugal.news">
 <style>${css}</style>
 </head>
 <body>
