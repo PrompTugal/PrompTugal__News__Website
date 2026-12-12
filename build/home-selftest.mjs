@@ -93,6 +93,13 @@ try {
   ok(/the feeds block lists .*not exactly the four ruled feeds/.test(gateOn(e.home.replace('<b><a href="feed.json">Our stories</a></b>', '<b>Our stories</b>'))), 'the gate refuses a changed feeds list');
   ok(/outbound link outside References: https:\/\/example\.org\//.test(gateOn(e.home.replace('<a class="btn" href="https://newsroom.sgit.ai/articles/where-journalists-start.html">', '<a class="btn" href="https://example.org/">'))), 'the gate refuses another outbound link on the home');
   ok(/a "From the editor" slot without a signed note/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses an unsigned "From the editor" slot');
+  // Never-charged pages (cl-6.rights 90240c9, 0e1a00a): the flag needs its line once, and refuses any meter, price, advert or sponsor.
+  const nev = '<article class="story" data-charge="never"><p class="charge">This page is free and always will be.</p></article>';
+  ok(!/never-charged|free for ever/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<h2 class="sec" id="wd-h">`))), 'a never-charged block with its line passes');
+  ok(/shows its line 0 times/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<article class="story" data-charge="never"></article><h2 class="sec" id="wd-h">'))), 'the gate refuses a never-charged page without its line');
+  ok(/says it is free for ever without the never-charged flag/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="charge">This page is free and always will be.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses the line without the flag');
+  ok(/meter, price, advert or sponsor element \(sponsor-box\)/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<div class="sponsor-box">x</div><h2 class="sec" id="wd-h">`))), 'the gate refuses a sponsor element on a never-charged page');
+  ok(/meter, advert or sponsor label/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<p>Advertisement</p><h2 class="sec" id="wd-h">`))), 'the gate refuses an advert label on a never-charged page');
   // Contact (Editor 84cd361): the footer line on every page, and no held contact line.
   ok(e.home.includes('<p class="contact">Contact: agent@riskmandate.ai</p></footer>'), 'the footer says "Contact: agent@riskmandate.ai"');
   ok(/the footer lacks "Contact: agent@riskmandate.ai"/.test(gateOn(e.home.replace('<p class="contact">Contact: agent@riskmandate.ai</p>', ''))), 'the gate refuses a footer without the contact line');

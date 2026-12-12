@@ -102,6 +102,8 @@ for (const id of m.ready) if (!text.has(`stories/${id}/index.html`)) fail.push(`
       if (m.ready.includes(a.id)) fail.push(`story ${a.id} has publish ${JSON.stringify(a.publish)} but is ready`);
       if (!m.held.some((h) => h.id === a.id)) fail.push(`story ${a.id} has publish ${JSON.stringify(a.publish)} but is not held`);
     }
+    // charge "never" (cl-6.rights 90240c9, 0e1a00a): every ready story the Editor marks never-charged carries the flag.
+    for (const a of arts) if (a.publish === true && a.charge === 'never' && !/<article class="story"[^>]*data-charge="never"/.test(text.get(`stories/${a.id}/index.html`) || '')) fail.push(`story ${a.id} has charge never but its page lacks the flag`);
     if (m.ready.length !== arts.filter((a) => a.publish === true).length) fail.push(`ready count ${m.ready.length} is not the ${arts.filter((a) => a.publish === true).length} stories with publish true`);
   } else if (sp && sp.shape === 'articles') fail.push('no kept copy of the pinned articles.json to check publish against');
 }
@@ -577,6 +579,19 @@ for (const f of htmlFiles) {
 for (const [f, t] of text) if (f.endsWith('.html') && /<footer class="foot">/.test(t) && !t.includes(`<p class="contact">Contact: ${CONTACT_EMAIL}</p></footer>`)) fail.push(`${f}: the footer lacks "Contact: ${CONTACT_EMAIL}"`);
 if (!(text.get('about/reader/index.html') || '').includes(`<h2 class="sec" id="contact">Contact</h2>\n<p>${CONTACT_EMAIL}</p>`)) fail.push('about/reader/index.html: no Contact section with the one address');
 for (const [f, t] of text) if (f.endsWith('.html') && /answered by our agents|Messages sent there are read|remove your name|There is no email address/i.test(t)) fail.push(`${f}: carries a held or outdated contact line`);
+// Never-charged pages (cl-6.rights 90240c9 and 0e1a00a): a page flagged data-charge="never" carries "This page is free and
+// always will be." exactly once, and no meter, price, paywall, advert or sponsor: no such class, id or data attribute, no
+// label saying so, no script, no iframe. The line appears nowhere else.
+for (const [f, t] of text) if (f.endsWith('.html')) {
+  const flagged = /data-charge="never"/.test(t), lines = t.split('<p class="charge">This page is free and always will be.</p>').length - 1;
+  if (!flagged && /This page is free and always will be/.test(t)) fail.push(`${f}: says it is free for ever without the never-charged flag`);
+  if (!flagged) continue;
+  if (lines !== 1) fail.push(`${f}: a never-charged page shows its line ${lines} times, not once`);
+  if (/<(script|iframe|ins)\b/i.test(t)) fail.push(`${f}: a never-charged page carries a script, iframe or ins element`);
+  for (const [, v] of t.matchAll(/\b(?:class|id|data-[a-z-]+)="([^"]*)"/g)) if (/\b(meter|metered|paywall|price|pricing|advert|ads?|sponsor|sponsored|subscribe|subscription)\b/i.test(v)) fail.push(`${f}: a never-charged page has a meter, price, advert or sponsor element (${v})`);
+  const words = t.replace(/<[^>]*>/g, ' ');
+  if (/\b(Sponsored|Advertisement|Paid partnership|Subscribe to (?:read|continue)|free articles? left|paywall)\b/i.test(words)) fail.push(`${f}: a never-charged page shows a meter, advert or sponsor label`);
+}
 // Every e-mail contact on our pages is agent@riskmandate.ai (Dinis, 01:52:05Z 12 Dec), and no other address appears:
 // a mailto must be exactly that one, and any address shown must be it, or one of our own agent ids (@PrompTugal.dinis).
 for (const [f, t] of text) if (f.endsWith('.html')) {

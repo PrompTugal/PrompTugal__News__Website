@@ -514,15 +514,18 @@ const verTrail = (s) => {
 };
 
 // The story page (design/pages/story-*.html): one 680 px reading column.
+// A never-charged page (cl-6.rights 90240c9 for IPMA, 0e1a00a for Predictions 2027): one flag and one line, the same for
+// every such page. The gate refuses any meter, price, paywall, advert or sponsor on it.
+export const NEVER_LINE = '<p class="charge">This page is free and always will be.</p>';
 export function story(s, connected, more) {
   const up = '../../';
   const refs = (s.sources || []).filter((x) => x.url);
   const note = [s.reference_period ? `<p><strong>Period</strong> ${fmtMonthShort(s.reference_period)}</p>` : '', s.method ? `<p><strong>Method</strong> ${esc(s.method)}</p>` : ''].join('');
-  return `<article class="story"${cvar(s)}>
+  return `<article class="story"${cvar(s)}${s.charge === 'never' ? ' data-charge="never"' : ''}>
 <p class="where"${cvar(s)}>${whereLinks(s, up)}</p>
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${opinionKicker(s) ? '\n<p class="meta">This is an opinion piece. It gives the author\'s view; the facts it relies on are sourced below.</p>' : ''}
-<p class="meta byline">${cardDate(s)}${s.updated_by_us ? ` · <span class="upd">Updated <time datetime="${esc(s.updated_by_us)}">${dayMonth(s.updated_by_us)}</time></span>` : ''}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}
+<p class="meta byline">${cardDate(s)}${s.updated_by_us ? ` · <span class="upd">Updated <time datetime="${esc(s.updated_by_us)}">${dayMonth(s.updated_by_us)}</time></span>` : ''}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}${s.charge === 'never' ? `\n${NEVER_LINE}` : ''}
 <div class="body">
 ${paras(s.body)}
 </div>

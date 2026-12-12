@@ -277,3 +277,5 @@ svg .n{font-weight:400;fill:var(--ink2)}
 .lic-ours{color:var(--ours);font-weight:700}
 @media(max-width:64rem){.v3stories .stories{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}.orgs-g{grid-template-columns:1fr}}
 @media(max-width:40rem){.strip.data ul{grid-template-columns:1fr 1fr;row-gap:10px}.strip .dbox:nth-child(3){border-left:0;padding-left:0}.strip .big{font-size:22px}.strip .dbox .u{display:block;margin:2px 0 0}.tiles{grid-template-columns:1fr}.join{padding:20px 16px}}
+/* a never-charged page (cl-6.rights 90240c9, 0e1a00a): its one line under the byline */
+.charge{font:600 14px/1.4 var(--sans);color:var(--ours);margin:6px 0 0}

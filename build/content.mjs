@@ -112,6 +112,8 @@ export function fromArticles(doc) {
       keys: { places: (Array.isArray(a.towns) ? a.towns : [a.town]).filter(Boolean) },
       // Editor cbdc26a (5 Dec 2026): kind ("news", "brief", "opinion"), author (opinion only), a key figure and a small
       // chart, each pointing at one of the story's own references by index. Absent is fine; present is checked below.
+      // charge (cl-6.rights 90240c9 and 0e1a00a): "never" marks a page that is free and always will be. Absent or "never" only.
+      charge: a.charge ?? null,
       kind: a.kind ?? null, author: a.author ?? null, key_figure: a.key_figure ?? null, chart: a.chart ?? null,
       // How far the story has been checked (Editor 0aa26b2, section 7 of its front-page plan): level 1 to 4 and its steps.
       verification: a.verification ?? null,
@@ -151,6 +153,7 @@ export function checkStories(doc, towns = null) {
     // this story's references that has a link, so a figure always shows where it came from.
     const KINDS = new Set(['news', 'brief', 'opinion']);
     if (s.kind != null && !KINDS.has(s.kind)) errors.push(`${where}: kind ${s.kind} is not news, brief or opinion`);
+    if (s.charge != null && s.charge !== 'never') errors.push(`${where}: charge ${JSON.stringify(s.charge)} is not "never"`);
     if (s.author != null && (s.kind !== 'opinion' || typeof s.author !== 'string' || !s.author.trim() || s.author.length > 80)) errors.push(`${where}: author is for opinion pieces only, a short name`);
     const refOk = (i) => Number.isInteger(i) && i >= 0 && i < sources.length && !!(sources[i] && sources[i].url && sources[i].name);
     const shortText = (v, n) => typeof v === 'string' && v.trim() && v.length <= n;
