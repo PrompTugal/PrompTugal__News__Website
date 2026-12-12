@@ -206,7 +206,10 @@ export function checkStories(doc, towns = null) {
       const v = s.verification, STEPS = new Set(['drafted', 'written', 'edited', 'security', 'rights', 'reviewed', 'signed', 'verified']);
       const okStep = (t) => t && STEPS.has(t.step) && shortText(t.by, 60) && (t.kind === 'agent' || t.kind === 'person') && DATE.test(t.at || '')
         && typeof t.ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:#\/-]{0,79}$/.test(t.ref) && !/session_01|claude\.ai/i.test(t.ref + ' ' + t.by)
-        && (!['written', 'reviewed', 'signed', 'verified'].includes(t.step) || t.kind === 'person');
+        && (!['written', 'reviewed', 'signed', 'verified'].includes(t.step) || t.kind === 'person')
+        // A sign-off names its repository record (cl-6.security, 12 Dec 09:34Z): a commit or record id, optionally after a
+        // repository name; never empty, a name or a free note.
+        && (t.step !== 'signed' || SIGN_REF.test(t.ref));
       if (!v || typeof v !== 'object' || ![1, 2, 3, 4].includes(v.level) || !Array.isArray(v.steps) || !v.steps.length || !v.steps.every(okStep)) errors.push(`${where}: verification needs a level 1 to 4 and well-formed steps`);
       else {
         const has = (st) => v.steps.some((t) => t.step === st);

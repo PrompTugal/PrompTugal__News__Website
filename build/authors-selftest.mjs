@@ -48,6 +48,8 @@ ok(!has(story({ verification: steps([writtenStep, signedStep]) }), /verification
 ok(has(story({ verification: steps([writtenStep]) }), /level 3 does not match its steps/), 'a written step alone does not make level 3');
 ok(has(story({ verification: steps([{ ...signedStep, kind: 'agent' }]) }), /well-formed steps/), 'signed by an agent is refused');
 ok(has(story({ verification: steps([{ ...writtenStep, kind: 'agent' }, signedStep]) }), /well-formed steps/), 'written by an agent is refused');
+ok(has(story({ verification: steps([{ ...signedStep, ref: 'Dinis' }]) }), /well-formed steps/) && has(story({ verification: steps([{ ...signedStep, ref: 'records:s37-sign-off' }]) }), /well-formed steps/), 'a signed step whose ref is not a repository record (a name, a free token) is refused in the contract');
+ok(!has(story({ verification: steps([{ ...signedStep, ref: 'Agent__Rights/74dc65b' }]) }), /verification/), 'a signed step with a repository/commit ref passes the contract');
 const offline = { name: 'Photographs', url: null, date: '2026-11-17', date_kind: 'published', date_read: '2026-12-12', rights: 'A', use: 'credited' };
 ok(!has(story({ sources: [...story({}).sources, { ...offline, note: 'Card details not shown' }] }), /no url and no plain note|date_kind/), 'a reference not online passes with a note; date_kind "published" is known');
 ok(has(story({ sources: [...story({}).sources, offline] }), /has no url and no plain note/), 'a reference with no url and no note is refused');
