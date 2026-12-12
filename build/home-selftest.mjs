@@ -52,9 +52,9 @@ try {
   const w = run('2026-12-03');
   ok(/^gate: OK/.test(w.gate), `W49 build passes the gate: ${w.gate.slice(0, 400)}`);
   ok(w.m.home_front === 'this_week' && w.m.this_week === '2026-W49', 'W49 manifest says this_week');
-  ok(/<h2 class="sec wk" id="latest"><a href="weeks\/2026-W49\/">This week so far · Week 49/.test(w.home), 'W49 heads the front "This week so far" and links the week');
-  ok(/<p class="sk">Stories this week<\/p>/.test(w.home) && /href="weeks\/2026-W49\/">The stories</.test(w.home), 'W49 card is "Stories this week" and links the week');
-  ok(!/Latest stories/.test(w.home), 'W49 never says "Latest stories"');
+  ok(/<p class="meta wkline"><a href="weeks\/2026-W49\/">This week so far · Week 49/.test(w.home), 'W49 heads the stories "This week so far" and links the week');
+  ok(/<section id="stories" class="v3stories"/.test(w.home) && /<section class="statement"/.test(w.home), 'W49: the Home v3 statement and Stories section');
+  ok(!/these are our latest stories/.test(w.home), 'W49 never says "our latest stories"');
   ok(homeProblems(w.home).length === 0, 'W49 home passes the guard');
 
   // An empty week: the front fills from the latest stories, labelled as such, with real dates.
@@ -64,35 +64,35 @@ try {
   ok(homeProblems(e.home).length === 0, 'empty-week home passes the guard');
   ok(!/No stories yet/.test(e.home), 'empty week: no "No stories yet"');
   ok(!/This week so far|Stories this week|Also this week|This week in numbers|aria-current="page">This week</.test(e.home), 'empty week: nothing called this week');
-  ok(/<h2 class="sec wk" id="latest">Latest stories · \d{1,2} [A-Z][a-z]+( to \d{1,2} [A-Z][a-z]+)?<\/h2>/.test(e.home), 'empty week: "Latest stories" with real dates');
+  ok(/<p class="meta wkline">Nothing yet in Week 24 · [^<]*; these are our latest stories, with their own dates\.<\/p>/.test(e.home), 'empty week: says plainly these are our latest stories');
   ok(/Nothing yet in Week 24 · /.test(e.home), 'empty week: says nothing yet in the week');
   ok(/<article class="hlead[ "]/.test(e.home), 'empty week: a lead story');
   ok(e.m.home_lead && e.m.ready.includes(e.m.home_lead), 'empty week: the lead is a ready story');
-  const card = /<b data-own="stories">(\d+)<\/b>/.exec(e.home);
-  const box = /<section class="box nums"[\s\S]*?<li><b>(\d+)<\/b><span>latest Portuguese stor/.exec(e.home);
-  const recent = ((/<section class="box recent"[\s\S]*?<\/ol>/.exec(e.home) || [''])[0].match(/<li>/g) || []).length;
-  ok(card && +card[1] > 0, 'empty week: the stories card is not 0');
-  ok(card && box && card[1] === box[1], 'empty week: card and numbers box agree');
-  ok(card && +card[1] === recent, 'empty week: the count is the Most recent set');
-  ok(/<p class="sk">Latest stories<\/p>/.test(e.home) && /href="#latest">The stories</.test(e.home), 'empty week: card is "Latest stories" and links them');
-  ok(/<h2 id="nm-h" class="bh">The latest in numbers<\/h2>/.test(e.home), 'empty week: numbers box is "The latest in numbers"');
-  // The front's stories are exactly the Most recent column's.
-  const links = (h) => [...h.matchAll(/href="(stories\/[^"]+)"/g)].map((x) => x[1]);
-  const frontLinks = new Set(links((/<div class="front">[\s\S]*?<aside/.exec(e.home) || [''])[0]).concat(links((/<div class="f-two">[\s\S]*?<\/div>\n<\/div>/.exec(e.home) || [''])[0])).concat(links((/<section aria-labelledby="t3-h">[\s\S]*?<\/section>/.exec(e.home) || [''])[0])));
-  const recentLinks = new Set(links((/<section class="box recent"[\s\S]*?<\/ol>/.exec(e.home) || [''])[0]));
-  ok(frontLinks.size === recentLinks.size && [...frontLinks].every((l) => recentLinks.has(l)), `empty week: the front is the Most recent set (${frontLinks.size} vs ${recentLinks.size})`);
-
-  // Explore (Editor 30b5f6a section 6): cleared rows only, and the gate refuses a held source.
-  const ex = (/<section class="explore"[\s\S]*?<\/div><\/section>/.exec(e.home) || [''])[0];
-  ok(ex && (e.home.match(/<section class="explore"/g) || []).length === 1, 'Explore is on the home once');
-  for (const id of ['base-gov-pt', 'eurostat-tourism', 'events-pt', 'ea-flood', 'ea-thames-tide', 'contracts-finder', 'carbon-intensity-london', 'youtube-replays']) ok(ex.includes(`https://data.promptugal.news/sources/${id}/`), `Explore links ${id}`);
-  ok(!/IPMA|ENISA|NVD|CISA|TfL|Open-Meteo|Tavira|Teatro|Storm Charles/.test(ex), 'Explore names nothing held');
+  // The front: the lead and the next three, all from the latest set (the newest Portuguese stories), never a held one.
+  const storyIdsIn = (h) => [...h.matchAll(/href="stories\/([a-z0-9-]+)\/"/g)].map((x) => x[1]);
+  const stIds = storyIdsIn((/<section id="stories" class="v3stories"[\s\S]*?<\/section>/.exec(e.home) || [''])[0]);
+  ok(stIds.length === 4 && new Set(stIds).size === 4 && stIds.every((id) => e.m.ready.includes(id)), `empty week: a lead and three more, all ready (${stIds.join(', ')})`);
+  ok(stIds.includes(e.m.home_lead), 'empty week: the lead is in the Stories section');
+  ok(!/<section class="how"/.test(e.home) && !/<script/.test(e.home), 'Home v3: no full "How we made this" block, no script');
+  ok((e.home.match(/<section class="explore"/g) || []).length === 1 && e.home.indexOf('<section class="explore"') > e.home.indexOf('id="orgs"'), 'Home v3: Explore once, under the feeds block');
+  ok((e.home.match(/<p class="howline"><a href="about\/#how">How we made this →<\/a><\/p>/g) || []).length === 1, 'Home v3: one "How we made this" link to /about/#how');
+  ok(/<section class="how" id="how"[ >]/.test(readFileSync(join(root, outRel, 'about', 'index.html'), 'utf8')), '/about/ carries the full "How we made this" block');
   const gateOn = (html) => { writeFileSync(join(root, outRel, 'index.html'), html); try { return execFileSync(process.execPath, [join(root, 'build', 'check.mjs')], { cwd: root, stdio: 'pipe' }).toString(); } catch (x) { return `FAIL ${x.stdout}${x.stderr}`; } };
-  ok(/Explore links https:\/\/data\.promptugal\.news\/sources\/ipma-warnings\/, not a cleared page/.test(gateOn(e.home.replace('sources/ea-flood/', 'sources/ipma-warnings/'))), 'the gate refuses an Explore link to IPMA');
-  ok(/Explore names a source not cleared: TfL/.test(gateOn(e.home.replace('London notices from Contracts Finder', 'TfL line status'))), 'the gate refuses a held name in Explore');
-  ok(/Explore is there 0 times/.test(gateOn(e.home.replace(ex, ''))), 'the gate refuses a home without Explore');
-  ok(/the home says there are no stories, with ready stories/.test(gateOn(e.home.replace('<div class="front">', '<div class="front"><p>No stories yet this week.</p>'))), 'the gate refuses "No stories yet"');
-  ok(/the data band shows 0 for stories/.test(gateOn(e.home.replace(/<b data-own="stories">\d+<\/b>/, '<b data-own="stories">0</b>'))), 'the gate refuses a 0 stories card');
+  ok(/the home says there are no stories, with ready stories/.test(gateOn(e.home.replace('<div class="stories">', '<div class="stories"><p>No stories yet this week.</p>'))), 'the gate refuses "No stories yet"');
+  ok(/the home has no lead story/.test(gateOn(e.home.replace(/<article class="hlead[\s\S]*?<\/article>/, ''))), 'the gate refuses a home without a lead');
+  // Home v3's own rules (Dinis 01:52:05Z; words Editor 3d13ceb; rights 01:27Z).
+  ok(e.home.includes('<a class="btn solid" href="mailto:agent@riskmandate.ai">Get in touch: agent@riskmandate.ai</a>'), 'Join us: get in touch at agent@riskmandate.ai');
+  ok(/a mailto other than agent@riskmandate.ai/.test(gateOn(e.home.replace('mailto:agent@riskmandate.ai', 'mailto:someone@example.org'))), 'the gate refuses another mailto');
+  ok(/shows an e-mail address other than agent@riskmandate.ai: someone@example\.org/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">What we do</h2>', '<h2 class="sec" id="wd-h">What we do</h2><p>someone@example.org</p>'))), 'the gate refuses another address shown');
+  ok(/Home v3 lacks the passed words/.test(gateOn(e.home.replace('like a songwriter', 'like a poet'))), 'the gate refuses changed words');
+  ok(/says "partner"/.test(gateOn(e.home.replace('Get in touch: agent@riskmandate.ai', 'Get in touch, partner: agent@riskmandate.ai'))), 'the gate refuses "partner"');
+  ok(/belongs on \/about\/ since Home v3/.test(gateOn(e.home.replace('<p class="howline">', '<section class="how"></section><p class="howline">'))), 'the gate refuses the full block back on the home');
+  ok(/go together/.test(gateOn(e.home.replace(/<p class="howline">[\s\S]*?<\/p>/, ''))), 'the gate refuses the block on /about/ without the home link');
+  ok(/says "download"/.test(gateOn(e.home.replace('contract facts with links to Portal BASE', 'contract facts to download'))), 'the gate refuses "download"');
+  ok(/the feeds block names IPMA, which is held/.test(gateOn(e.home.replace('<ul class="feeds" aria-label="Feeds">', '<ul class="feeds" aria-label="Feeds"><li>IPMA warnings</li>'))), 'the gate refuses a held source in the feeds block');
+  ok(/the feeds block lists .*not exactly the four ruled feeds/.test(gateOn(e.home.replace('<b><a href="feed.json">Our stories</a></b>', '<b>Our stories</b>'))), 'the gate refuses a changed feeds list');
+  ok(/outbound link outside References: https:\/\/example\.org\//.test(gateOn(e.home.replace('<a class="btn" href="https://newsroom.sgit.ai/articles/where-journalists-start.html">', '<a class="btn" href="https://example.org/">'))), 'the gate refuses another outbound link on the home');
+  ok(/a "From the editor" slot without a signed note/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses an unsigned "From the editor" slot');
 
   // Stale data (Security 07b2767): the empty-week build (14 Jun 2027) is months after the 11 Dec reads, so it warns,
   // labels the band and shows the data's date in the masthead; a build on 12 Dec is current.
@@ -106,13 +106,13 @@ try {
   ok(e.home.includes('<p class="lic"><a class="chip other" rel="license noopener" href="https://dados.gov.pt/pt/datasets/66d72d488ca4b7cb2de28712/">Public domain · IMPIC, via dados.gov.pt</a></p>'), 'chips: Portal BASE links its dados.gov.pt dataset page');
   ok(e.home.includes('<p class="lic"><a class="chip other" rel="license noopener" href="https://ec.europa.eu/eurostat/en/help/copyright-notice">Eurostat · reuse authorised, source acknowledged</a></p>'), 'chips: Eurostat reuse authorised, linking its copyright notice (rights eb74836)');
   ok(!/Eurostat, CC BY|CC BY 4.0 · Eurostat/.test(e.home), 'Eurostat data are never labelled CC BY');
-  ok(/Eurostat data labelled CC BY/.test(gateOn(e.home.replace('Source: Eurostat, reuse authorised with the source acknowledged', 'Eurostat, CC BY 4.0'))), 'the gate refuses CC BY on the Eurostat Explore row');
+  ok(/Eurostat data labelled CC BY/.test(gateOn(e.home.replace('Source: Eurostat (tour_occ_nin2)', 'Source: Eurostat (tour_occ_nin2), CC BY 4.0'))), 'the gate refuses CC BY on the Eurostat cell');
   ok(e.home.includes('<p class="lic"><a class="chip facts" rel="noopener" href="https://www.cm-lagos.pt/municipio/eventos">Facts only, in our words · the source</a></p>'), 'chips: Lagos facts only, linked to the agenda');
-  ok((e.home.match(/<a class="chip ours" rel="license noopener" href="https:\/\/creativecommons.org\/licenses\/by\/4.0\/">CC BY 4.0 · ours<\/a>/g) || []).length === 2, 'chips: our two own counts are CC BY 4.0 · ours');
-  ok((e.home.match(/<p class="lic">/g) || []).length === 5 && !/<li class="dbox wx">[^]*?<p class="lic">[^]*?<\/li>/.test(e.home.match(/<li class="dbox wx">[\s\S]*?<\/li>/)[0]), 'chips: five, none on the weather card');
+  ok(!/<a class="chip ours"/.test(e.home), 'chips: Home v3 shows no own-count cards, so no ours chip');
+  ok((e.home.match(/<p class="lic">/g) || []).length === 3 && !/<li class="dbox wx">[^]*?<p class="lic">[^]*?<\/li>/.test(e.home.match(/<li class="dbox wx">[\s\S]*?<\/li>/)[0]), 'chips: three, none on the weather card');
   ok(/the lagos card's licence chip is not exactly/.test(gateOn(e.home.replace('href="https://www.cm-lagos.pt/municipio/eventos"', 'href="https://example.com/"'))), 'the gate refuses a chip linking elsewhere');
   ok(/the nights card's licence chip is not exactly/.test(gateOn(e.home.replace('<p class="lic"><a class="chip other" rel="license noopener" href="https://ec.europa.eu/eurostat/en/help/copyright-notice">Eurostat · reuse authorised, source acknowledged</a></p>', ''))), 'the gate refuses a missing chip');
-  ok(/a licence chip on a card with no value/.test(gateOn(e.home.replace('<p class="sk">Across Portugal</p>', '<p class="sk">Across Portugal</p><p class="lic"><a class="chip ours" rel="license noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 · ours</a></p>'))), 'the gate refuses a chip on the weather card');
+  ok(/a licence chip on a card with no value/.test(gateOn(e.home.replace('<p class="sk">Weather</p>', '<p class="sk">Weather</p><p class="lic"><a class="chip ours" rel="license noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 · ours</a></p>'))), 'the gate refuses a chip on the weather card');
   // Corrections and Eurostat site-wide (Editor b7655a4; cl-6.rights eb74836): s33 carries its dated correction, and the
   // gate refuses Eurostat data labelled CC BY on any page, a correction line excepted.
   const s33p = join(root, outRel, 'stories', 's33', 'index.html'), s33 = readFileSync(s33p, 'utf8');

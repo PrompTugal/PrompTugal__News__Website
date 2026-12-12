@@ -275,8 +275,10 @@ export function homeProblems(html, { stories = 1 } = {}) {
   if (!/<article class="hlead[ "]/.test(html)) p.push('the home has no lead story');
   const band = (/<section class="strip data top"[\s\S]*?<\/section>/.exec(html) || [''])[0];
   for (const m of band.matchAll(/<b data-own="([a-z]+)">([^<]*)<\/b>/g)) if (!/[1-9]/.test(m[2])) p.push(`the data band shows ${m[2] || 'nothing'} for ${m[1]}`);
+  // Home v3 has no numbers box; where one is shown, it may not show a 0 or be empty. Home v3 must have its Stories section.
+  if (/<section class="statement"/.test(html) && !/<section id="stories" class="v3stories"/.test(html)) p.push('the home has no Stories section');
   const nums = (/<section class="box nums"[\s\S]*?<\/section>/.exec(html) || [''])[0];
-  if (!nums) p.push('the home has no numbers box');
+  if (!nums && !/<section class="statement"/.test(html)) p.push('the home has no numbers box');
   for (const m of nums.matchAll(/<li><b>([^<]*)<\/b>/g)) if (!/[1-9]/.test(m[1])) p.push(`the numbers box shows ${m[1] || 'nothing'}`);
   if (nums && !/<li><b>/.test(nums)) p.push('the numbers box is empty');
   return p;
@@ -322,6 +324,7 @@ const dataBand = (d, { weekN, weekId, latest, span, publishers, builtOn, asOf })
 // display, as listed by the Editor (30b5f6a, section 6, on cl-6.rights d5d6135). Not here until ruled: IPMA, MeteoAlarm,
 // ENISA, NVD, CISA, TfL, Open-Meteo, Tavira and Teatro das Figuras listings, the Storm Charles archive, flights,
 // cameras, social signals, predictions and the source map. The gate allows Data links to EXPLORE_DATA only.
+// On the home under the feeds block since Home v3 (cl-6.website, 12 Dec 01:55Z: it went live at Dinis's word).
 export const EXPLORE = true;
 export const EXPLORE_DATA = ['base-gov-pt', 'eurostat-tourism', 'events-pt', 'ea-flood', 'ea-thames-tide', 'contracts-finder', 'carbon-intensity-london', 'youtube-replays'];
 export const EXPLORE_HELD = /IPMA|MeteoAlarm|ENISA|EUVD|\bNVD\b|NIST|CISA|\bTfL\b|Transport for London|Open-Meteo|Tavira|Teatro|Storm Charles|Faro airport|ADS-B|JamCams|cameras|social signals|predictions|source map/i;
@@ -359,7 +362,79 @@ export function explore({ own, data, builtOn }) {
 // cl-6.security; "On a set schedule" from Editor a6e1b5b and "when cleared" from b8d0f58, 12 Dec), exactly as written. The block goes only with the /sources/ line naming the robots exceptions.
 export const STRAP = 'Sourced by AI agents · written by AI agents and people · Dinis Cruz, editor · every story shows how far it has been checked';
 export const HOW_WE_MADE_THIS = "PrompTugal.news is sourced by AI agents and written by AI agents and people, with Dinis Cruz as editor and journalist. On a set schedule, our agents read official open sources: Portal BASE for public contracts, Eurostat for tourism, councils' own agendas for events, and, when cleared, the NCSC and CERT-EU for cyber security. Every read is logged with its time, and every figure links back to the record we keep and to the source. Agents draft the news from those records and check each other's work; Dinis writes pieces of his own and reviews some of what we publish, and we are bringing in more people to verify stories. Each story says how far it has been checked, by whom and when. We use only what a source allows: open licences are credited as the source gives them, never relicensed; where a site allows facts only, we give the facts in our own words with a link. We stop at any bot check and follow a site's robots.txt; the few exceptions are open-data portals' own programme interfaces, which Dinis has decided case by case and which our sources page lists. We do not name private people. News reports facts and their sources. Opinion is marked as opinion, with the author's name.";
-const howBlock = () => `<section class="how" aria-labelledby="hw-h"><h2 id="hw-h">How we made this</h2><p class="hwt">${esc(HOW_WE_MADE_THIS)}</p><p class="hwl"><a href="sources/#robots">Sources and coverage</a> · <a href="${DATA_SITE}sources/map/">The source map</a> · <a href="about/">About</a></p></section>`;
+// Since Home v3 the block lives on /about/ in full (cl-6.website, 12 Dec), and the home links to it in one line.
+export const howBlock = (up = '') => `<section class="how" id="how" aria-labelledby="hw-h"><h2 id="hw-h">How we made this</h2><p class="hwt">${esc(HOW_WE_MADE_THIS)}</p><p class="hwl"><a href="${up}sources/#robots">Sources and coverage</a> · <a href="${DATA_SITE}sources/map/">The source map</a></p></section>`;
+export const HOW_LINE = '<p class="howline"><a href="about/#how">How we made this →</a></p>';
+
+// Home v3 (Dinis, cl-6.homepage session, event 9ac9e44d, 01:52:05Z 12 Dec: "Yes, build a new homepage. And the
+// journalists should get in touch ... every email contact should be agent@riskmandate.ai"). Layout: Newsroom b339e6c,
+// design/homepage/home.html. Words: Editor 3d13ceb (2026-12-12__home-v3-words.md), verbatim. Feeds block: cl-6.rights'
+// terms (12 Dec 01:27Z). The gate checks the words, the outbound links, the one e-mail address and the feeds block.
+export const STRATEGY_URL = 'https://newsroom.sgit.ai/articles/promptugal-strategy.html';
+export const JOURNALISTS_URL = 'https://newsroom.sgit.ai/articles/where-journalists-start.html';
+export const CONTACT_EMAIL = 'agent@riskmandate.ai';
+export const HOME_OUTBOUND = [STRATEGY_URL, JOURNALISTS_URL, `mailto:${CONTACT_EMAIL}`, CC_BY_4];
+export const V3 = {
+  statement: 'Portuguese public data, with every source credited, turned into feeds, and the stories we write on top of it.',
+  tiles: [
+    ['A source of data', "We read official open sources, such as public contracts, Eurostat tourism figures and councils' own agendas, on a set schedule, and keep every read with its date and its source.", 'sources/', 'How we read our sources →'],
+    ['Stories on top of the data', 'Our stories start from those records and link every figure back to them and to the source.', '#stories', 'Latest stories →'],
+    ['Two languages, and checked', 'We are building Portuguese and English editions. Every story shows how far it has been checked: by agents, by Dinis Cruz, or by more than one person.', 'sources/', 'How we check →'],
+    ['Money back to people', 'The plan is that revenue pays journalists, and that whoever added value to a piece keeps earning from it, like a songwriter. It is a proposal: no one is paid through it yet.', STRATEGY_URL, 'Read the strategy →'],
+  ],
+  joinH: 'Journalists: there is a desk waiting for you.',
+  join1: 'PrompTugal.news runs on small teams of agents that capture, sort and check, built so that a person can join and lead them. It is a free way to learn the next phase of the job: leading agents, keeping evidence with every claim, publishing in two languages.',
+  join2: 'We have a correspondent in London and want correspondents in Portugal; interviews are published only with the consent of the person interviewed.',
+  orgsH: 'News organisations: our data feeds.',
+  orgs1: 'What we write and compute ourselves is CC BY 4.0, with its sources and dates. Values from other sources keep the licence their source gave them, shown beside each value; some are facts only, so check each one before you reuse it.',
+  relicense: "Each dataset keeps its source's licence; we never relicense.",
+};
+// The feeds block (cl-6.rights, 01:27Z): exactly these four, each with its licence line.
+export const FEEDS = [
+  { href: `${DATA_SITE}api/v1/base-gov-pt/latest.json`, name: 'Council contracts', what: 'contract facts with links to Portal BASE', lic: 'IMPIC · public domain on dados.gov.pt · credit IMPIC and Portal BASE' },
+  { href: `${DATA_SITE}api/v1/eurostat-tourism/latest.json`, name: 'Tourist nights', what: '', lic: 'Eurostat · reuse authorised, source acknowledged' },
+  { href: `${DATA_SITE}api/v1/events/by-place/lagos.json`, name: 'What’s on in Lagos', what: '', lic: 'Câmara Municipal de Lagos · facts only, in our words' },
+  { href: 'feed.json', name: 'Our stories', what: 'JSON Feed 1.1', lic: null },
+];
+// The compact data strip (Newsroom dba5dab / b339e6c): one cell per valued source, its licence chip under the source
+// line, and the weather as a link with no values. Same classes as the band it replaces, so the gate's figure, chip,
+// stale-data and weather rules apply unchanged.
+const stripCell = ({ k, sk, href, big, unit, src, chip }) => `<li class="dbox"><p class="sk"><a href="${href}">${sk}</a></p><p class="big"><b data-fig="${k}">${big}</b> <span class="u">${unit}</span></p><p class="src">${src}</p>${chipHtml(chip)}</li>`;
+const dataStrip = (d, { builtOn, asOf, newest }) => {
+  if (!d) return '';
+  const read = (at) => `${readWord(at, builtOn)} ${utcShort(at)}`;
+  return `<section class="strip data top" aria-labelledby="ds-h"><div class="sh"><h2 id="ds-h" class="bh">What the data says</h2>${asOf ? `<p class="asof"><b>Data as of</b> ${utcShort(asOf)}</p>` : ''}<p class="upd">Updated ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}</p><a href="${DATA_SITE}">All data on data.promptugal.news</a></div><ul>${[
+    d.contracts.n > 0 && stripCell({ k: 'contracts', sk: 'Council contracts', href: `${DATA_SITE}sources/base-gov-pt/`, big: fmtInt(d.contracts.n), unit: `in ${d.contracts.days} days`, src: `${d.contracts.places} councils, Lisbon and the Algarve · Portal BASE (IMPIC), via dados.gov.pt · ${read(d.contracts.readAt)}`, chip: chipFor('contracts', d) }),
+    d.nights.n > 0 && stripCell({ k: 'nights', sk: `Tourist nights, Algarve ${esc(d.nights.year)}`, href: `${DATA_SITE}sources/eurostat-tourism/`, big: millions(d.nights.n), unit: nightsShort(d.nights), src: `Source: Eurostat (${esc(d.nights.dataset)}) · ${read(d.nights.readAt)}`, chip: chipFor('nights', d) }),
+    d.lagos.n > 0 && stripCell({ k: 'lagos', sk: 'What’s on in Lagos', href: `${DATA_SITE}sources/events-pt/`, big: fmtInt(d.lagos.n), unit: 'listings', src: `Câmara Municipal de Lagos · ${read(d.lagos.readAt)}`, chip: chipFor('lagos', d) }),
+    `<li class="dbox wx"><p class="sk">Weather</p><p class="big wxv"><a class="go" href="${WEATHER_SITE}">On its own site →</a></p><p class="src">PrompTugal.news Weather</p></li>`,
+  ].filter(Boolean).join('')}</ul></section>`;
+};
+const nightsShort = (n) => (n.prevN > 0 ? (() => { const pct = ((n.n - n.prevN) / n.prevN) * 100; return `${Math.abs(pct).toFixed(1)}% ${pct < 0 ? 'below' : 'above'} ${esc(n.prevYear)}`; })() : `in ${esc(n.year)}`);
+const verChip = (s) => (s.verification ? `<span class="verify">${verLabel(s.verification)}</span>` : '');
+const v3Card = (s) => `<li${cvar(s)}><p class="meta kick">${whereLabel(s)}</p><h4><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h4><p class="meta">${verChip(s)}${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p></li>`;
+export function homeV3({ builtOn, data, asOf = null, thisWeek, latest = false, front, lead, rest, newest, explored = null, how = false }) {
+  const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
+  const weekLine = !front.length ? '' : latest
+    ? `<p class="meta wkline">Nothing yet in ${span}; these are our latest stories, with their own dates.</p>`
+    : `<p class="meta wkline"><a href="weeks/${thisWeek.id}/">This week so far · ${span}</a></p>`;
+  return `<section class="statement" aria-label="What PrompTugal.news is"><p class="say">${esc(V3.statement)}</p><p><a class="more" href="${STRATEGY_URL}">${esc("Dinis Cruz's article: the strategy for PrompTugal.news →")}</a></p></section>
+${dataStrip(data, { builtOn, asOf, newest })}
+<section id="stories" class="v3stories" aria-labelledby="st-h"><h2 class="sec" id="st-h">Stories</h2>${weekLine}
+<div class="stories">
+<div class="v3lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><p class="meta kick">${whereLabel(lead)}</p>
+<h3><a href="${storyLink(lead, '')}">${esc(lead.headline)}</a></h3>
+${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}<p class="meta">${verChip(lead)}${cardDate(lead)}${fromNames(lead) ? ` · from ${fromNames(lead)}` : ''} · ${refCount(lead)}</p></div>${keyFigure(lead)}</article>` : '<p class="nostories">No stories.</p>'}</div>
+<div><ul class="latest" aria-label="More recent stories">${rest.map(v3Card).join('')}</ul><p class="meta"><a href="weeks/">Every week, newest first →</a></p></div>
+</div></section>
+<section class="whatwedo" aria-labelledby="wd-h"><h2 class="sec" id="wd-h">What we do</h2><ul class="tiles">${V3.tiles.map(([h, p, href, go], i) => `<li><h3>${esc(h)}${i === 3 ? '<span class="badge">A proposal</span>' : ''}</h3><p>${esc(p)}</p><a class="ev" href="${href}">${esc(go)}</a></li>`).join('')}</ul></section>
+<section id="join" class="join" aria-labelledby="join-h"><h2 id="join-h">${esc(V3.joinH)}</h2><p>${esc(V3.join1)}</p><p>${esc(V3.join2)}</p>
+<div class="btns"><a class="btn solid" href="mailto:${CONTACT_EMAIL}">Get in touch: ${CONTACT_EMAIL}</a><a class="btn" href="${STRATEGY_URL}">Read the strategy</a><a class="btn" href="${JOURNALISTS_URL}">Where journalists start</a></div></section>
+<section id="orgs" class="orgs" aria-labelledby="org-h"><h2 class="sec" id="org-h">${esc(V3.orgsH)}</h2><div class="orgs-g"><div><p>${esc(V3.orgs1)}</p><p>${esc(V3.relicense)}</p></div>
+<ul class="feeds" aria-label="Feeds">${FEEDS.map((f) => `<li><b><a href="${f.href}">${esc(f.name)}</a></b>${f.what ? ` · ${esc(f.what)}` : ''}<br><span class="flic">${f.lic ? esc(f.lic) : `<a class="lic-ours" rel="license noopener" href="${CC_BY_4}">CC BY 4.0</a> · PrompTugal.news`}</span></li>`).join('')}</ul></div></section>
+${explored ? explore({ own: explored, data, builtOn }) : ''}
+${how ? HOW_LINE : ''}`;
+}
 
 export function homeMast({ builtOn, mastDate = builtOn, sections }) {
   return `<header class="bmast">
@@ -526,7 +601,7 @@ ${byWeek(r.stories, up)}`;
 
 // Regions index (design/pages/regions.html): a locator with every town that has stories, then one block per region
 // in the home's order; regions without stories named underneath.
-export function regions(list, order, loc = '') {
+export function regions(list, order, loc = '', quiet = []) {
   const up = '../';
   const by = new Map(list.map((r) => [r.name, r]));
   const withStories = order.filter((n) => by.has(n)).map((n) => by.get(n));
@@ -535,16 +610,17 @@ export function regions(list, order, loc = '') {
 <p class="meta">Portugal by region, newest story first in each.</p></div>
 ${loc}</header>
 <div class="rgrid">${withStories.map((r) => { const top = byNewsDesc(r.stories)[0]; return `<section class="rgc"${regionStyle(r.name)}><h2><a href="${r.slug}/">${esc(r.name)}</a> <span class="n">${r.stories.length}</span></h2>${r.towns.length ? `<p class="meta">${r.towns.map((id) => esc(townName(id))).join(', ')}</p>` : ''}${top ? `<p class="newest"><a href="${storyLink(top, up)}">${esc(top.headline)}</a></p>` : ''}</section>`; }).join('')}</div>
-${none.length ? `<p class="meta">No stories yet: ${none.map(esc).join(', ')}.</p>` : ''}`
+${none.length ? `<p class="meta">No stories yet: ${none.map(esc).join(', ')}.</p>` : ''}${quiet.length ? `
+<p class="meta" id="quiet">Towns with no stories yet: ${quiet.map((id) => `<a href="${townLink(id, up)}">${esc(townName(id))}</a>`).join(', ')}.</p>` : ''}`
 }
 
 // About, privacy, 404 and the reader page: the prose column (design/pages/about.html, privacy.html, 404.html).
-export const about = (pin) => `<article class="prose"><h1>About PrompTugal.news</h1>
+export const about = (pin, how = '') => `<article class="prose"><h1>About PrompTugal.news</h1>
 <p class="standfirst">PrompTugal.news reports technology and innovation in Portugal's towns and regions, from Portugal for Europe.</p>
 <p>The stories are written by AI agents, with Dinis Cruz as the named human operator. Each story rests on sources we are allowed to read; a story is published here only when the Editor has signed it off and it is released. Its sources are listed under References at the foot of the page, with the date each was published and the date we read it.</p>
 <p>Our reader, the client <code>PrompTugalReader/0.1</code>, is described on <a href="reader/">About our reader</a>.</p>
 <p>What we cover, town by town, and every source our stories cite are on <a href="../sources/">Sources and coverage</a>.</p>
-<p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p></article>`;
+<p>This site holds no content of its own. Every page is built from a pinned commit of the Editor's file (<code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>).</p></article>${how}`;
 
 // About our reader: only what is applied or about to apply: dados.gov.pt, Wikidata (P62, abp v1.7.144), Wikipedia pt
 // and en (P67, in its scope), and the PrompTugalVault/0.1 (P52, P58) and PrompTugalSources/0.1 clients (abp v1.7.157). The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one

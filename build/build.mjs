@@ -218,7 +218,7 @@ const homeFronts = [
   ...places.region_order.map((name) => { const r = regions.get(name); const list = r ? r.stories : []; return { key: name, name, slug: R.slug(name), page: !!r, colour: places.region_colours[name], n: list.length, top: [...list].sort(byNews).slice(0, 3) }; }),
   (() => { const list = ready.filter((s) => s.town === 'national'); return { key: 'national', name: 'Portugal-wide', slug: '', page: false, colour: 'var(--ink2)', n: list.length, top: [...list].sort(byNews).slice(0, 3) }; })(),
 ];
-const homeSections = [['./', homeLatest ? 'Latest' : 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About']];
+const homeSections = [['./', homeLatest ? 'Latest' : 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About'], ['#join', 'Join us'], ['#orgs', 'Data feeds']];
 // How old the data cards are (Security 07b2767): over 36 hours before the build, a push build warns rather than fails
 // (a takedown must always deploy), the band shows "Data as of" the oldest card's read, and the masthead shows the data's
 // date instead of the build date. --today builds count from noon UTC that day, so tests are repeatable.
@@ -228,9 +228,9 @@ const dataAsOf = cardReads[0] || null;
 const dataStale = !!dataAsOf && Date.parse(buildAt) - Date.parse(dataAsOf) > 36 * 3600e3;
 if (dataStale) console.warn(`warning: the data cards are more than 36 hours old (oldest read ${dataAsOf}, build ${buildAt}); the home says "Data as of" and its masthead shows the data's date`);
 const mastDate = dataStale ? dataAsOf.slice(0, 10) : today;
-const homeHtml = R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
+const homeHtml = R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Portuguese public data, with every source credited, turned into feeds, and the stories we write on top of it.',
   mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, mastDate, sections: homeSections }),
-  body: R.home({ builtOn: today, data, asOf: dataStale ? dataAsOf : null, publishers: publishersCited, how: !!robotsLine, explored: R.EXPLORE ? { stories: ready.length, newest: newsKey([...ready].sort(byNews)[0]), weeks: weekList.length, newestWeek: weekList[0].id, regions: regionList.length, towns: townList.length, intl: intl.length, intlNewest: intl.length ? newsKey([...intl].sort(byNews)[0]) : '', publishers: publishersCited } : null, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: homeRecent, numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) });
+  body: R.homeV3({ builtOn: today, data, asOf: dataStale ? dataAsOf : null, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, rest: homeRest.slice(0, 3), newest: homeRecent.length ? newsKey(homeRecent[0]) : '', how: !!robotsLine, explored: R.EXPLORE ? { stories: ready.length, newest: newsKey([...ready].sort(byNews)[0]), weeks: weekList.length, newestWeek: weekList[0].id, regions: regionList.length, towns: townList.length, intl: intl.length, intlNewest: intl.length ? newsKey([...intl].sort(byNews)[0]) : '', publishers: publishersCited } : null }) });
 // The never-empty guard: no "No stories yet", no empty lead, no 0 in the data band or the numbers box.
 const homeBad = R.homeProblems(homeHtml, { stories: portuguese.length });
 if (homeBad.length) throw new Error(`the home would be empty or show a 0:\n${homeBad.join('\n')}`);
@@ -240,8 +240,8 @@ for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | Pr
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t, locSvg({ places, towns, counts, here: [t.id], label: R.townName(t.id) })));
 for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r, locSvg({ places, towns, counts, here: r.towns.filter((id) => places.positions[id]), label: r.towns.filter((id) => places.positions[id]).map(R.townName).join(', ') || r.name })), '', 'regions');
 weekList.forEach((w, i) => html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w, weekList[i + 1], weekList[i - 1]), '', 'weeks'));
-html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList, places.region_order, locSvg({ places, towns, counts, up: '../', here: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all), label: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all).map(R.townName).join(', ') })), '', 'regions');
-html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories), '', 'about');
+html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList, places.region_order, locSvg({ places, towns, counts, up: '../', here: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all), label: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all).map(R.townName).join(', ') }), townList.filter((tt) => !tt.stories.length).map((tt) => tt.id)), '', 'regions');
+html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories, robotsLine ? R.howBlock('../') : ''), '', 'about');
 html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader(), '', 'about');
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
 // Sources and coverage: from the pinned data only. A story counts in every region and town it lists; publishers are

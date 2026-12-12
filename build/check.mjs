@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
-import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta } from './render.mjs';
+import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
 import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
 import { ADMIN, adminProblems } from './admin.mjs';
 
@@ -137,7 +137,8 @@ for (const f of htmlFiles) {
   const scripts = [...t.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   const scriptTags = (t.match(/<script\b/gi) || []).length;
   if (f === 'index.html') {
-    const ok = scriptTags === 1 && scripts.length === 1 && scripts[0][1].trim() === '' && createHash('sha256').update(scripts[0][2], 'utf8').digest('hex') === SHOWREEL_SCRIPT_SHA256
+    // Home v3 has no script; the showreel handler, if it comes back, is the only one allowed.
+    const ok = scriptTags === 0 || scriptTags === 1 && scripts.length === 1 && scripts[0][1].trim() === '' && createHash('sha256').update(scripts[0][2], 'utf8').digest('hex') === SHOWREEL_SCRIPT_SHA256
       && [...scripts[0][2].matchAll(/https?:\/\/[^'"\s]+/g)].every((x) => x[0] === SHOWREEL_FRAME);
     if (!ok) fail.push(`${f}: the only script allowed is the showreel tap handler (sha256 ${SHOWREEL_SCRIPT_SHA256.slice(0, 12)}...)`);
   } else if (scriptTags) fail.push(`${f} has a script`);
@@ -165,6 +166,7 @@ for (const f of htmlFiles) {
   for (const [, h] of outside.matchAll(/<a\b[^>]*?\bhref="([^"]*)"/gi)) {
     const href = h.replace(/&amp;/g, '&');
     if (f === 'index.html' && href === SHOWREEL_LINK) continue;
+    if (f === 'index.html' && HOME_OUTBOUND.includes(href)) continue; // Home v3: the strategy, Where journalists start, the one address, our CC BY deed
     if (f === 'about/reader/index.html' && href === READER_LINK) continue;
     if (f === 'sources/index.html' && href === DATA_SOURCE_MAP) continue;
     // The key list links each entry to its home's repository, pinned commit and directory, and to nothing else.
@@ -319,7 +321,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     if (hrefs.length !== 1 || target(f, hrefs[0]) !== 'index.html') fail.push(`${f}: links ${hrefs.join(', ') || 'nothing'}, not only the home`);
     for (const [, h] of t.replace(SITES_BAR, '').matchAll(/\bhref="([^"]*)"/gi)) if (isExternal(h)) fail.push(`${f}: an outbound link ${h}`);
   }
-  for (const [f, t] of text) if (!f.startsWith('articles/') && /articles\//.test(t)) fail.push(`${f}: names articles/, which no page, listing, sitemap or feed may`);
+  for (const [f, t] of text) if (!f.startsWith('articles/') && /articles\//.test(t.split(STRATEGY_URL).join('').split(JOURNALISTS_URL).join(''))) fail.push(`${f}: names articles/, which no page, listing, sitemap or feed may`);
 }
 
 // Home v2, option A Broadsheet (Dinis 5 Dec 2026; design/home/v4/ at a843e04). The home has the wordmark masthead
@@ -355,8 +357,12 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   const HOW_OK = "PrompTugal.news is sourced by AI agents and written by AI agents and people, with Dinis Cruz as editor and journalist. On a set schedule, our agents read official open sources: Portal BASE for public contracts, Eurostat for tourism, councils' own agendas for events, and, when cleared, the NCSC and CERT-EU for cyber security. Every read is logged with its time, and every figure links back to the record we keep and to the source. Agents draft the news from those records and check each other's work; Dinis writes pieces of his own and reviews some of what we publish, and we are bringing in more people to verify stories. Each story says how far it has been checked, by whom and when. We use only what a source allows: open licences are credited as the source gives them, never relicensed; where a site allows facts only, we give the facts in our own words with a link. We stop at any bot check and follow a site's robots.txt; the few exceptions are open-data portals' own programme interfaces, which Dinis has decided case by case and which our sources page lists. We do not name private people. News reports facts and their sources. Opinion is marked as opinion, with the author's name.";
   for (const [f, h] of text) if (f.endsWith('.html') && /Written by AI agents, every story signed and sourced/i.test(h)) fail.push(`${f}: carries the old strap`);
   for (const [, st] of t.matchAll(/<p class="strap">([^<]*)<\/p>/g)) if (st !== escH(STRAP_OK)) fail.push(`index.html: the strap is not the passed wording: ${st.slice(0, 60)}`);
-  for (const [f, h] of text) if (f !== 'index.html' && f.endsWith('.html') && />\s*How we made this\s*</i.test(h)) fail.push(`${f}: "How we made this" belongs on the home only`);
-  const how = (/<section class="how"[\s\S]*?<\/section>/.exec(t) || [''])[0];
+  // Since Home v3 the block lives on /about/ in full and the home links to it in one line (cl-6.website, 12 Dec).
+  const aboutT = text.get('about/index.html') || '';
+  for (const [f, h] of text) if (f !== 'index.html' && f !== 'about/index.html' && f.endsWith('.html') && />\s*How we made this\s*</i.test(h)) fail.push(`${f}: "How we made this" belongs on /about/ and the home's link only`);
+  if (/<section class="how"/.test(t)) fail.push('index.html: the full "How we made this" block belongs on /about/ since Home v3');
+  if (/<section class="how"/.test(aboutT) !== t.includes('<p class="howline"><a href="about/#how">How we made this →</a></p>')) fail.push('index.html: the "How we made this" link and the block on /about/ go together');
+  const how = (/<section class="how"[\s\S]*?<\/section>/.exec(aboutT) || [''])[0];
   if (how) {
     const body = (/<p class="hwt">([\s\S]*?)<\/p>/.exec(how) || ['', ''])[1];
     if (body !== escH(HOW_OK)) fail.push('index.html: "How we made this" is not the passed wording');
@@ -364,7 +370,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     const swr = m.pins.sources_we_read, file = swr && join(root, '.build', 'content', `${swr.sha256}.json`);
     const line = file && existsSync(file) ? ((JSON.parse(readFileSync(file, 'utf8')).reader_text || {}).robots_exceptions || '') : '';
     if (!line || (src.split(`<p class="meta" id="robots">${escH(line)}</p>`).length - 1) !== 1) fail.push('index.html: "How we made this" without the robots line, exactly once, on /sources/');
-  } else if (/>\s*How we made this\s*</i.test(t)) fail.push('index.html: "How we made this" outside its block');
+  } else if (/>\s*How we made this\s*</i.test(aboutT)) fail.push('about/index.html: "How we made this" outside its block');
 }
 
 // Key figures and charts (Editor cbdc26a): read from the kept pinned bytes, not the build. Every published story's
@@ -460,8 +466,11 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     // Eurostat's data are never labelled CC BY 4.0 (cl-6.rights, Agent__Rights eb74836), on its card or in Explore.
     for (const c of [...cards, ...(home.match(/<li><a href="https:\/\/data\.promptugal\.news\/sources\/eurostat-tourism\/">[\s\S]*?<\/li>/g) || [])]) if (/Eurostat|data-fig="nights"/.test(c) && /CC BY/.test(c)) fail.push('index.html: Eurostat data labelled CC BY');
     // Six cards, less any data card whose pinned figure is 0 (Security 502b426: left out, never a build failure).
+    // One card per non-zero data figure, the weather card, and our own counts where the band shows them (Home v3 does not).
     const zero = Object.values(dataWant).filter((v) => !/[1-9]/.test(v)).length;
-    if ((band.match(/<li class="dbox/g) || []).length !== 6 - zero) fail.push(`index.html: the data band does not have ${6 - zero} cards`);
+    const ownCards = (band.match(/<b data-own="/g) || []).length;
+    const wantCards = Object.keys(dataWant).length - zero + 1 + ownCards;
+    if ((band.match(/<li class="dbox/g) || []).length !== wantCards) fail.push(`index.html: the data band does not have ${wantCards} cards`);
     for (const [k, v] of Object.entries(dataWant)) if (/[1-9]/.test(v) !== new RegExp(`<b data-fig="${k}">`).test(band)) fail.push(`index.html: the ${k} card is ${/[1-9]/.test(v) ? 'missing' : 'shown with a 0'}`);
   }
   for (const [wx] of band.matchAll(/<li class="dbox wx">[\s\S]*?<\/li>/g)) {
@@ -493,7 +502,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   if (!stale && asof) fail.push('index.html: a "Data as of" label on current data');
   if (!stale && mast !== m.today) fail.push(`index.html: the masthead shows ${mast}, not the build date ${m.today}`);
   if (m.home_front === 'latest' && /This week so far|Stories this week|Also this week|This week in numbers|aria-current="page">This week</.test(home)) fail.push('index.html: the front shows the latest stories but calls them this week');
-  if (m.home_front === 'latest' && !/<h2 class="sec wk" id="latest">Latest stories · /.test(home)) fail.push('index.html: the front shows the latest stories without saying so');
+  if (m.home_front === 'latest' && !/<h2 class="sec wk" id="latest">Latest stories · /.test(home) && !/<p class="meta wkline">Nothing yet in Week \d+ · [^<]*; these are our latest stories, with their own dates\.<\/p>/.test(home)) fail.push('index.html: the front shows the latest stories without saying so');
   if (m.home_front === 'this_week' && /Latest stories · /.test(home)) fail.push('index.html: the front has this week\'s stories but says latest');
   if (!['latest', 'this_week', 'none'].includes(m.home_front)) fail.push(`manifest: home_front is ${m.home_front}`);
   // Explore: cleared rows only (Editor 30b5f6a section 6; cl-6.website 12 Dec 00:22Z). Data links go only to the
@@ -511,6 +520,31 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     if ((x.match(/<li>/g) || []).length < 5) fail.push('index.html: Explore has fewer than five rows');
   }
   for (const k of Object.keys(own)) if (k !== 'stories' && k !== 'publishers') fail.push(`index.html: an own count ${k} the gate does not know`);
+  // Home v3 (Dinis, 01:52:05Z 12 Dec; Newsroom b339e6c; words Editor 3d13ceb; rights' terms 01:27Z).
+  if (/<section class="statement"/.test(home)) {
+    const sec = (id) => (new RegExp(`<section id="${id}"[\\s\\S]*?<\\/section>`).exec(home) || [''])[0];
+    const join = sec('join'), orgs = sec('orgs');
+    // The Editor's words, exactly.
+    for (const s of [V3.statement, V3.joinH, V3.join1, V3.join2, V3.orgsH, V3.orgs1, V3.relicense, ...V3.tiles.flatMap((x) => [x[0], x[1], x[3]])]) if (!home.includes(escH(s))) fail.push(`index.html: Home v3 lacks the passed words "${s.slice(0, 50)}..."`);
+    // The strategy is Dinis Cruz's article (rights), linked as such.
+    if (!home.includes(`<a class="more" href="${STRATEGY_URL}">Dinis Cruz&#39;s article: the strategy for PrompTugal.news →</a>`)) fail.push('index.html: the strategy link is not described as Dinis Cruz\'s article');
+    // Join us: the one address, by mailto.
+    if (!join.includes(`<a class="btn solid" href="mailto:${CONTACT_EMAIL}">`)) fail.push(`index.html: Join us does not link mailto:${CONTACT_EMAIL}`);
+    // Feeds: exactly these four, in order, each with its licence line, and the never-relicense line.
+    const fhrefs = [...((/<ul class="feeds"[\s\S]*?<\/ul>/.exec(orgs) || [''])[0]).matchAll(/<b><a href="([^"]*)">/g)].map(([, h]) => h);
+    if (JSON.stringify(fhrefs) !== JSON.stringify(FEEDS.map((x) => x.href))) fail.push(`index.html: the feeds block lists ${fhrefs.join(', ') || 'nothing'}, not exactly the four ruled feeds`);
+    for (const x of FEEDS) if (x.lic && !orgs.includes(`<span class="flic">${escH(x.lic)}</span>`)) fail.push(`index.html: the ${x.name} feed lacks its licence line`);
+    if (!orgs.includes(`<a class="lic-ours" rel="license noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>`)) fail.push('index.html: our stories feed lacks its CC BY 4.0 line');
+    if (!orgs.includes(escH(V3.relicense))) fail.push('index.html: the feeds block lacks "each dataset keeps its source\'s licence; we never relicense"');
+    // Words rights refuses on the home, and the held names in the feeds block.
+    const words = home.replace(/<[^>]*>/g, ' ');
+    for (const re of [/\bpartners?\b/i, /licensed to you/i, /free to reuse/i, /download/i]) if (re.test(words)) fail.push(`index.html: says "${re.exec(words)[0]}", which rights refuses on the home`);
+    const ow = orgs.replace(/<[^>]*>/g, ' ');
+    const HELD_FEEDS = /IPMA|weather feed|MeteoAlarm|Open-Meteo|\bTfL\b|Tavira|Teatro|CISA|\bNVD\b|GitHub Advisory|policiajudiciaria|CNCS/i;
+    if (HELD_FEEDS.test(ow)) fail.push(`index.html: the feeds block names ${HELD_FEEDS.exec(ow)[0]}, which is held`);
+    // "From the editor" shows only a note Dinis has signed; there is no such field yet, so the slot is absent.
+    if (/From the editor/i.test(words)) fail.push('index.html: a "From the editor" slot without a signed note');
+  }
 }
 
 // Story pages (cl-6.dev's validate() rules, carried over): References each with a link and both dates; no link in
@@ -537,6 +571,12 @@ for (const id of m.ready) {
 for (const f of htmlFiles) {
   const visible = text.get(f).replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
   if (/\b(null|undefined|NaN)\b|\[object Object\]/.test(visible)) fail.push(`${f}: shows an empty value (null, undefined, NaN or an object)`);
+}
+// Every e-mail contact on our pages is agent@riskmandate.ai (Dinis, 01:52:05Z 12 Dec), and no other address appears:
+// a mailto must be exactly that one, and any address shown must be it, or one of our own agent ids (@PrompTugal.dinis).
+for (const [f, t] of text) if (f.endsWith('.html')) {
+  for (const [, h] of t.matchAll(/href="(mailto:[^"]*)"/gi)) if (h !== `mailto:${CONTACT_EMAIL}`) fail.push(`${f}: a mailto other than ${CONTACT_EMAIL}: ${h}`);
+  for (const [a] of t.replace(/<[^>]*>/g, ' ').matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) if (a !== CONTACT_EMAIL && !/@PrompTugal\.dinis$/.test(a)) fail.push(`${f}: shows an e-mail address other than ${CONTACT_EMAIL}: ${a}`);
 }
 // The same for the feed, which readers' apps show: no item field or tag may be null, empty or "undefined".
 if (text.has('feed.json')) {
