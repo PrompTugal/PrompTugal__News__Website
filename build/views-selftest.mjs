@@ -78,6 +78,7 @@ const tree = (about, obs) => new Map([['index.html', '<p>home</p>'], ['about/ind
 ok(V.viewsProblems({ on: false, files: files.slice(0, 2), text: tree('<p>about</p>') }).length === 0, 'off: nothing built and no link passes');
 ok(has(V.viewsProblems({ on: false, files, text: tree('<p>about</p>', page) }), /switch is off but observability\/index.html was built/), 'off: a built page is refused');
 ok(has(V.viewsProblems({ on: false, files: files.slice(0, 2), text: tree('<a href="../observability/">x</a>') }), /links \/observability\/ while the switch is off/), 'off: a link to it is refused');
+ok(V.viewsProblems({ on: false, files: [...files.slice(0, 2), 'observability/earlier-edition/index.html'], text: tree('<a href="../observability/earlier-edition/">x</a>') }).length === 0, 'off: the earlier edition\'s own folder and its link are not this switch\'s (build/earlier.mjs)');
 const kept = { doc: good, key: keyDoc };
 ok(V.viewsProblems({ on: true, files, text: tree('<a href="../observability/">x</a>', page), kept, wantFp: fp }).length === 0, 'on: the page, the kept file and key pass');
 ok(has(V.viewsProblems({ on: true, files: files.slice(0, 2), text: tree('x'), kept, wantFp: fp }), /observability\/index.html is missing/), 'on: a missing page is refused');

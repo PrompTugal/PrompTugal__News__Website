@@ -49,5 +49,188 @@
     "path": "notes/2026-12-12-chatgpt-design-prompt.md",
     "sha256": "2f924aa8d951091f961e95c09ed5661c828984d0b1d3c75a9a30505b3d4ab422",
     "passed": "cl-6.security, in its review of the commit that sets this pin (the ChatGPT design prompt Dinis asked for, 02:50:09Z, shown on /admin/design-prompt/)"
+  },
+  "earlier": [
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-06.json",
+      "sha256": "66d5e608c52de9bf94f17a36f4b25c660e5feeea4ad7fa76c594cd26fae19bf8"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-07.json",
+      "sha256": "baf1eb2ba5a79b7ceeb7fd49a2a7beceebaab6e8abbff3d3aac0893ceee958a2"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-08.json",
+      "sha256": "120e467ac0c4cd9cce4bd8bb0ad900bc023568e02d4347482d23638104c6c742"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-09.json",
+      "sha256": "0c5fbd50612f7390b3b9d588818f491639bf55d2d8d4e8348f58cd7ac46b38e5"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-10.json",
+      "sha256": "044eeb831103e5b46fe11994d3de1e3cc38c5f7d5c1954d03ded6f4db0e1fc0c"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-11.json",
+      "sha256": "013cdde1e358d8b90733424c00d1a3e22e03198b718ff063a3221a9d6798c047"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-12.json",
+      "sha256": "5dd30a46c3b0cc83ca9a7b67e85805d47eb77c26e208bc1255d055fc7ce8a75f"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-13.json",
+      "sha256": "69271513d6b402fb5b87d5bba794e1c3bae9028e699673810c3a58a2f264ba54"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-14.json",
+      "sha256": "f8671c5a3192c4426e43018990dddb90c3124019460617e9da1a6ddd9f7ba9ad"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-15.json",
+      "sha256": "8b17607bd3de674c9d69dbb3a0f22dfad31aa56a638d4d8b1a472c567af92a99"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-16.json",
+      "sha256": "966a942f9ca04aff2e749c3bc5d5d4aebe0c3caa9e96ac21d9d5200e981b4a53"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-17.json",
+      "sha256": "b3f1ca359d1cfdd2467344587954281680aef7c753e22e711abd8c97ebf12dc3"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-18.json",
+      "sha256": "5eae0f38dcf047fbdcbf7b6f38ef94a5c5d97aca0efd3b4f3617e6c97d92fbd5"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-19.json",
+      "sha256": "ba353af50f9f7f74b62183bb585528edd9ccee5c443e8c9a9995adcccbeb2675"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-20.json",
+      "sha256": "1713b21cb010399f472beb92d33b279316d4a95190a6d1d76926dc2daaecd6ec"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-21.json",
+      "sha256": "c6172a8ba466899c200765f29c91906caf649c87dbf2ae39ecdf37cec5d9fc94"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-22.json",
+      "sha256": "996481fab7279fc72c2bbe631b856130e50694c5cc60129afaa6c0326527fc64"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-23.json",
+      "sha256": "3fb9baac7f4431cb289198de6b69692f854f16e42ae9bbc2d180b0bead9d37fb"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-24.json",
+      "sha256": "f0255b34e47d122d37485821b491fef9623664b28ce73d557bd7a0a46f1213c8"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-25.json",
+      "sha256": "aece5eed6a9bca5d120f8d575b40f405ef17e67b728dd07b409a2973122d9c54"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-26.json",
+      "sha256": "8bcede2911232bb5ce9ea1465b386dd43ae5be1bc4cf2051d9df7be8a67c5cda"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-27.json",
+      "sha256": "89668569c78df4537f5753671ba61f2228e7f77196612c824664fd5f408ebbc6"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-28.json",
+      "sha256": "fc3e503af25245dffc15b140b799d7047fbbad437bb1ce3d9cb5c3295e6d5ecf"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-29.json",
+      "sha256": "d2b772939105db315e10bcc839c3f9a7fce6e7f6e2080c5e2d59288bba234480"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-11-30.json",
+      "sha256": "2b9cc744b78926631dbd86c07611727a7cdaf7f46167dcec25dd040dcdab1270"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-12-01.json",
+      "sha256": "94106ed0a924520f9563a39f44270dbbbc1eace502d5a88bddb449c84be2e98a"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-12-02.json",
+      "sha256": "bd3b07404ed9db1e3ce27a28a72850dd157688b3e82524bec46c5896403782ed"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-12-03.json",
+      "sha256": "c82622e56f6388de3e5d20f33724b39ab14d077a99c4d9625a55944b8453dec4"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-12-04.json",
+      "sha256": "f8f356a5197819f29e327b3246bfaae1084af083377ca74f623cb91760a9bbb8"
+    }
+  ],
+  "earlier_key": {
+    "repo": "PrompTugal/PrompTugal__Agent__Observability",
+    "commit": "ff2c5c5aef22811914b5e5206617e78cb453f754",
+    "path": "site/keys/cl-6.observability.json",
+    "sha256": "b81b684bb006ffe3908142b0574d0d569acd8db64d085ea6a1731d02e6f5204e",
+    "fingerprint": "sha256:ddef1697ba70aaf8"
   }
 }

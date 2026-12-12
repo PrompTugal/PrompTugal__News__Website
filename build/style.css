@@ -284,3 +284,5 @@ svg .n{font-weight:400;fill:var(--ink2)}
 .betanote{font:14px/1.45 var(--sans);color:var(--ink2);margin:8px 0 0}
 /* /admin/design-prompt/: the prompt in a read-only box, to select and copy (no script) */
 .prompt{display:block;width:100%;min-height:24em;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel);border:1px solid var(--hair);border-radius:4px;padding:10px;resize:vertical}
+/* The earlier edition's days on /about/: each date stays on one line. */
+.obsdays a{white-space:nowrap}

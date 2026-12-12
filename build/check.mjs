@@ -16,6 +16,7 @@ import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHt
 import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
 import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
+import { EARLIER, earlierProblems } from './earlier.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The licence chips allowed on the home (designer fcccfbd, part 2), rebuilt here from the pinned bytes: each data card
@@ -75,7 +76,8 @@ for (const r of m.reads || []) {
   if (!HEX64.test(r.passed_sha256 || '') || r.sha256 !== r.passed_sha256) fail.push(`content read ${r.path} at ${String(r.commit).slice(0, 7)} is not the sha256 security passed`);
   const keyPin = KEYS_LIST && Array.isArray(m.pins.keys) && m.pins.keys.some((h) => h.repo === r.repo && h.commit === r.commit && (h.files || []).some((f) => f.path === r.path));
   const adminPin = ADMIN && m.pins.admin && Array.isArray(m.pins.admin.decisions) && m.pins.admin.decisions.some((p) => p.repo === r.repo && p.commit === r.commit && p.path === r.path);
-  if (!keyPin && !adminPin && !Object.values(m.pins).some((p) => p && p.repo === r.repo && p.commit === r.commit && p.path === r.path)) fail.push(`content read ${r.path} is not in content.lock.json`);
+  const earlierPin = EARLIER && Array.isArray(m.pins.earlier) && m.pins.earlier.some((p) => p.repo === r.repo && p.commit === r.commit && p.path === r.path);
+  if (!keyPin && !adminPin && !earlierPin && !Object.values(m.pins).some((p) => p && p.repo === r.repo && p.commit === r.commit && p.path === r.path)) fail.push(`content read ${r.path} is not in content.lock.json`);
 }
 
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
@@ -724,6 +726,18 @@ try { JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not J
     kept = { doc: rd(vp), key: rd(kp) };
   }
   for (const p of viewsProblems({ on: VIEWS, files: all, text, kept, wantFp: kp && kp.fingerprint })) fail.push(p);
+}
+
+// /observability/earlier-edition/ (build/earlier.mjs): off, nothing there and no link to it; on, every kept file and the key
+// verify again and the pages show the files' figures, with no old address, location, time-zone name or consent word.
+{
+  let kept = null;
+  const ep = m.pins.earlier, kp = m.pins.earlier_key;
+  if (EARLIER && Array.isArray(ep) && kp) {
+    const rd = (p) => { try { return JSON.parse(readFileSync(join(root, '.build', 'content', `${p.sha256}.json`), 'utf8')); } catch { return null; } };
+    kept = { docs: ep.map(rd), key: rd(kp) };
+  }
+  for (const p of earlierProblems({ on: EARLIER, files: all, text, kept, wantFp: kp && kp.fingerprint })) fail.push(p);
 }
 
 if (fail.length) { console.error(`gate: FAIL (${fail.length})\n  ` + [...new Set(fail)].join('\n  ')); process.exit(1); }

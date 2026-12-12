@@ -11,6 +11,7 @@ import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './
 import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
 import { VIEWS, checkViews, viewsPage, sitePaths, viewsDay } from './views.mjs';
+import { EARLIER, EARLIER_DIR, EARLIER_HEADING, earlierFileProblems, earlierIndex, earlierDay, earlierDayLinks } from './earlier.mjs';
 import { DESIGN_PROMPT, PROMPT_PAGE, promptText, promptPage } from './admin.mjs';
 import { ADMIN, readVault, checkManifest, checkImageBytes, decisionView, DECISION_ID, adminIndex, decisionPage, imagePage } from './admin.mjs';
 
@@ -250,7 +251,10 @@ html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList,
 // /observability/ (build/views.mjs), only with the switch on: linked from /about/; the page itself is built last, once
 // every page of this edition is written, so only those are listed by name.
 const viewsLink = VIEWS ? '<p class="obsline"><a href="../observability/">Page views by day →</a></p>' : '';
-html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories, (robotsLine ? R.howBlock('../') : '') + viewsLink), '', 'about');
+// The earlier edition's counts (build/earlier.mjs), only with their own switch on, linked from /about/ by their heading.
+// Each day is linked here too, by its date alone, so every day page is two clicks from the home.
+const earlierLink = EARLIER ? `<p class="obsline"><a href="../${EARLIER_DIR}">${R.esc(EARLIER_HEADING)} →</a></p>\n${earlierDayLinks(`../${EARLIER_DIR}`)}` : '';
+html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories, (robotsLine ? R.howBlock('../') : '') + viewsLink + earlierLink), '', 'about');
 html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader(), '', 'about');
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
 // Sources and coverage: from the pinned data only. A story counts in every region and town it lists; publishers are
@@ -374,6 +378,18 @@ if (VIEWS) {
   const vbad = checkViews(vdoc, vkey, kp.fingerprint);
   if (vbad.length) throw new Error(`views:\n  ${vbad.join('\n  ')}`);
   html('observability/index.html', 1, `Page views, ${viewsDay(vdoc.day)} | PrompTugal.news`, viewsPage(vdoc, vp, R.esc, sitePaths(files.filter((f) => !legacyFiles.has(f)))), '', 'about');
+}
+// /observability/earlier-edition/: the earlier edition's 29 signed daily files, each verified here and again by the gate.
+if (EARLIER) {
+  const ep = lock.earlier, kp = lock.earlier_key;
+  if (!Array.isArray(ep) || !kp || !/^sha256:[0-9a-f]{16}$/.test(kp.fingerprint || '')) throw new Error('earlier: content.lock.json needs earlier (one pin per day) and earlier_key (with its fingerprint)');
+  const ekey = await loadPinned(kp, { root, contentDir });
+  const edocs = [];
+  for (const p of ep) edocs.push(await loadPinned(p, { root, contentDir }));
+  const ebad = earlierFileProblems(edocs, ekey, kp.fingerprint);
+  if (ebad.length) throw new Error(`earlier:\n  ${ebad.join('\n  ')}`);
+  html(`${EARLIER_DIR}index.html`, 2, `${EARLIER_HEADING} | PrompTugal.news`, earlierIndex(edocs, R.esc), '', 'about');
+  edocs.forEach((d, i) => html(`${EARLIER_DIR}${d.day}/index.html`, 3, `Earlier edition, ${viewsDay(d.day)} | PrompTugal.news`, earlierDay(d, ep[i], R.esc), '', 'about'));
 }
 const pages = files.filter((f) => f.endsWith('index.html') && !legacyFiles.has(f) && !f.startsWith('admin/')).map((f) => base + f.replace(/index\.html$/, ''));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);

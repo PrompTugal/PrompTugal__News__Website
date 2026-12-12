@@ -12,6 +12,8 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 
 export const VIEWS = false;
 export const VIEWS_DIR = 'observability/';
+export const NEVER_SHOWN = [[/\bsid\b|\b[0-9a-f]{8}\b/, 'a tab id'], [/\b[a-z]{2,3}-[A-Z]{2}\b/, 'a browser language'], [/\b(?:phone|tablet|desktop)\b/i, 'a screen size class'], [/\bvia=/, 'a link tag']];
+export const TZ_NAME = /\b(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\/[A-Za-z_]+/;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$/;
@@ -124,10 +126,11 @@ ${table(v.by_referrer_host, 'host', 'Site', `No site reached ${fmt(doc.min_count
 // again, and the readers figure on the page is the file's views.total.
 export function viewsProblems({ on, files, text, kept, wantFp }) {
   const out = [];
-  const here = files.filter((f) => f.startsWith(VIEWS_DIR));
+  // The earlier edition's counts have their own folder and switch (build/earlier.mjs).
+  const here = files.filter((f) => f.startsWith(VIEWS_DIR) && !f.startsWith(`${VIEWS_DIR}earlier-edition/`));
   if (!on) {
     if (here.length) out.push(`views: the switch is off but ${here[0]} was built`);
-    for (const [f, t] of text) if (/href="(?:\.\.\/)*observability\//.test(t)) out.push(`${f}: links /observability/ while the switch is off`);
+    for (const [f, t] of text) if (/href="(?:\.\.\/)*observability\/(?!earlier-edition\/)/.test(t)) out.push(`${f}: links /observability/ while the switch is off`);
     return out;
   }
   const page = text.get(`${VIEWS_DIR}index.html`);
