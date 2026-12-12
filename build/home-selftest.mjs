@@ -100,6 +100,10 @@ try {
   ok(/says it is free for ever without the never-charged flag/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="charge">This page is free and always will be.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses the line without the flag');
   ok(/meter, price, advert or sponsor element \(sponsor-box\)/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<div class="sponsor-box">x</div><h2 class="sec" id="wd-h">`))), 'the gate refuses a sponsor element on a never-charged page');
   ok(/meter, advert or sponsor label/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<p>Advertisement</p><h2 class="sec" id="wd-h">`))), 'the gate refuses an advert label on a never-charged page');
+  // Beta (the Editor, 12 Dec): the tag and line only where a ready record says beta: true; none is, at this pin.
+  ok(!e.home.includes('<span class="beta">Beta</span>'), 'no Beta tag while no ready story is beta');
+  ok(/a Beta tag or line with no ready beta story/.test(gateOn(e.home.replace('<p class="meta kick">', '<p class="meta kick"><span class="beta">Beta</span>'))), 'the gate refuses a Beta tag no record asks for');
+  ok(/a Beta tag or line with no ready beta story/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="betanote">Write to us.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses a beta line no record carries');
   // Contact (Editor 84cd361): the footer line on every page, and no held contact line.
   ok(e.home.includes('<p class="contact">Contact: agent@riskmandate.ai</p></footer>'), 'the footer says "Contact: agent@riskmandate.ai"');
   ok(/the footer lacks "Contact: agent@riskmandate.ai"/.test(gateOn(e.home.replace('<p class="contact">Contact: agent@riskmandate.ai</p>', ''))), 'the gate refuses a footer without the contact line');

@@ -114,6 +114,9 @@ export function fromArticles(doc) {
       // chart, each pointing at one of the story's own references by index. Absent is fine; present is checked below.
       // charge (cl-6.rights 90240c9 and 0e1a00a): "never" marks a page that is free and always will be. Absent or "never" only.
       charge: a.charge ?? null,
+      // beta (the Editor, 12 Dec, via cl-6.website): a "Beta" tag after the kicker, and the record's own beta_note, if any,
+      // as one line under the standfirst. The site never writes that line itself.
+      beta: a.beta ?? null, beta_note: a.beta_note ?? null,
       kind: a.kind ?? null, author: a.author ?? null, key_figure: a.key_figure ?? null, chart: a.chart ?? null,
       // How far the story has been checked (Editor 0aa26b2, section 7 of its front-page plan): level 1 to 4 and its steps.
       verification: a.verification ?? null,
@@ -153,6 +156,8 @@ export function checkStories(doc, towns = null) {
     // this story's references that has a link, so a figure always shows where it came from.
     const KINDS = new Set(['news', 'brief', 'opinion']);
     if (s.kind != null && !KINDS.has(s.kind)) errors.push(`${where}: kind ${s.kind} is not news, brief or opinion`);
+    if (s.beta != null && typeof s.beta !== 'boolean') errors.push(`${where}: beta is not true or false`);
+    if (s.beta_note != null && (s.beta !== true || typeof s.beta_note !== 'string' || !s.beta_note.trim() || s.beta_note.length > 400 || /[<>]|https?:\/\//.test(s.beta_note))) errors.push(`${where}: beta_note is plain text up to 400 characters, no markup or links, on a beta story only`);
     if (s.charge != null && s.charge !== 'never') errors.push(`${where}: charge ${JSON.stringify(s.charge)} is not "never"`);
     if (s.author != null && (s.kind !== 'opinion' || typeof s.author !== 'string' || !s.author.trim() || s.author.length > 80)) errors.push(`${where}: author is for opinion pieces only, a short name`);
     const refOk = (i) => Number.isInteger(i) && i >= 0 && i < sources.length && !!(sources[i] && sources[i].url && sources[i].name);

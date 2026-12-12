@@ -105,6 +105,16 @@ for (const id of m.ready) if (!text.has(`stories/${id}/index.html`)) fail.push(`
     }
     // charge "never" (cl-6.rights 90240c9, 0e1a00a): every ready story the Editor marks never-charged carries the flag.
     for (const a of arts) if (a.publish === true && a.charge === 'never' && !/<article class="story"[^>]*data-charge="never"/.test(text.get(`stories/${a.id}/index.html`) || '')) fail.push(`story ${a.id} has charge never but its page lacks the flag`);
+    // beta (the Editor, 12 Dec): a ready story's page carries the Beta tag exactly when its record says beta: true, and its
+    // beta line is the record's beta_note, escaped, or absent. No page shows the tag when no ready story is beta.
+    for (const a of arts) if (a.publish === true) {
+      const pg = text.get(`stories/${a.id}/index.html`) || '';
+      if (pg.includes('<span class="beta">Beta</span>') !== (a.beta === true)) fail.push(`story ${a.id}: the Beta tag does not follow its record (beta ${JSON.stringify(a.beta)})`);
+      const line = (/<p class="betanote">([^<]*)<\/p>/.exec(pg) || [])[1];
+      const want = a.beta === true && typeof a.beta_note === 'string' && a.beta_note.trim() ? escH(a.beta_note) : undefined;
+      if (line !== want) fail.push(`story ${a.id}: the beta line is not the record's beta_note`);
+    }
+    if (!arts.some((a) => a.publish === true && a.beta === true)) for (const [f, t] of text) if (t.includes('<span class="beta">Beta</span>') || t.includes('<p class="betanote">')) fail.push(`${f}: a Beta tag or line with no ready beta story`);
     if (m.ready.length !== arts.filter((a) => a.publish === true).length) fail.push(`ready count ${m.ready.length} is not the ${arts.filter((a) => a.publish === true).length} stories with publish true`);
   } else if (sp && sp.shape === 'articles') fail.push('no kept copy of the pinned articles.json to check publish against');
 }

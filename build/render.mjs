@@ -114,6 +114,9 @@ const cvar = (s) => (colourOf(s) ? ` style="--c:${colourOf(s)}"` : '');
 // "Region · Town"; a story over several regions, or a regional one, is labelled by its regions; national is Portugal.
 // An opinion piece (Editor c2bcdd0, section 7) carries "Opinion · <author>" in place of its place, everywhere.
 const opinionKicker = (s) => (s.kind === 'opinion' && s.author ? `Opinion · ${esc(s.author)}` : '');
+// The Editor's beta tag (12 Dec): after the kicker, on a story the record marks beta: true.
+export const BETA_TAG = '<span class="beta">Beta</span>';
+const betaTag = (s) => (s.beta === true ? ` ${BETA_TAG}` : '');
 export const whereLabel = (s) => {
   if (opinionKicker(s)) return opinionKicker(s);
   const regs = s.regions || [s.region];
@@ -143,7 +146,7 @@ const refCount = (s) => { const n = (s.sources || []).filter((x) => x.url).lengt
 
 export function storyCard(s, up, { lead = false } = {}) {
   const h = lead ? 'h2' : 'h3';
-  return `<article class="${lead ? 'lead' : 'card'}"${cvar(s)}><span class="where">${whereLabel(s)}</span>
+  return `<article class="${lead ? 'lead' : 'card'}"${cvar(s)}><span class="where">${whereLabel(s)}</span>${betaTag(s)}
 <${h}><a href="${storyLink(s, up)}">${esc(s.headline)}</a></${h}>
 ${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}<p class="meta">${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p></article>`;
 }
@@ -413,7 +416,7 @@ const dataStrip = (d, { builtOn, asOf, newest }) => {
 };
 const nightsShort = (n) => (n.prevN > 0 ? (() => { const pct = ((n.n - n.prevN) / n.prevN) * 100; return `${Math.abs(pct).toFixed(1)}% ${pct < 0 ? 'below' : 'above'} ${esc(n.prevYear)}`; })() : `in ${esc(n.year)}`);
 const verChip = (s) => (s.verification ? `<span class="verify">${verLabel(s.verification)}</span>` : '');
-const v3Card = (s) => `<li${cvar(s)}><p class="meta kick">${whereLabel(s)}</p><h4><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h4><p class="meta">${verChip(s)}${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p></li>`;
+const v3Card = (s) => `<li${cvar(s)}><p class="meta kick">${whereLabel(s)}${betaTag(s)}</p><h4><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h4><p class="meta">${verChip(s)}${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p></li>`;
 export function homeV3({ builtOn, data, asOf = null, thisWeek, latest = false, front, lead, rest, newest, explored = null, how = false }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
   const weekLine = !front.length ? '' : latest
@@ -423,7 +426,7 @@ export function homeV3({ builtOn, data, asOf = null, thisWeek, latest = false, f
 ${dataStrip(data, { builtOn, asOf, newest })}
 <section id="stories" class="v3stories" aria-labelledby="st-h"><h2 class="sec" id="st-h">Stories</h2>${weekLine}
 <div class="stories">
-<div class="v3lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><p class="meta kick">${whereLabel(lead)}</p>
+<div class="v3lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><p class="meta kick">${whereLabel(lead)}${betaTag(lead)}</p>
 <h3><a href="${storyLink(lead, '')}">${esc(lead.headline)}</a></h3>
 ${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}<p class="meta">${verChip(lead)}${cardDate(lead)}${fromNames(lead) ? ` · from ${fromNames(lead)}` : ''} · ${refCount(lead)}</p></div>${keyFigure(lead)}</article>` : '<p class="nostories">No stories.</p>'}</div>
 <div><ul class="latest" aria-label="More recent stories">${rest.map(v3Card).join('')}</ul><p class="meta"><a href="weeks/">Every week, newest first →</a></p></div>
@@ -522,9 +525,9 @@ export function story(s, connected, more) {
   const refs = (s.sources || []).filter((x) => x.url);
   const note = [s.reference_period ? `<p><strong>Period</strong> ${fmtMonthShort(s.reference_period)}</p>` : '', s.method ? `<p><strong>Method</strong> ${esc(s.method)}</p>` : ''].join('');
   return `<article class="story"${cvar(s)}${s.charge === 'never' ? ' data-charge="never"' : ''}>
-<p class="where"${cvar(s)}>${whereLinks(s, up)}</p>
+<p class="where"${cvar(s)}>${whereLinks(s, up)}</p>${betaTag(s)}
 <h1>${esc(s.headline)}</h1>
-${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${opinionKicker(s) ? '\n<p class="meta">This is an opinion piece. It gives the author\'s view; the facts it relies on are sourced below.</p>' : ''}
+${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${s.beta === true && s.beta_note ? `\n<p class="betanote">${esc(s.beta_note)}</p>` : ''}${opinionKicker(s) ? '\n<p class="meta">This is an opinion piece. It gives the author\'s view; the facts it relies on are sourced below.</p>' : ''}
 <p class="meta byline">${cardDate(s)}${s.updated_by_us ? ` · <span class="upd">Updated <time datetime="${esc(s.updated_by_us)}">${dayMonth(s.updated_by_us)}</time></span>` : ''}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}${s.charge === 'never' ? `\n${NEVER_LINE}` : ''}
 <div class="body">
 ${paras(s.body)}

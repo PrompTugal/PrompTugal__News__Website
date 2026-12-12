@@ -279,3 +279,6 @@ svg .n{font-weight:400;fill:var(--ink2)}
 @media(max-width:40rem){.strip.data ul{grid-template-columns:1fr 1fr;row-gap:10px}.strip .dbox:nth-child(3){border-left:0;padding-left:0}.strip .big{font-size:22px}.strip .dbox .u{display:block;margin:2px 0 0}.tiles{grid-template-columns:1fr}.join{padding:20px 16px}}
 /* a never-charged page (cl-6.rights 90240c9, 0e1a00a): its one line under the byline */
 .charge{font:600 14px/1.4 var(--sans);color:var(--ours);margin:6px 0 0}
+/* the Editor's beta tag after the kicker, and the record's beta line under the standfirst (12 Dec) */
+.beta{display:inline-block;font:700 10.5px/1.6 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);border:1px solid var(--ink2);border-radius:3px;padding:0 5px;margin-left:6px;vertical-align:1px}
+.betanote{font:14px/1.45 var(--sans);color:var(--ink2);margin:8px 0 0}
