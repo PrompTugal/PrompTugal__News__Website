@@ -59,11 +59,14 @@ ok(has(bad((d) => { d.min_count = 4; d.views.by_referrer_host[0].views = 9; }), 
 const pin = { repo: 'PrompTugal/PrompTugal__Agent__Observability', commit: 'a'.repeat(40), path: 'site/factory/dinis-cruz/account-f/data/views/2026-12-13.json' };
 const ours = new Set(['/', '/stories/s38/']);
 const page = V.viewsPage(good, pin, esc, ours);
-ok(page.includes('<p class="standfirst">120 page views by readers of promptugal.news on <time datetime="2026-12-13">13 December 2026</time> (UTC).</p>'), 'the page leads with the readers count, the site and the day');
-ok(page.includes('crawlers 59, synthetic checks 14, our own team 3') && !/\b196\b/.test(page), 'the other classes are shown apart and never added to readers');
+ok(page.includes('<p class="standfirst">promptugal.news had 120 page views that we count as reader views on <time datetime="2026-12-13">13 December 2026</time>, midnight to midnight UTC.</p>') && page.includes('<h1>Page views, 13 December 2026</h1>'), 'the page leads with the site, the count and the day, in the Editor\'s words (1b12d01)');
+ok(page.includes('<p class="meta">Not in that figure, and shown here apart: 59 from crawlers, 14 from our own automated checks.</p>') && !/\b196\b/.test(page), 'the other classes are shown apart, never added in, and a team figure under 5 is left out (rights)');
+const team5 = structuredClone(good); team5.classes.team = 5;
+ok(V.viewsPage(team5, pin, esc, ours).includes('59 from crawlers, 14 from our own automated checks, 5 from our own team.</p>'), 'a team figure of 5 or more is shown');
+ok(page.includes('made at 14 December 2026, 00:10 UTC.</p>') && page.includes('<h2 class="sec" id="referrers">Views by the site people came from</h2>'), 'the source line and heads are the Editor\'s');
 ok(page.includes('<code>/stories/s38/</code>') && page.includes('<code>news.example.org</code>') && !page.includes('id="earlier"'), 'paths of this edition and referrer hosts are listed');
 const older = V.viewsPage(good, pin, esc, new Set(['/']));
-ok(!older.includes('<code>/stories/s38/</code>') && older.includes('<p class="meta" id="earlier">Pages of the earlier edition: 1 pages, 30 views.</p>') && older.includes('>120 page views'), 'a path that is not a page of this edition is counted in one line and stays in the total');
+ok(!older.includes('<code>/stories/s38/</code>') && older.includes('<p class="meta" id="earlier">Other addresses, including our earlier edition&#39;s pages: 30 views across 1 addresses.</p>') && older.includes(' had 120 page views'), 'a path that is not a page of this edition is counted in one line and stays in the total');
 ok(V.sitePaths(['index.html', 'stories/s38/index.html', 'articles/x.html', 'articles/x/index.html', 'feed.json', '404.html']).size === 2 && V.sitePaths(['stories/s38/index.html']).has('/stories/s38/'), 'this edition\'s paths come from the built pages, never the legacy articles/ addresses');
 ok(page.includes(`<code>${fp}</code>`) && !/<script/i.test(page), 'the page names the signing key and has no script');
 const xss = structuredClone(base()); xss.views.by_path[1].path = '/a<b>/';
@@ -78,7 +81,7 @@ ok(has(V.viewsProblems({ on: false, files: files.slice(0, 2), text: tree('<a hre
 const kept = { doc: good, key: keyDoc };
 ok(V.viewsProblems({ on: true, files, text: tree('<a href="../observability/">x</a>', page), kept, wantFp: fp }).length === 0, 'on: the page, the kept file and key pass');
 ok(has(V.viewsProblems({ on: true, files: files.slice(0, 2), text: tree('x'), kept, wantFp: fp }), /observability\/index.html is missing/), 'on: a missing page is refused');
-ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('>120 page views', '>1,200 page views')), kept, wantFp: fp }), /shows 1,200 readers, not the file's 120/), 'on: a page showing another figure is refused');
+ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace(' had 120 page views', ' had 1,200 page views')), kept, wantFp: fp }), /shows 1,200 readers, not the file's 120/), 'on: a page showing another figure is refused');
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', page), kept: { doc: tampered, key: keyDoc }, wantFp: fp }), /gate: .*signature does not verify/), 'on: the gate verifies the kept file again');
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', `${page}<script>x</script>`), kept, wantFp: fp }), /has a script/), 'on: a script is refused');
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', page), kept: null, wantFp: fp }), /no kept copy/), 'on: no kept copy fails');

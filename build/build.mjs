@@ -10,7 +10,7 @@ import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
 import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
-import { VIEWS, checkViews, viewsPage, sitePaths } from './views.mjs';
+import { VIEWS, checkViews, viewsPage, sitePaths, viewsDay } from './views.mjs';
 import { ADMIN, readVault, checkManifest, checkImageBytes, decisionView, DECISION_ID, adminIndex, decisionPage, imagePage } from './admin.mjs';
 
 const t0 = Date.now();
@@ -247,7 +247,7 @@ weekList.forEach((w, i) => html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | P
 html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList, places.region_order, locSvg({ places, towns, counts, up: '../', here: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all), label: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all).map(R.townName).join(', ') }), townList.filter((tt) => !tt.stories.length).map((tt) => tt.id)), '', 'regions');
 // /observability/ (build/views.mjs), only with the switch on: linked from /about/; the page itself is built last, once
 // every page of this edition is written, so only those are listed by name.
-const viewsLink = VIEWS ? '<p class="obsline"><a href="../observability/">Readers, counted by day →</a></p>' : '';
+const viewsLink = VIEWS ? '<p class="obsline"><a href="../observability/">Page views by day →</a></p>' : '';
 html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories, (robotsLine ? R.howBlock('../') : '') + viewsLink), '', 'about');
 html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader(), '', 'about');
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
@@ -363,7 +363,7 @@ if (VIEWS) {
   const vdoc = await loadPinned(vp, { root, contentDir }), vkey = await loadPinned(kp, { root, contentDir });
   const vbad = checkViews(vdoc, vkey, kp.fingerprint);
   if (vbad.length) throw new Error(`views:\n  ${vbad.join('\n  ')}`);
-  html('observability/index.html', 1, `Readers, ${vdoc.day} | PrompTugal.news`, viewsPage(vdoc, vp, R.esc, sitePaths(files.filter((f) => !legacyFiles.has(f)))), '', 'about');
+  html('observability/index.html', 1, `Page views, ${viewsDay(vdoc.day)} | PrompTugal.news`, viewsPage(vdoc, vp, R.esc, sitePaths(files.filter((f) => !legacyFiles.has(f)))), '', 'about');
 }
 const pages = files.filter((f) => f.endsWith('index.html') && !legacyFiles.has(f) && !f.startsWith('admin/')).map((f) => base + f.replace(/index\.html$/, ''));
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `<url><loc>${R.esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`);

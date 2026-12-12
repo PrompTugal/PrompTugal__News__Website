@@ -93,25 +93,31 @@ export function checkViews(doc, keyDoc, wantFp) {
 const fmt = (n) => n.toLocaleString('en-GB');
 const DAY_FMT = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-// The page: one day, readers first, the other classes on their own line, then the paths and referrers as counted. Only
-// paths that are pages of this edition are named; the rest are counted in one line and stay in the total (cl-6.website,
-// 02:32Z). The words are placeholders until the Editor words the page and cl-6.rights passes it, before switch-on.
-// esc is render.mjs's escaper.
+// The page, in the Editor's words (Editor 1b12d01, strategy/2026-12-12__observability-words.md, passed by cl-6.rights and
+// cl-6.security), with rights' marks: the team clause only at 5 or more; referring sites by host only; nothing names a
+// person, session or address. checkViews refuses a file with any missing field, so no line is ever shown with a gap.
+// Only paths that are pages of this edition are named; the rest are counted in one line and stay in the total. No method
+// line and no location yet: they wait for Dinis's choice and their own passed words. esc is render.mjs's escaper.
+export const TEAM_FLOOR = 5;
+export const viewsDay = (day) => DAY_FMT(day);
+const madeAt = (g) => `${DAY_FMT(g.slice(0, 10))}, ${g.slice(11, 16)}`;
 export function viewsPage(doc, pin, esc, ours = new Set()) {
   const v = { ...doc.views, by_path: doc.views.by_path.filter((r) => ours.has(r.path)) }, c = doc.classes;
   const earlier = doc.views.by_path.filter((r) => !ours.has(r.path));
-  const table = (list, key, head) => (list.length ? `<table class="tbl"><thead><tr><th scope="col">${head}</th><th scope="col">Views</th></tr></thead><tbody>${list.map((r) => `<tr><th scope="row"><code>${esc(r[key])}</code></th><td>${fmt(r.views)}</td></tr>`).join('')}</tbody></table>` : '<p class="meta">None above the minimum.</p>');
-  return `<article class="prose obs"><h1>Readers, ${esc(DAY_FMT(doc.day))}</h1>
-<p class="standfirst">${fmt(v.total)} page views by readers of ${SITE} on <time datetime="${esc(doc.day)}">${esc(DAY_FMT(doc.day))}</time> (UTC).</p>
-<p class="meta">Not counted as readers, and shown apart: crawlers ${fmt(c.crawlers)}, synthetic checks ${fmt(c.synthetic)}, our own team ${fmt(c.team)}.</p>
-<h2 class="sec" id="paths">By page</h2>
-${table(v.by_path, 'path', 'Page')}${earlier.length ? `\n<p class="meta" id="earlier">Pages of the earlier edition: ${fmt(earlier.length)} pages, ${fmt(earlier.reduce((n, r) => n + r.views, 0))} views.</p>` : ''}
-<p class="meta">Pages with fewer than ${fmt(doc.min_count)} views are not listed: ${fmt(v.other.paths)} pages, ${fmt(v.other.path_views)} views between them.</p>
-<h2 class="sec" id="referrers">By referring site</h2>
-${table(v.by_referrer_host, 'host', 'Site')}
-<p class="meta">Sites with fewer than ${fmt(doc.min_count)} views are not listed: ${fmt(v.other.referrers)} sites, ${fmt(v.other.referrer_views)} views between them.</p>
-<h2 class="sec" id="source">Where this comes from</h2>
-<p class="meta">Counted by cl-6.observability and signed with its key <code>${esc(doc.sig.key)}</code>; this site checks the signature before it shows the figures. File: <code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>, <code>${esc(pin.path)}</code>, generated ${esc(doc.generated)}.</p></article>`;
+  const day = esc(DAY_FMT(doc.day));
+  const table = (list, key, head, none) => (list.length ? `<table class="tbl"><thead><tr><th scope="col">${head}</th><th scope="col">Views</th></tr></thead><tbody>${list.map((r) => `<tr><th scope="row"><code>${esc(r[key])}</code></th><td>${fmt(r.views)}</td></tr>`).join('')}</tbody></table>` : `<p class="meta">${none}</p>`);
+  const apart = [`${fmt(c.crawlers)} from crawlers`, `${fmt(c.synthetic)} from our own automated checks`, ...(c.team >= TEAM_FLOOR ? [`${fmt(c.team)} from our own team`] : [])].join(', ');
+  return `<article class="prose obs"><h1>Page views, ${day}</h1>
+<p class="standfirst">${SITE} had ${fmt(v.total)} page views that we count as reader views on <time datetime="${esc(doc.day)}">${day}</time>, midnight to midnight UTC.</p>
+<p class="meta">Not in that figure, and shown here apart: ${apart}.</p>
+<h2 class="sec" id="paths">Views by page</h2>
+${table(v.by_path, 'path', 'Page', `No page reached ${fmt(doc.min_count)} views.`)}${earlier.length ? `\n<p class="meta" id="earlier">Other addresses, including our earlier edition&#39;s pages: ${fmt(earlier.reduce((n, r) => n + r.views, 0))} views across ${fmt(earlier.length)} addresses.</p>` : ''}
+<p class="meta">We do not list pages with fewer than ${fmt(doc.min_count)} views. Together they had ${fmt(v.other.path_views)} views across ${fmt(v.other.paths)} pages.</p>
+<h2 class="sec" id="referrers">Views by the site people came from</h2>
+${table(v.by_referrer_host, 'host', 'Site', `No site reached ${fmt(doc.min_count)} views.`)}
+<p class="meta">We do not list sites with fewer than ${fmt(doc.min_count)} views. Together they sent ${fmt(v.other.referrer_views)} views from ${fmt(v.other.referrers)} sites.</p>
+<h2 class="sec" id="source">How these figures are made</h2>
+<p class="meta">Counted by our observability agent, cl-6.observability, and signed with its key <code>${esc(doc.sig.key)}</code>. This page shows the figures only if that signature checks out. The file is <code>${esc(pin.path)}</code> in <code>${esc(pin.repo)}</code> at commit <code>${esc(pin.commit.slice(0, 7))}</code>, made at ${esc(madeAt(doc.generated))} UTC.</p></article>`;
 }
 
 // The gate. Off: nothing under observability/ and no link to it. On: the page is there, its kept file and key verify
@@ -129,7 +135,7 @@ export function viewsProblems({ on, files, text, kept, wantFp }) {
   if (/<script\b/i.test(page)) out.push('observability/index.html: has a script');
   if (!kept || !kept.doc || !kept.key) return [...out, 'views: no kept copy of the pinned file and key to check against'];
   for (const p of checkViews(kept.doc, kept.key, wantFp)) out.push(`gate: ${p}`);
-  const shown = (/<p class="standfirst">([\d,]+) page views by readers of promptugal\.news on/.exec(page) || [])[1];
+  const shown = (/<p class="standfirst">promptugal\.news had ([\d,]+) page views that we count as reader views on /.exec(page) || [])[1];
   if (!shown || Number(shown.replace(/,/g, '')) !== kept.doc.views.total) out.push(`observability/index.html: shows ${shown || 'no'} readers, not the file's ${kept.doc.views.total}`);
   return out;
 }
