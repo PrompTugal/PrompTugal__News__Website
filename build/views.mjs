@@ -1,0 +1,124 @@
+// /observability/: readers by day, from cl-6.observability's signed daily aggregate (schema v1). cl-6.website, 12 Dec
+// 2026, at Dinis's word through cl-6.website: the data is public, so the page is public, script-free, and linked from
+// /about/. views.total is readers only; crawlers, synthetic and team counts are shown separately, never added in.
+//
+// The file is pinned in content.lock.json as views (repo, commit, path, sha256) with its signer's key as views_key.
+// The build and the gate each verify the ECDSA P-256 SHA-256 signature over the canonical JSON of the file without
+// "sig" (sorted keys, compact, UTF-8), with the key whose SPKI DER sha256 starts with the fingerprint the lock names.
+//
+// The switch is OFF until the first file collected after the switch exists. Off, the build writes nothing under
+// observability/, /about/ has no link to it, and the gate fails if anything is there.
+import { createHash, createPublicKey, verify } from 'node:crypto';
+
+export const VIEWS = false;
+export const VIEWS_DIR = 'observability/';
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$/;
+const FP = /^sha256:[0-9a-f]{16}$/;
+// Our own site paths only, plain characters; nothing that could carry a query, a fragment or a person's details.
+const PATH = /^\/[A-Za-z0-9._~\/-]{0,200}$/;
+const HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const CLASSES = ['crawlers', 'readers', 'synthetic', 'team'];
+const count = (n) => Number.isInteger(n) && n >= 0;
+
+// Canonical JSON: keys sorted at every level, no spaces, strings as JSON.stringify writes them (UTF-8 bytes).
+export const canon = (x) => (Array.isArray(x) ? `[${x.map(canon).join(',')}]`
+  : x && typeof x === 'object' ? `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${canon(x[k])}`).join(',')}}`
+  : JSON.stringify(x));
+
+// The signer's key file (site/keys/<name>.json): bundle.sign is a PEM public key; its fingerprint is the first 16 hex of
+// the sha256 of its SPKI DER.
+export function signingKey(keyDoc) {
+  const pem = keyDoc && keyDoc.bundle && keyDoc.bundle.sign;
+  if (typeof pem !== 'string' || !pem.includes('BEGIN PUBLIC KEY')) return null;
+  try {
+    const key = createPublicKey(pem);
+    if (key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails?.namedCurve !== 'prime256v1') return null;
+    return { key, fp: `sha256:${createHash('sha256').update(key.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 16)}` };
+  } catch { return null; }
+}
+
+// Every problem with one day's file: its signature, then its shape. An empty list means it may be shown.
+export function checkViews(doc, keyDoc, wantFp) {
+  const out = [];
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return ['views: not an object'];
+  const at = `views ${typeof doc.day === 'string' ? doc.day : '(no day)'}`;
+  if (!FP.test(wantFp || '')) out.push(`${at}: the lock names no signing fingerprint`);
+  const k = signingKey(keyDoc);
+  if (!k) out.push(`${at}: the signer's key file has no P-256 signing key`);
+  else if (k.fp !== wantFp) out.push(`${at}: the signer's key is ${k.fp}, not ${wantFp}`);
+  const sig = doc.sig;
+  if (!sig || sig.alg !== 'ecdsa-p256-sha256' || sig.key !== wantFp || typeof sig.value !== 'string') out.push(`${at}: no ecdsa-p256-sha256 signature by ${wantFp}`);
+  else if (k && k.fp === wantFp) {
+    const { sig: _drop, ...rest } = doc;
+    let good = false;
+    try { good = verify('sha256', Buffer.from(canon(rest), 'utf8'), k.key, Buffer.from(sig.value, 'base64')); } catch { good = false; }
+    if (!good) out.push(`${at}: the signature does not verify`);
+  }
+  if (doc.v !== 1) out.push(`${at}: schema v is not 1`);
+  if (!DATE.test(doc.day || '')) out.push(`${at}: day is not YYYY-MM-DD`);
+  if (!STAMP.test(doc.generated || '')) out.push(`${at}: generated is not a UTC time`);
+  if (!count(doc.min_count) || doc.min_count < 1) out.push(`${at}: min_count is not a whole number of at least 1`);
+  const c = doc.classes;
+  if (!c || typeof c !== 'object' || Object.keys(c).sort().join() !== CLASSES.join() || !CLASSES.every((x) => count(c[x]))) out.push(`${at}: classes are not exactly ${CLASSES.join(', ')} as counts`);
+  const v = doc.views;
+  if (!v || typeof v !== 'object') return [...out, `${at}: no views`];
+  if (!count(v.total)) out.push(`${at}: views.total is not a count`);
+  else if (c && v.total !== c.readers) out.push(`${at}: views.total ${v.total} is not the readers count ${c && c.readers}`);
+  const rows = (list, key, re, name) => {
+    if (!Array.isArray(list)) { out.push(`${at}: ${name} is not a list`); return; }
+    for (const r of list) {
+      if (!r || typeof r[key] !== 'string' || !re.test(r[key])) out.push(`${at}: ${name} has an entry that is not a plain ${key}`);
+      if (!r || !count(r.views) || r.views < (doc.min_count || 1)) out.push(`${at}: ${name} has an entry below min_count`);
+      if (r && Object.keys(r).sort().join() !== [key, 'views'].sort().join()) out.push(`${at}: ${name} has an entry with other fields`);
+    }
+  };
+  rows(v.by_path, 'path', PATH, 'by_path');
+  rows(v.by_referrer_host, 'host', HOST, 'by_referrer_host');
+  const o = v.other;
+  if (!o || !['path_views', 'paths', 'referrer_views', 'referrers'].every((x) => count(o[x]))) out.push(`${at}: other is not four counts`);
+  else if (count(v.total) && Array.isArray(v.by_path) && v.by_path.reduce((n, r) => n + (r && r.views || 0), 0) + o.path_views !== v.total) out.push(`${at}: by_path and other.path_views do not add up to views.total`);
+  return out;
+}
+
+const fmt = (n) => n.toLocaleString('en-GB');
+const DAY_FMT = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+// The page: one day, readers first, the other classes on their own line, then the paths and referrers as counted.
+// Words are plain labels; nothing is said about a person. esc is render.mjs's escaper.
+export function viewsPage(doc, pin, esc) {
+  const v = doc.views, c = doc.classes;
+  const table = (list, key, head) => (list.length ? `<table class="tbl"><thead><tr><th scope="col">${head}</th><th scope="col">Views</th></tr></thead><tbody>${list.map((r) => `<tr><th scope="row"><code>${esc(r[key])}</code></th><td>${fmt(r.views)}</td></tr>`).join('')}</tbody></table>` : '<p class="meta">None above the minimum.</p>');
+  return `<article class="prose obs"><h1>Readers, ${esc(DAY_FMT(doc.day))}</h1>
+<p class="standfirst">${fmt(v.total)} page views by readers on <time datetime="${esc(doc.day)}">${esc(DAY_FMT(doc.day))}</time> (UTC).</p>
+<p class="meta">Not counted as readers, and shown apart: crawlers ${fmt(c.crawlers)}, synthetic checks ${fmt(c.synthetic)}, our own team ${fmt(c.team)}.</p>
+<h2 class="sec" id="paths">By page</h2>
+${table(v.by_path, 'path', 'Page')}
+<p class="meta">Pages with fewer than ${fmt(doc.min_count)} views are not listed: ${fmt(v.other.paths)} pages, ${fmt(v.other.path_views)} views between them.</p>
+<h2 class="sec" id="referrers">By referring site</h2>
+${table(v.by_referrer_host, 'host', 'Site')}
+<p class="meta">Sites with fewer than ${fmt(doc.min_count)} views are not listed: ${fmt(v.other.referrers)} sites, ${fmt(v.other.referrer_views)} views between them.</p>
+<h2 class="sec" id="source">Where this comes from</h2>
+<p class="meta">Counted by cl-6.observability and signed with its key <code>${esc(doc.sig.key)}</code>; this site checks the signature before it shows the figures. File: <code>${esc(pin.repo)}</code> at <code>${esc(pin.commit.slice(0, 7))}</code>, <code>${esc(pin.path)}</code>, generated ${esc(doc.generated)}.</p></article>`;
+}
+
+// The gate. Off: nothing under observability/ and no link to it. On: the page is there, its kept file and key verify
+// again, and the readers figure on the page is the file's views.total.
+export function viewsProblems({ on, files, text, kept, wantFp }) {
+  const out = [];
+  const here = files.filter((f) => f.startsWith(VIEWS_DIR));
+  if (!on) {
+    if (here.length) out.push(`views: the switch is off but ${here[0]} was built`);
+    for (const [f, t] of text) if (/href="(?:\.\.\/)*observability\//.test(t)) out.push(`${f}: links /observability/ while the switch is off`);
+    return out;
+  }
+  const page = text.get(`${VIEWS_DIR}index.html`);
+  if (!page) return ['views: the switch is on but observability/index.html is missing'];
+  if (/<script\b/i.test(page)) out.push('observability/index.html: has a script');
+  if (!kept || !kept.doc || !kept.key) return [...out, 'views: no kept copy of the pinned file and key to check against'];
+  for (const p of checkViews(kept.doc, kept.key, wantFp)) out.push(`gate: ${p}`);
+  const shown = (/<p class="standfirst">([\d,]+) page views by readers/.exec(page) || [])[1];
+  if (!shown || Number(shown.replace(/,/g, '')) !== kept.doc.views.total) out.push(`observability/index.html: shows ${shown || 'no'} readers, not the file's ${kept.doc.views.total}`);
+  return out;
+}

@@ -10,6 +10,7 @@ import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
 import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
+import { VIEWS, checkViews, viewsPage } from './views.mjs';
 import { ADMIN, readVault, checkManifest, checkImageBytes, decisionView, DECISION_ID, adminIndex, decisionPage, imagePage } from './admin.mjs';
 
 const t0 = Date.now();
@@ -241,7 +242,19 @@ for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id
 for (const r of regionList) html(`regions/${r.slug}/index.html`, 2, `${r.name} | PrompTugal.news`, R.region(r, locSvg({ places, towns, counts, here: r.towns.filter((id) => places.positions[id]), label: r.towns.filter((id) => places.positions[id]).map(R.townName).join(', ') || r.name })), '', 'regions');
 weekList.forEach((w, i) => html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | PrompTugal.news`, R.week(w, weekList[i + 1], weekList[i - 1]), '', 'weeks'));
 html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList, places.region_order, locSvg({ places, towns, counts, up: '../', here: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all), label: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all).map(R.townName).join(', ') }), townList.filter((tt) => !tt.stories.length).map((tt) => tt.id)), '', 'regions');
-html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories, robotsLine ? R.howBlock('../') : ''), '', 'about');
+// /observability/ (build/views.mjs), only with the switch on: one day's signed readers count from cl-6.observability,
+// verified here and again by the gate, linked from /about/.
+let viewsLink = '';
+if (VIEWS) {
+  const vp = lock.views, kp = lock.views_key;
+  if (!vp || !kp || !/^sha256:[0-9a-f]{16}$/.test(kp.fingerprint || '')) throw new Error('views: content.lock.json needs views and views_key (with its fingerprint)');
+  const vdoc = await loadPinned(vp, { root, contentDir }), vkey = await loadPinned(kp, { root, contentDir });
+  const vbad = checkViews(vdoc, vkey, kp.fingerprint);
+  if (vbad.length) throw new Error(`views:\n  ${vbad.join('\n  ')}`);
+  html('observability/index.html', 1, `Readers, ${vdoc.day} | PrompTugal.news`, viewsPage(vdoc, vp, R.esc), '', 'about');
+  viewsLink = '<p class="obsline"><a href="../observability/">Readers, counted by day →</a></p>';
+}
+html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories, (robotsLine ? R.howBlock('../') : '') + viewsLink), '', 'about');
 html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader(), '', 'about');
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
 // Sources and coverage: from the pinned data only. A story counts in every region and town it lists; publishers are

@@ -1,0 +1,82 @@
+// Self-test for build/views.mjs, with local fixtures only: a throwaway P-256 key made here in memory (never written), a
+// day file shaped like cl-6.observability's schema v1 and signed the way its obs_daily.py signs, and the gate's checks
+// on a built tree held in memory. Nothing is read from the network. Run by hand: node build/views-selftest.mjs.
+import { generateKeyPairSync, sign, createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import * as V from './views.mjs';
+import { esc } from './render.mjs';
+
+let failed = 0;
+const ok = (cond, what) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`); if (!cond) failed++; };
+const has = (list, re) => list.some((p) => re.test(p));
+
+const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const fp = `sha256:${createHash('sha256').update(publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 16)}`;
+const keyDoc = { agent: 'test@example', bundle: { v: 1, sign: publicKey.export({ type: 'spki', format: 'pem' }) } };
+const other = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const otherKeyDoc = { bundle: { sign: other.publicKey.export({ type: 'spki', format: 'pem' }) } };
+
+const base = () => ({
+  v: 1, day: '2026-12-13', generated: '2026-12-14T00:10Z', min_count: 5, source: 'a test vault, 2026-12-13/day.json',
+  classes: { crawlers: 59, readers: 120, synthetic: 14, team: 3 },
+  views: { total: 120, by_path: [{ path: '/', views: 60 }, { path: '/stories/s38/', views: 30 }], by_referrer_host: [{ host: 'news.example.org', views: 9 }], other: { paths: 7, path_views: 30, referrers: 2, referrer_views: 4 } },
+});
+const signed = (doc, key = privateKey, keyFp = fp) => { const { sig, ...rest } = doc; return { ...rest, sig: { alg: 'ecdsa-p256-sha256', key: keyFp, over: 'canonical JSON of this file without sig (sorted keys, compact, UTF-8)', value: sign('sha256', Buffer.from(V.canon(rest), 'utf8'), key).toString('base64') } }; };
+const good = signed(base());
+
+// Canonical JSON: the same bytes as Python's json.dumps(sort_keys=True, separators=(',',':'), ensure_ascii=False).
+ok(V.canon({ b: 1, a: { d: [2, { z: 'é', y: '"' }], c: 'x' } }) === '{"a":{"c":"x","d":[2,{"y":"\\"","z":"é"}]},"b":1}', 'canonical JSON sorts keys at every level, compact, UTF-8');
+const py = spawnSync('python3', ['-I', '-c', 'import json,sys;print(json.dumps(json.loads(sys.stdin.read()),sort_keys=True,separators=(",",":"),ensure_ascii=False),end="")'], { input: JSON.stringify(base()), encoding: 'utf8' });
+if (py.status === 0) ok(py.stdout === V.canon(base()), 'canonical JSON matches Python\'s for a day file');
+else console.log('skip Python not available for the cross-check');
+
+// The signature and the key.
+ok(V.signingKey(keyDoc) && V.signingKey(keyDoc).fp === fp, 'the key file gives a P-256 key and its SPKI fingerprint');
+ok(V.checkViews(good, keyDoc, fp).length === 0, 'a signed day file passes');
+const tampered = structuredClone(good); tampered.views.by_path[0].views = 61; tampered.views.other.path_views = 29;
+ok(has(V.checkViews(tampered, keyDoc, fp), /signature does not verify/), 'a changed figure breaks the signature');
+ok(has(V.checkViews(good, otherKeyDoc, fp), /the signer's key is sha256:[0-9a-f]{16}, not/), 'another key file is refused');
+ok(has(V.checkViews(signed(base(), other.privateKey, fp), keyDoc, fp), /does not verify/), 'a file signed by another key under our fingerprint fails');
+ok(has(V.checkViews(good, keyDoc, 'sha256:0000000000000000'), /not sha256:0000000000000000/), 'the lock\'s fingerprint must be the key\'s');
+ok(has(V.checkViews({ ...good, sig: undefined }, keyDoc, fp), /no ecdsa-p256-sha256 signature/), 'an unsigned file is refused');
+ok(has(V.checkViews(good, { bundle: { sign: 'not a key' } }, fp), /no P-256 signing key/), 'a key file without a key is refused');
+
+// The shape, each signed so only the shape fails.
+const bad = (f) => { const d = base(); f(d); return V.checkViews(signed(d), keyDoc, fp); };
+ok(has(bad((d) => { d.views.total = 121; d.views.other.path_views = 31; }), /views.total 121 is not the readers count 120/), 'views.total must be the readers count');
+ok(has(bad((d) => { d.classes.bots = 1; }), /classes are not exactly/), 'classes are exactly crawlers, readers, synthetic, team');
+ok(has(bad((d) => { d.views.by_path[1].path = '/search/?q=someone'; }), /by_path has an entry that is not a plain path/), 'a path with a query is refused');
+ok(has(bad((d) => { d.views.by_path[1].path = 'https://example.org/'; }), /not a plain path/), 'a full address as a path is refused');
+ok(has(bad((d) => { d.views.by_referrer_host[0].host = 'news.example.org/path'; }), /not a plain host/), 'a referrer with a path is refused');
+ok(has(bad((d) => { d.views.by_path[1].views = 4; d.views.other.path_views = 56; }), /below min_count/), 'an entry below min_count is refused');
+ok(has(bad((d) => { d.views.by_path[1].ip = '192.0.2.1'; }), /with other fields/), 'an entry with any other field is refused');
+ok(has(bad((d) => { d.views.other.path_views = 31; }), /do not add up to views.total/), 'by_path and other must add up to the total');
+ok(has(bad((d) => { d.v = 2; }), /schema v is not 1/), 'only schema v1');
+ok(has(bad((d) => { d.day = '13 Dec'; }), /day is not YYYY-MM-DD/), 'day is a date');
+
+// The page.
+const pin = { repo: 'PrompTugal/PrompTugal__Agent__Observability', commit: 'a'.repeat(40), path: 'site/factory/dinis-cruz/account-f/data/views/2026-12-13.json' };
+const page = V.viewsPage(good, pin, esc);
+ok(page.includes('<p class="standfirst">120 page views by readers on <time datetime="2026-12-13">13 December 2026</time> (UTC).</p>'), 'the page leads with the readers count and the day');
+ok(page.includes('crawlers 59, synthetic checks 14, our own team 3') && !/\b196\b/.test(page), 'the other classes are shown apart and never added to readers');
+ok(page.includes('<code>/stories/s38/</code>') && page.includes('<code>news.example.org</code>'), 'paths and referrer hosts are listed');
+ok(page.includes(`<code>${fp}</code>`) && !/<script/i.test(page), 'the page names the signing key and has no script');
+const xss = structuredClone(base()); xss.views.by_path[1].path = '/a<b>/';
+ok(has(V.checkViews(signed(xss), keyDoc, fp), /not a plain path/), 'markup in a path never reaches the page');
+
+// The gate.
+const files = ['index.html', 'about/index.html', 'observability/index.html'];
+const tree = (about, obs) => new Map([['index.html', '<p>home</p>'], ['about/index.html', about], ...(obs ? [['observability/index.html', obs]] : [])]);
+ok(V.viewsProblems({ on: false, files: files.slice(0, 2), text: tree('<p>about</p>') }).length === 0, 'off: nothing built and no link passes');
+ok(has(V.viewsProblems({ on: false, files, text: tree('<p>about</p>', page) }), /switch is off but observability\/index.html was built/), 'off: a built page is refused');
+ok(has(V.viewsProblems({ on: false, files: files.slice(0, 2), text: tree('<a href="../observability/">x</a>') }), /links \/observability\/ while the switch is off/), 'off: a link to it is refused');
+const kept = { doc: good, key: keyDoc };
+ok(V.viewsProblems({ on: true, files, text: tree('<a href="../observability/">x</a>', page), kept, wantFp: fp }).length === 0, 'on: the page, the kept file and key pass');
+ok(has(V.viewsProblems({ on: true, files: files.slice(0, 2), text: tree('x'), kept, wantFp: fp }), /observability\/index.html is missing/), 'on: a missing page is refused');
+ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('>120 page views', '>1,200 page views')), kept, wantFp: fp }), /shows 1,200 readers, not the file's 120/), 'on: a page showing another figure is refused');
+ok(has(V.viewsProblems({ on: true, files, text: tree('x', page), kept: { doc: tampered, key: keyDoc }, wantFp: fp }), /gate: .*signature does not verify/), 'on: the gate verifies the kept file again');
+ok(has(V.viewsProblems({ on: true, files, text: tree('x', `${page}<script>x</script>`), kept, wantFp: fp }), /has a script/), 'on: a script is refused');
+ok(has(V.viewsProblems({ on: true, files, text: tree('x', page), kept: null, wantFp: fp }), /no kept copy/), 'on: no kept copy fails');
+
+console.log(failed ? `views-selftest: ${failed} failed` : 'views-selftest: all passed');
+process.exit(failed ? 1 : 0);

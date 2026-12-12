@@ -15,6 +15,7 @@ import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from '.
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
 import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
 import { ADMIN, adminProblems } from './admin.mjs';
+import { VIEWS, viewsProblems } from './views.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // The licence chips allowed on the home (designer fcccfbd, part 2), rebuilt here from the pinned bytes: each data card
@@ -674,6 +675,18 @@ try { JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not J
   let manifest = null;
   if (ADMIN) { try { manifest = JSON.parse(readFileSync(join(root, '.build', 'admin-manifest.json'), 'utf8')); } catch { fail.push('admin: no manifest from the build'); } }
   for (const p of adminProblems({ on: ADMIN, files: all, text, bytes: (f) => readFileSync(join(out, f)), manifest })) fail.push(p);
+}
+
+// /observability/ (build/views.mjs): off, nothing there and no link to it; on, the kept file and key verify again and the
+// page shows the file's readers count.
+{
+  let kept = null;
+  const vp = m.pins.views, kp = m.pins.views_key;
+  if (VIEWS && vp && kp) {
+    const rd = (p) => { try { return JSON.parse(readFileSync(join(root, '.build', 'content', `${p.sha256}.json`), 'utf8')); } catch { return null; } };
+    kept = { doc: rd(vp), key: rd(kp) };
+  }
+  for (const p of viewsProblems({ on: VIEWS, files: all, text, kept, wantFp: kp && kp.fingerprint })) fail.push(p);
 }
 
 if (fail.length) { console.error(`gate: FAIL (${fail.length})\n  ` + [...new Set(fail)].join('\n  ')); process.exit(1); }
