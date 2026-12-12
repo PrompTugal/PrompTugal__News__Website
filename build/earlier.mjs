@@ -9,7 +9,7 @@
 // strategy/2026-12-12__observability-words.md). Rows are first sections only, without slashes; the root is "home page";
 // no page address is shown. Nothing about location and no time-zone name; never "consent", "agreed" or "opted in" for
 // that period (the old counter did not ask).
-import { checkViews, viewsDay, TZ_NAME, NEVER_SHOWN } from './views.mjs';
+import { checkViews, viewsDay, TZ_NAME, NEVER_SHOWN, nOf } from './views.mjs';
 
 export const EARLIER = true;
 export const EARLIER_DIR = 'observability/earlier-edition/';
@@ -48,7 +48,7 @@ export const earlierDayLinks = (up) => `<p class="meta obsdays">${earlierDays().
 export function earlierIndex(docs, esc) {
   const total = docs.reduce((n, d) => n + d.views.total, 0);
   return `<article class="prose obs"><h1>${esc(EARLIER_HEADING)}</h1>
-<p class="standfirst">Page views on our earlier edition, day by day: ${fmt(total)} views that we count as reader views over ${fmt(docs.length)} days.</p>
+<p class="standfirst">Page views on our earlier edition, day by day: ${nOf(total, 'view', 'views')} that we count as reader views over ${nOf(docs.length, 'day', 'days')}.</p>
 <table class="tbl"><thead><tr><th scope="col">Day</th><th scope="col">Views</th></tr></thead><tbody>${docs.map((d) => `<tr><th scope="row"><a href="${dayHref(d.day)}"><time datetime="${esc(d.day)}">${esc(viewsDay(d.day))}</time></a></th><td>${fmt(d.views.total)}</td></tr>`).join('')}</tbody></table>
 <h2 class="sec" id="source">How these figures are made</h2>
 <p class="meta">${esc(EARLIER_METHOD)}</p>
@@ -63,8 +63,8 @@ export function earlierDay(doc, pin, esc) {
     ? `<table class="tbl"><thead><tr><th scope="col">Section</th><th scope="col">Views</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td>${fmt(r.views)}</td></tr>`).join('')}</tbody></table>`
     : `<p class="meta">No section reached ${fmt(doc.min_count)} views.</p>`;
   return `<article class="prose obs"><h1>Earlier edition, ${day}</h1>
-<p class="standfirst">Our earlier edition had ${fmt(doc.views.total)} page views that we count as reader views on <time datetime="${esc(doc.day)}">${day}</time>, midnight to midnight UTC.</p>
-${table}${otherViews ? `\n<p class="meta" id="other">Other addresses, including our earlier edition&#39;s pages: ${fmt(otherViews)} views across ${fmt(otherPaths)} addresses.</p>` : ''}
+<p class="standfirst">Our earlier edition had ${nOf(doc.views.total, 'page view', 'page views')} that we count as reader views on <time datetime="${esc(doc.day)}">${day}</time>, midnight to midnight UTC.</p>
+${table}${otherViews ? `\n<p class="meta" id="other">Other addresses, including our earlier edition&#39;s pages: ${nOf(otherViews, 'view', 'views')} across ${nOf(otherPaths, 'address', 'addresses')}.</p>` : ''}
 <h2 class="sec" id="source">How these figures are made</h2>
 <p class="meta">Counted by our observability agent, cl-6.observability, and signed with its key <code>${esc(doc.sig.key)}</code>. This page shows the figures only if that signature checks out. The file is <code>${esc(pin.path)}</code> in <code>${esc(pin.repo)}</code> at commit <code>${esc(pin.commit.slice(0, 7))}</code>, made at ${esc(madeAt(doc.generated))} UTC.</p>
 <p class="meta"><a href="../">${esc(EARLIER_HEADING)}</a></p></article>`;
@@ -117,14 +117,14 @@ export function earlierProblems({ on, files, text, kept, wantFp }) {
   }
   const index = text.get(`${EARLIER_DIR}index.html`) || '';
   const total = kept.docs.reduce((n, d) => n + d.views.total, 0);
-  if (!index.includes(`day by day: ${fmt(total)} views that we count as reader views over ${fmt(kept.docs.length)} days.`)) out.push(`${EARLIER_DIR}index.html: does not show the files' ${fmt(total)} views over ${kept.docs.length} days`);
+  if (!index.includes(`day by day: ${nOf(total, 'view', 'views')} that we count as reader views over ${nOf(kept.docs.length, 'day', 'days')}.`)) out.push(`${EARLIER_DIR}index.html: does not show the files' ${fmt(total)} views over ${kept.docs.length} days`);
   for (const d of kept.docs) {
     const page = text.get(`${EARLIER_DIR}${d.day}/index.html`) || '';
-    const n = (/<p class="standfirst">Our earlier edition had ([\d,]+) page views/.exec(page) || [])[1];
+    const n = (/<p class="standfirst">Our earlier edition had ([\d,]+) page views? /.exec(page) || [])[1];
     if (!n || Number(n.replace(/,/g, '')) !== d.views.total) out.push(`${EARLIER_DIR}${d.day}/index.html: shows ${n || 'no'} views, not the file's ${d.views.total}`);
     const { rows, otherViews } = sections(d);
     const sum = [...page.matchAll(/<tr><th scope="row">[^<]*<\/th><td>([\d,]+)<\/td><\/tr>/g)].reduce((a, [, v]) => a + Number(v.replace(/,/g, '')), 0);
-    const other = Number((/Other addresses, including our earlier edition&#39;s pages: ([\d,]+) views/.exec(page) || [0, '0'])[1].replace(/,/g, ''));
+    const other = Number((/Other addresses, including our earlier edition&#39;s pages: ([\d,]+) views? /.exec(page) || [0, '0'])[1].replace(/,/g, ''));
     if (sum + other !== d.views.total || sum !== rows.reduce((a, r) => a + r.views, 0) || other !== otherViews) out.push(`${EARLIER_DIR}${d.day}/index.html: its rows and other line do not add up to the file's ${d.views.total}`);
   }
   return out;

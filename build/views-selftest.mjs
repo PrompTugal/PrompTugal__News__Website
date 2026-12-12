@@ -66,7 +66,7 @@ ok(V.viewsPage(team5, pin, esc, ours).includes('59 from crawlers, 14 from our ow
 ok(page.includes('made at 14 December 2026, 00:10 UTC.</p>') && page.includes('<h2 class="sec" id="referrers">Views by the site people came from</h2>'), 'the source line and heads are the Editor\'s');
 ok(page.includes('<code>/stories/s38/</code>') && page.includes('<code>news.example.org</code>') && !page.includes('id="earlier"'), 'paths of this edition and referrer hosts are listed');
 const older = V.viewsPage(good, pin, esc, new Set(['/']));
-ok(!older.includes('<code>/stories/s38/</code>') && older.includes('<p class="meta" id="earlier">Other addresses, including our earlier edition&#39;s pages: 30 views across 1 addresses.</p>') && older.includes(' had 120 page views'), 'a path that is not a page of this edition is counted in one line and stays in the total');
+ok(!older.includes('<code>/stories/s38/</code>') && older.includes('<p class="meta" id="earlier">Other addresses, including our earlier edition&#39;s pages: 30 views across 1 address.</p>') && older.includes(' had 120 page views'), 'a path that is not a page of this edition is counted in one line and stays in the total');
 ok(V.sitePaths(['index.html', 'stories/s38/index.html', 'articles/x.html', 'articles/x/index.html', 'feed.json', '404.html']).size === 2 && V.sitePaths(['stories/s38/index.html']).has('/stories/s38/'), 'this edition\'s paths come from the built pages, never the legacy articles/ addresses');
 ok(page.includes(`<code>${fp}</code>`) && !/<script/i.test(page), 'the page names the signing key and has no script');
 const xss = structuredClone(base()); xss.views.by_path[1].path = '/a<b>/';

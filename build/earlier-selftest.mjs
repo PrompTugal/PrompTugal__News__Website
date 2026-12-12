@@ -49,6 +49,9 @@ ok(idx.includes(`day by day: ${docs.reduce((n, d) => n + d.views.total, 0).toLoc
 ok(idx.includes(esc(E.EARLIER_METHOD)) && idx.includes(E.EARLIER_NEW_SITE), 'the index carries the method line and the new-site line');
 ok(!/admin|index\.html|\/articles\//.test(d0.replace(/<[^>]+>/g, ' ')), 'a day page names no old address and no folded section');
 ok(E.earlierDay(docs[15], pin(docs[15].day), esc).includes('No section reached 5 views.'), 'a day with no listed address says no section reached 5');
+const one = { day: '2026-12-04', generated: '2026-12-05T00:00Z', min_count: 5, sig: { key: fp }, views: { total: 1, by_path: [], other: { paths: 1, path_views: 1, referrers: 0, referrer_views: 0 } } };
+const onePage = E.earlierDay(one, pin(one.day), esc);
+ok(onePage.includes('had 1 page view that') && onePage.includes('pages: 1 view across 1 address.'), 'one view reads in the singular (cl-6.website, 03:41Z)');
 const D = `${E.EARLIER_DIR}2026-11-06/index.html`;
 ok(has(gate(tree({ [D]: (p) => p.replace('</article>', '<p>We had your consent.</p></article>') })), /says "consent"/), 'the gate refuses "consent" for that period');
 ok(has(gate(tree({ [D]: (p) => p.replace('</article>', '<p>Readers agreed.</p></article>') })), /says "agreed"/), 'the gate refuses "agreed"');
