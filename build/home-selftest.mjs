@@ -5,7 +5,8 @@
 import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+let lastWarn = '';
 import { homeProblems } from './render.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,7 +19,7 @@ const band = (v) => `<section class="strip data top"><ul><li><b data-own="storie
 const nums = (v) => `<section class="box nums"><ul><li><b>${v}</b><span>Portuguese stories</span></li></ul></section>`;
 const good = band('8') + lead + nums('8');
 ok(homeProblems(good).length === 0, 'a full home passes');
-ok(homeProblems(band('8') + '<p>No stories yet this week.</p>' + lead + nums('8')).some((p) => /No stories yet/.test(p)), '"No stories yet" fails');
+ok(homeProblems(band('8') + '<p>No stories yet this week.</p>' + lead + nums('8')).some((p) => /says there are no stories/.test(p)), '"No stories yet" fails');
 ok(homeProblems(band('8') + nums('8')).some((p) => /no lead/.test(p)), 'no lead fails');
 ok(homeProblems(band('0') + lead + nums('8')).some((p) => /data band shows 0 for stories/.test(p)), 'a 0 in the band fails');
 ok(homeProblems(band('') + lead + nums('8')).some((p) => /data band shows nothing/.test(p)), 'an empty band figure fails');
@@ -27,16 +28,24 @@ ok(homeProblems(band('8') + lead + '<section class="box nums"><ul></ul></section
 ok(homeProblems(band('8') + lead).some((p) => /no numbers box/.test(p)), 'a missing numbers box fails');
 ok(homeProblems(band('10') + lead + nums('20')).length === 0, '10 and 20 are not zeros');
 ok(homeProblems(good + '<a aria-label="Faro: no stories yet"></a>').length === 0, 'the map\'s "no stories yet" for a town is not the home saying so');
+// Security 502b426: a data-release figure of 0 never fails (the card is left out), and with no ready stories the home
+// still builds with a plain "No stories" line.
+const figBand = (v) => `<section class="strip data top"><ul><li><b data-own="stories">8</b></li><li><b data-fig="contracts">${v}</b></li></ul></section>`;
+ok(homeProblems(figBand('0') + lead + nums('8')).length === 0, 'a data figure of 0 is not a build failure');
+ok(homeProblems(band('0') + '<p class="nostories">No stories.</p>' + nums('0'), { stories: 0 }).length === 0, 'no ready stories: the home still builds');
+ok(homeProblems(band('8') + '<p class="nostories">No stories.</p>' + nums('8'), { stories: 5 }).length > 0, '"No stories" with ready stories fails');
 
 // 2. Real builds, each gated.
 const keep = ['manifest.json', 'admin-manifest.json'].map((f) => join(root, '.build', f)).filter(existsSync).map((f) => [f, readFileSync(f)]);
 const outRel = '.build/home-selftest';
 const run = (today) => {
-  execFileSync(process.execPath, [join(root, 'build', 'build.mjs'), '--out', outRel, '--today', today], { cwd: root, stdio: 'pipe' });
+  const r = spawnSync(process.execPath, [join(root, 'build', 'build.mjs'), '--out', outRel, '--today', today], { cwd: root, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`build --today ${today} failed: ${r.stderr}`);
+  lastWarn = r.stderr;
   let gate = '';
   try { gate = execFileSync(process.execPath, [join(root, 'build', 'check.mjs')], { cwd: root, stdio: 'pipe' }).toString(); }
   catch (e) { gate = `FAIL ${e.stdout}${e.stderr}`; }
-  return { home: readFileSync(join(root, outRel, 'index.html'), 'utf8'), gate, m: JSON.parse(readFileSync(join(root, '.build', 'manifest.json'), 'utf8')) };
+  return { home: readFileSync(join(root, outRel, 'index.html'), 'utf8'), gate, m: JSON.parse(readFileSync(join(root, '.build', 'manifest.json'), 'utf8')), warn: lastWarn };
 };
 try {
   // A week with stories: the front is this week's.
@@ -82,8 +91,20 @@ try {
   ok(/Explore links https:\/\/data\.promptugal\.news\/sources\/ipma-warnings\/, not a cleared page/.test(gateOn(e.home.replace('sources/ea-flood/', 'sources/ipma-warnings/'))), 'the gate refuses an Explore link to IPMA');
   ok(/Explore names a source not cleared: TfL/.test(gateOn(e.home.replace('London notices from Contracts Finder', 'TfL line status'))), 'the gate refuses a held name in Explore');
   ok(/Explore is there 0 times/.test(gateOn(e.home.replace(ex, ''))), 'the gate refuses a home without Explore');
-  ok(/the home says "No stories yet"/.test(gateOn(e.home.replace('<div class="front">', '<div class="front"><p>No stories yet this week.</p>'))), 'the gate refuses "No stories yet"');
+  ok(/the home says there are no stories, with ready stories/.test(gateOn(e.home.replace('<div class="front">', '<div class="front"><p>No stories yet this week.</p>'))), 'the gate refuses "No stories yet"');
   ok(/the data band shows 0 for stories/.test(gateOn(e.home.replace(/<b data-own="stories">\d+<\/b>/, '<b data-own="stories">0</b>'))), 'the gate refuses a 0 stories card');
+
+  // Stale data (Security 07b2767): the empty-week build (14 Jun 2027) is months after the 11 Dec reads, so it warns,
+  // labels the band and shows the data's date in the masthead; a build on 12 Dec is current.
+  ok(e.m.data_stale === true && /warning: the data cards are more than 36 hours old/.test(e.warn), 'stale data: the build warns and does not fail');
+  ok(/<p class="asof"><b>Data as of<\/b> <time datetime="2026-12-11T/.test(e.home), 'stale data: the band says "Data as of" the oldest read');
+  ok(/<div class="dl"><time datetime="2026-12-11">Friday 11 December 2026<\/time>/.test(e.home), 'stale data: the masthead shows the data\'s date');
+  ok(/the data is over 36 hours old .* but the band says data as of undefined/.test(gateOn(e.home.replace(/<p class="asof">[\s\S]*?<\/p>/, ''))), 'the gate refuses stale data without the label');
+  ok(/the masthead shows 2027-06-14, not the data's date/.test(gateOn(e.home.replace('<time datetime="2026-12-11">Friday 11 December 2026</time>', '<time datetime="2027-06-14">Monday 14 June 2027</time>'))), 'the gate refuses a build-date masthead over stale data');
+  const c = run('2026-12-12');
+  ok(/^gate: OK/.test(c.gate), `12 Dec build passes the gate: ${c.gate.slice(0, 400)}`);
+  ok(c.m.data_stale === false && !/<p class="asof">/.test(c.home) && !/warning:/.test(c.warn), 'current data: no label, no warning');
+  ok(/<div class="dl"><time datetime="2026-12-12">Saturday 12 December 2026<\/time>/.test(c.home), 'current data: the masthead shows the build date');
 } finally {
   for (const [f, b] of keep) writeFileSync(f, b);
   rmSync(join(root, outRel), { recursive: true, force: true });

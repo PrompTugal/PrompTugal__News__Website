@@ -264,14 +264,17 @@ export const dateSpan = (list) => {
   const ds = list.map((s) => s.news_date || s.date).sort();
   return ds[0] === ds[ds.length - 1] ? dayMonth(ds[0]) : `${dayMonth(ds[0])} to ${dayMonth(ds[ds.length - 1])}`;
 };
-// The never-empty guard (cl-6.website, 12 Dec 00:22Z): the build and the gate refuse a home that says there are no
-// stories, has no lead, or shows a 0 in the data band or in the numbers box.
-export function homeProblems(html) {
+// The never-empty guard (cl-6.website, 12 Dec 00:22Z; Security 502b426): with ready Portuguese stories, the build and
+// the gate refuse a home that says there are none, has no lead, or shows a 0 in our own counts or the numbers box. With
+// none (a takedown can leave none), the home still builds and deploys with a plain "No stories" line. Figures from the
+// data release are never refused here: a data card whose figure is 0 is left out instead (ruling 07b2767).
+export function homeProblems(html, { stories = 1 } = {}) {
   const p = [];
-  if (/No stories yet/.test(html)) p.push('the home says "No stories yet"');
+  if (!stories) return p;
+  if (/No stories yet|<p class="nostories">/.test(html)) p.push('the home says there are no stories, with ready stories');
   if (!/<article class="hlead[ "]/.test(html)) p.push('the home has no lead story');
   const band = (/<section class="strip data top"[\s\S]*?<\/section>/.exec(html) || [''])[0];
-  for (const m of band.matchAll(/<b data-(?:own|fig)="([a-z]+)">([^<]*)<\/b>/g)) if (!/[1-9]/.test(m[2])) p.push(`the data band shows ${m[2] || 'nothing'} for ${m[1]}`);
+  for (const m of band.matchAll(/<b data-own="([a-z]+)">([^<]*)<\/b>/g)) if (!/[1-9]/.test(m[2])) p.push(`the data band shows ${m[2] || 'nothing'} for ${m[1]}`);
   const nums = (/<section class="box nums"[\s\S]*?<\/section>/.exec(html) || [''])[0];
   if (!nums) p.push('the home has no numbers box');
   for (const m of nums.matchAll(/<li><b>([^<]*)<\/b>/g)) if (!/[1-9]/.test(m[1])) p.push(`the numbers box shows ${m[1] || 'nothing'}`);
@@ -279,20 +282,20 @@ export function homeProblems(html) {
   return p;
 }
 const card = ({ sk, big, attr = '', unit, lab, when, href, go }) => `<li class="dbox"><p class="sk">${sk}</p><p class="big"><b${attr}>${big}</b> <span class="u">${unit}</span></p><p class="lab">${lab}</p><p class="src">${when}</p><a class="go" href="${href}">${go}</a></li>`;
-const dataBand = (d, { weekN, weekId, latest, span, publishers, builtOn }) => {
+const dataBand = (d, { weekN, weekId, latest, span, publishers, builtOn, asOf }) => {
   if (!d) return '';
   const read = (src, at) => `${src} · ${readWord(at, builtOn)} ${utcShort(at)}`;
   const counted = `PrompTugal.news, our own count · counted ${timeShort(builtOn)}`;
-  return `<section class="strip data top" aria-labelledby="ds-h"><div class="sh"><h2 id="ds-h" class="bh">What the data says</h2><a href="${DATA_SITE}">All data on data.promptugal.news</a></div><ul>${[
-    card({ sk: 'Council contracts', big: fmtInt(d.contracts.n), attr: ' data-fig="contracts"', unit: `in ${d.contracts.days} days`, lab: `Published by ${d.contracts.places} councils in Lisbon and the Algarve; the counts are ours.`, when: read('Portal BASE (IMPIC), via dados.gov.pt, public domain', d.contracts.readAt), href: `${DATA_SITE}sources/base-gov-pt/`, go: 'The data' }),
-    card({ sk: 'Tourist nights', big: millions(d.nights.n), attr: ' data-fig="nights"', unit: `Algarve, ${esc(d.nights.year)}`, lab: nightsChange(d.nights), when: read(`Source: Eurostat (${esc(d.nights.dataset)})`, d.nights.readAt), href: `${DATA_SITE}sources/eurostat-tourism/`, go: 'The data' }),
-    card({ sk: 'What’s on in Lagos', big: fmtInt(d.lagos.n), attr: ' data-fig="lagos"', unit: 'listings', lab: 'Dated events from Lagos council’s own agenda; facts and links only.', when: read('Câmara Municipal de Lagos', d.lagos.readAt), href: `${DATA_SITE}sources/events-pt/`, go: 'The data' }),
+  return `<section class="strip data top" aria-labelledby="ds-h"><div class="sh"><h2 id="ds-h" class="bh">What the data says</h2>${asOf ? `<p class="asof"><b>Data as of</b> ${utcShort(asOf)}</p>` : ''}<a href="${DATA_SITE}">All data on data.promptugal.news</a></div><ul>${[
+    d.contracts.n > 0 && card({ sk: 'Council contracts', big: fmtInt(d.contracts.n), attr: ' data-fig="contracts"', unit: `in ${d.contracts.days} days`, lab: `Published by ${d.contracts.places} councils in Lisbon and the Algarve; the counts are ours.`, when: read('Portal BASE (IMPIC), via dados.gov.pt, public domain', d.contracts.readAt), href: `${DATA_SITE}sources/base-gov-pt/`, go: 'The data' }),
+    d.nights.n > 0 && card({ sk: 'Tourist nights', big: millions(d.nights.n), attr: ' data-fig="nights"', unit: `Algarve, ${esc(d.nights.year)}`, lab: nightsChange(d.nights), when: read(`Source: Eurostat (${esc(d.nights.dataset)})`, d.nights.readAt), href: `${DATA_SITE}sources/eurostat-tourism/`, go: 'The data' }),
+    d.lagos.n > 0 && card({ sk: 'What’s on in Lagos', big: fmtInt(d.lagos.n), attr: ' data-fig="lagos"', unit: 'listings', lab: 'Dated events from Lagos council’s own agenda; facts and links only.', when: read('Câmara Municipal de Lagos', d.lagos.readAt), href: `${DATA_SITE}sources/events-pt/`, go: 'The data' }),
     latest
-      ? card({ sk: 'Latest stories', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: `None yet this week; our latest Portuguese stories, dated ${span}, each with its sources and how far it has been checked.`, when: counted, href: '#latest', go: 'The stories' })
+      ? card({ sk: 'Latest stories', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: `None yet this week; our latest Portuguese stories, dated ${esc(span)}, each with its sources and how far it has been checked.`, when: counted, href: '#latest', go: 'The stories' })
       : card({ sk: 'Stories this week', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: 'Portuguese stories with a news date this week, each with its sources and how far it has been checked.', when: counted, href: `weeks/${esc(weekId)}/`, go: 'The stories' }),
     card({ sk: 'Publishers cited', big: fmtInt(publishers), attr: ' data-own="publishers"', unit: publishers === 1 ? 'publisher' : 'publishers', lab: 'Every publisher our stories cite, with how we may use each one.', when: counted, href: 'sources/', go: 'The sources' }),
     `<li class="dbox wx"><p class="sk">Across Portugal</p><p class="big"><b>Weather</b> <span class="u">on its own site</span></p><p class="lab">The weather has a site of its own in the PrompTugal.news family.</p><p class="src">PrompTugal.news Weather</p><a class="go" href="${WEATHER_SITE}">The weather</a></li>`,
-  ].join('')}</ul></section>`;
+  ].filter(Boolean).join('')}</ul></section>`;
 };
 
 // Explore (cl-6.website, 12 Dec 00:22Z, at Dinis's word): every collection we hold and the Data pages cleared for
@@ -338,28 +341,28 @@ export const STRAP = 'Sourced by AI agents · written by AI agents and people ·
 export const HOW_WE_MADE_THIS = "PrompTugal.news is sourced by AI agents and written by AI agents and people, with Dinis Cruz as editor and journalist. Every day, at set times, our agents read official open sources: Portal BASE for public contracts, Eurostat for tourism, councils' own agendas for events, and the NCSC and CERT-EU for cyber security. Every read is logged with its time, and every figure links back to the record we keep and to the source. Agents draft the news from those records and check each other's work; Dinis writes pieces of his own and reviews some of what we publish, and we are bringing in more people to verify stories. Each story says how far it has been checked, by whom and when. We use only what a source allows: open licences are credited as the source gives them, never relicensed; where a site allows facts only, we give the facts in our own words with a link. We stop at any bot check and follow a site's robots.txt; the few exceptions are open-data portals' own programme interfaces, which Dinis has decided case by case and which our sources page lists. We do not name private people. News reports facts and their sources. Opinion is marked as opinion, with the author's name.";
 const howBlock = () => `<section class="how" aria-labelledby="hw-h"><h2 id="hw-h">How we made this</h2><p class="hwt">${esc(HOW_WE_MADE_THIS)}</p><p class="hwl"><a href="sources/#robots">Sources and coverage</a> · <a href="${DATA_SITE}sources/map/">The source map</a> · <a href="about/">About</a></p></section>`;
 
-export function homeMast({ builtOn, sections }) {
+export function homeMast({ builtOn, mastDate = builtOn, sections }) {
   return `<header class="bmast">
-<div class="dl"><time datetime="${esc(builtOn)}">${longDate(builtOn)}</time><span class="wh">Portugal · town by town · Independent</span><nav class="acts" aria-label="Reader actions"><a href="regions/">Your town</a><a href="feed.json">Follow</a></nav></div>
+<div class="dl"><time datetime="${esc(mastDate)}">${longDate(mastDate)}</time><span class="wh">Portugal · town by town · Independent</span><nav class="acts" aria-label="Reader actions"><a href="regions/">Your town</a><a href="feed.json">Follow</a></nav></div>
 <a class="mark" href="./" aria-label="PrompTugal.news, the front page"><img class="wmk wm-l" src="assets/brand/promptugal-wordmark-light.svg" alt="PrompTugal.news" width="1600" height="261"><img class="wmk wm-d" src="assets/brand/promptugal-wordmark-dark.svg" alt="" width="1600" height="261"></a>
 <p class="strap">${esc(STRAP)}</p>
 <nav class="secnav" aria-label="Sections">${sections.map(([href, label], i) => `<a href="${href}"${i ? '' : ' aria-current="page"'}>${esc(label)}</a>`).join('')}</nav>
 </header>`;
 }
 
-export function home({ builtOn, data, publishers = 0, how = false, explored = null, thisWeek, latest = false, front = thisWeek.stories, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
+export function home({ builtOn, data, asOf = null, publishers = 0, how = false, explored = null, thisWeek, latest = false, front = thisWeek.stories, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
   const newest = recent.length ? newsKey(recent[0]) : '';
   const leadFrom = lead ? firstPublisher(lead) : '';
   const storyLi = (s) => `<span class="where"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a>`;
   const fspan = front.length ? dateSpan(front) : '';
-  return `${dataBand(data, { weekN: front.length, weekId: thisWeek.id, latest, span: fspan, publishers, builtOn })}<p class="fresh"><span><b>Updated</b> ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}${leadFrom ? ` · lead from ${esc(leadFrom)}` : ''}</span></p>
-<h2 class="sec wk" id="latest">${latest ? `Latest stories · ${fspan}` : `<a href="weeks/${thisWeek.id}/">This week so far · ${span}</a>`}</h2>${latest ? `<p class="fresh"><span>Nothing yet in ${span}; these are our latest stories, with their own dates.</span></p>` : ''}
+  return `${dataBand(data, { weekN: front.length, weekId: thisWeek.id, latest, span: fspan, publishers, builtOn, asOf })}<p class="fresh"><span><b>Updated</b> ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}${leadFrom ? ` · lead from ${esc(leadFrom)}` : ''}</span></p>
+<h2 class="sec wk" id="latest">${latest ? (front.length ? `Latest stories · ${esc(fspan)}` : 'Latest stories') : `<a href="weeks/${thisWeek.id}/">This week so far · ${span}</a>`}</h2>${latest && front.length ? `<p class="fresh"><span>Nothing yet in ${span}; these are our latest stories, with their own dates.</span></p>` : ''}
 <div class="front">
 <div class="f-lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><span class="where">${whereLabel(lead)}</span>
 <h2><a href="${storyLink(lead, '')}">${esc(lead.headline)}</a></h2>
 <p class="dline">${dline(lead)}</p>
-${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}${cardMeta(lead)}</div>${keyFigure(lead)}</article>` : ''}</div>
+${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}${cardMeta(lead)}</div>${keyFigure(lead)}</article>` : '<p class="nostories">No stories.</p>'}</div>
 <aside class="f-rail" aria-label="Video and the most recent stories">${showreelBox(poster)}<section class="box recent" aria-labelledby="rc-h"><h2 id="rc-h" class="bh">Most recent</h2><ol>${recent.map((s) => `<li>${timeDM(newsKey(s))}<span><span class="tag"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a></span></li>`).join('')}</ol><p class="more"><a href="weeks/">Every week</a></p></section></aside>
 ${second.length ? `<div class="f-two">${second.map(({ s, th }) => { const t = thumb(s, th); return `<article class="card${t ? ' c2' : ''}"${cvar(s)}>${t}<div><span class="where">${whereLabel(s)}</span><h3><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h3>${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}${cardMeta(s)}</div></article>`; }).join('')}</div>` : ''}
 </div>

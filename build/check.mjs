@@ -278,6 +278,7 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
 // exactly <slug>.html and <slug>/index.html for each slug (articles/index.html for "index"), nothing else. Each is
 // noindex, has the notice title, links only to the home inside <main>, and has no outbound link but the sites bar.
 // No other page links into articles/, and neither the sitemap nor the feed names it.
+const dataWant = {}, dataReads = {};
 const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</title>';
 {
   const L = JSON.parse(readFileSync(join(root, 'build', 'legacy', 'websummit-articles.json'), 'utf8'));
@@ -309,7 +310,8 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   if (!mast) fail.push('index.html: no wordmark masthead (header.bmast)');
   else {
     for (const w of ['assets/brand/promptugal-wordmark-light.svg', 'assets/brand/promptugal-wordmark-dark.svg']) if (!mast.includes(`src="${w}"`) || !text.has(w)) fail.push(`index.html: the masthead lacks ${w}`);
-    if (!mast.includes(`<time datetime="${m.today}">`)) fail.push(`index.html: the dateline is not the build date ${m.today}`);
+    // The dateline is the build date, or the data's date when the cards are over 36 hours old (checked with the band below).
+    if (!mast.includes(`<time datetime="${m.data_stale ? String(m.data_as_of).slice(0, 10) : m.today}">`)) fail.push(`index.html: the dateline is not the ${m.data_stale ? 'data' : 'build'} date`);
     const acts = (/<nav class="acts"[^>]*>([\s\S]*?)<\/nav>/.exec(mast) || ['', ''])[1];
     const actLinks = [...acts.matchAll(/href="([^"]*)"/g)].map(([, h]) => h);
     if (JSON.stringify(actLinks) !== JSON.stringify(['regions/', 'feed.json'])) fail.push(`index.html: reader actions link ${actLinks.join(', ') || 'nothing'}, not exactly regions/ and feed.json`);
@@ -393,7 +395,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
       const shape = Object.fromEntries(Object.keys(J[k]).sort().map((x) => [x, J[k][x] === null ? 'null' : Array.isArray(J[k][x]) ? 'array' : typeof J[k][x]]));
       if (JSON.stringify(shape) !== JSON.stringify(DATA_SHAPES[k])) fail.push(`${k}: its shape differs from News__Data 3c2e4794`);
     }
-    const want = {};
+    const want = dataWant;
     if (J.data_contracts) want.contracts = J.data_contracts.counts.contracts.toLocaleString('en-GB');
     if (J.data_tourism) {
       const rows = J.data_tourism.rows.filter((r) => r.dataset === 'tour_occ_nin2' && r.geo === 'PT15' && r.partner === 'TOTAL' && /^\d{4}$/.test(r.time));
@@ -401,6 +403,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
       if (last) want.nights = `${(last.nights / 1e6).toFixed(1)}m`;
     }
     if (J.data_events) want.lagos = J.data_events.counts.by_source['www.cm-lagos.pt'].toLocaleString('en-GB');
+    for (const [k, f] of [['contracts', 'data_contracts'], ['nights', 'data_tourism'], ['lagos', 'data_events']]) if (J[f] && k in want) dataReads[k] = J[f].read_at;
     const shown = [...home.matchAll(/<b data-fig="([a-z]+)">([^<]*)<\/b>/g)];
     for (const [, k, v] of shown) if (!(k in want)) fail.push(`index.html: a data figure ${k} with no cleared, pinned source`); else if (v !== want[k]) fail.push(`index.html: data figure ${k} shows ${v}, the pinned bytes give ${want[k]}`);
   } else if (/data-fig=/.test(home)) fail.push('index.html: data figures with no News__Data pin');
@@ -413,7 +416,10 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   const band = (/<section class="strip data top"[\s\S]*?<\/section>/.exec(home) || [''])[0];
   if (keys.length) {
     if ((home.match(/<section class="strip data/g) || []).length !== 1) fail.push('index.html: the data band is not there exactly once');
-    if ((band.match(/<li class="dbox/g) || []).length !== 6) fail.push('index.html: the data band does not have six cards');
+    // Six cards, less any data card whose pinned figure is 0 (Security 502b426: left out, never a build failure).
+    const zero = Object.values(dataWant).filter((v) => !/[1-9]/.test(v)).length;
+    if ((band.match(/<li class="dbox/g) || []).length !== 6 - zero) fail.push(`index.html: the data band does not have ${6 - zero} cards`);
+    for (const [k, v] of Object.entries(dataWant)) if (/[1-9]/.test(v) !== new RegExp(`<b data-fig="${k}">`).test(band)) fail.push(`index.html: the ${k} card is ${/[1-9]/.test(v) ? 'missing' : 'shown with a 0'}`);
   }
   for (const [wx] of band.matchAll(/<li class="dbox wx">[\s\S]*?<\/li>/g)) {
     if (/\d/.test(wx.replace(/<[^>]*>/g, ''))) fail.push('index.html: the weather card carries values');
@@ -430,11 +436,23 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     if (own.publishers !== n) fail.push(`index.html: the publishers card shows ${own.publishers}, /sources/ shows ${n}`);
   }
   // The home is never empty (cl-6.website, 12 Dec 00:22Z), and a front filled from the latest stories never says "this week".
-  for (const p of homeProblems(home)) fail.push(`index.html: ${p}`);
+  for (const p of homeProblems(home, { stories: m.portuguese })) fail.push(`index.html: ${p}`);
+  if ((m.home_front === 'none') !== (m.portuguese === 0)) fail.push(`manifest: home_front ${m.home_front} with ${m.portuguese} Portuguese stories`);
+  // Stale data (Security 07b2767): from the pinned bytes, the oldest read among the cards shown; over 36 hours before the
+  // build, the band says "Data as of" it and the masthead shows its date; otherwise the masthead shows the build date.
+  const reads = Object.entries(dataReads).filter(([k]) => /[1-9]/.test(dataWant[k])).map(([, v]) => v).sort();
+  const stale = !!reads[0] && Date.parse(m.build_at) - Date.parse(reads[0]) > 36 * 3600e3;
+  const mast = (/<div class="dl"><time datetime="([^"]*)">/.exec(home) || [])[1];
+  const asof = (/<p class="asof"><b>Data as of<\/b> <time datetime="([^"]*)">/.exec(home) || [])[1];
+  if (stale !== !!m.data_stale) fail.push(`manifest: data_stale is ${m.data_stale}, the pinned reads say ${stale}`);
+  if (stale && asof !== reads[0]) fail.push(`index.html: the data is over 36 hours old (${reads[0]}) but the band says data as of ${asof}`);
+  if (stale && mast !== reads[0].slice(0, 10)) fail.push(`index.html: the data is over 36 hours old but the masthead shows ${mast}, not the data's date`);
+  if (!stale && asof) fail.push('index.html: a "Data as of" label on current data');
+  if (!stale && mast !== m.today) fail.push(`index.html: the masthead shows ${mast}, not the build date ${m.today}`);
   if (m.home_front === 'latest' && /This week so far|Stories this week|Also this week|This week in numbers|aria-current="page">This week</.test(home)) fail.push('index.html: the front shows the latest stories but calls them this week');
   if (m.home_front === 'latest' && !/<h2 class="sec wk" id="latest">Latest stories · /.test(home)) fail.push('index.html: the front shows the latest stories without saying so');
   if (m.home_front === 'this_week' && /Latest stories · /.test(home)) fail.push('index.html: the front has this week\'s stories but says latest');
-  if (m.home_front !== 'latest' && m.home_front !== 'this_week') fail.push(`manifest: home_front is ${m.home_front}`);
+  if (!['latest', 'this_week', 'none'].includes(m.home_front)) fail.push(`manifest: home_front is ${m.home_front}`);
   // Explore: cleared rows only (Editor 30b5f6a section 6; cl-6.website 12 Dec 00:22Z). Data links go only to the
   // cleared source pages, and nothing held (IPMA, ENISA, NVD, CISA, TfL, Open-Meteo, Tavira, Teatro...) is named.
   const ex = home.match(/<section class="explore"[\s\S]*?<\/div><\/section>/g) || [];

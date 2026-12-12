@@ -207,7 +207,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Publishers cited across every ready story, counted as /sources/ counts them (named, linked, not our own records).
 const publishersCited = new Set(ready.flatMap((s) => (s.sources || []).filter((x) => x.url && x.use !== "our_record" && x.name).map((x) => x.name))).size;
 const homeNumbers = [
-  [homeSet.length, `${homeLatest ? 'latest ' : ''}Portuguese ${homeSet.length === 1 ? 'story' : 'stories'}${homeLatest ? `, ${R.dateSpan(homeSet)}` : ' this week'}${weekRegions.length || weekNational ? `: ${[weekRegions.length ? plural(weekRegions.length, 'region', 'regions') : '', weekNational ? 'Portugal-wide' : ''].filter(Boolean).join(' and ')}` : ''}`],
+  ...(homeSet.length ? [[homeSet.length, `${homeLatest ? 'latest ' : ''}Portuguese ${homeSet.length === 1 ? 'story' : 'stories'}${homeLatest ? `, ${R.dateSpan(homeSet)}` : ' this week'}${weekRegions.length || weekNational ? `: ${[weekRegions.length ? plural(weekRegions.length, 'region', 'regions') : '', weekNational ? 'Portugal-wide' : ''].filter(Boolean).join(' and ')}` : ''}`]] : []),
   ...(weekRefs.length ? [[weekRefs.length, `references behind ${homeLatest ? 'these' : "this week's"} stories, from ${plural(weekPubs.size, 'publisher', 'publishers')}`]] : []),
   ...(thisWeek.atc.length ? [[thisWeek.atc.length, `from outside Portugal, in AI, Tech and Cyber`]] : []),
   [ready.length, `stories published in all, over ${plural(weekList.length, 'week', 'weeks')}`],
@@ -219,11 +219,20 @@ const homeFronts = [
   (() => { const list = ready.filter((s) => s.town === 'national'); return { key: 'national', name: 'Portugal-wide', slug: '', page: false, colour: 'var(--ink2)', n: list.length, top: [...list].sort(byNews).slice(0, 3) }; })(),
 ];
 const homeSections = [['./', homeLatest ? 'Latest' : 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About']];
+// How old the data cards are (Security 07b2767): over 36 hours before the build, a push build warns rather than fails
+// (a takedown must always deploy), the band shows "Data as of" the oldest card's read, and the masthead shows the data's
+// date instead of the build date. --today builds count from noon UTC that day, so tests are repeatable.
+const buildAt = args.today ? `${today}T12:00:00Z` : new Date().toISOString();
+const cardReads = data ? [data.contracts.n > 0 && data.contracts.readAt, data.nights.n > 0 && data.nights.readAt, data.lagos.n > 0 && data.lagos.readAt].filter(Boolean).sort() : [];
+const dataAsOf = cardReads[0] || null;
+const dataStale = !!dataAsOf && Date.parse(buildAt) - Date.parse(dataAsOf) > 36 * 3600e3;
+if (dataStale) console.warn(`warning: the data cards are more than 36 hours old (oldest read ${dataAsOf}, build ${buildAt}); the home says "Data as of" and its masthead shows the data's date`);
+const mastDate = dataStale ? dataAsOf.slice(0, 10) : today;
 const homeHtml = R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
-  mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, sections: homeSections }),
-  body: R.home({ builtOn: today, data, publishers: publishersCited, how: !!robotsLine, explored: R.EXPLORE ? { stories: ready.length, newest: newsKey([...ready].sort(byNews)[0]), weeks: weekList.length, newestWeek: weekList[0].id, regions: regionList.length, towns: townList.length, intl: intl.length, intlNewest: intl.length ? newsKey([...intl].sort(byNews)[0]) : '', publishers: publishersCited } : null, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: homeRecent, numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) });
+  mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, mastDate, sections: homeSections }),
+  body: R.home({ builtOn: today, data, asOf: dataStale ? dataAsOf : null, publishers: publishersCited, how: !!robotsLine, explored: R.EXPLORE ? { stories: ready.length, newest: newsKey([...ready].sort(byNews)[0]), weeks: weekList.length, newestWeek: weekList[0].id, regions: regionList.length, towns: townList.length, intl: intl.length, intlNewest: intl.length ? newsKey([...intl].sort(byNews)[0]) : '', publishers: publishersCited } : null, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: homeRecent, numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) });
 // The never-empty guard: no "No stories yet", no empty lead, no 0 in the data band or the numbers box.
-const homeBad = R.homeProblems(homeHtml);
+const homeBad = R.homeProblems(homeHtml, { stories: portuguese.length });
 if (homeBad.length) throw new Error(`the home would be empty or show a 0:\n${homeBad.join('\n')}`);
 write('index.html', homeHtml);
 html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList, thisWeekId), '', 'weeks');
@@ -344,7 +353,7 @@ write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
 
 const manifest = {
   built_at: new Date().toISOString(), duration_ms: Date.now() - t0, out: out.slice(root.length + 1), base,
-  today, this_week: thisWeekId, home_front: homeLatest ? 'latest' : 'this_week', home_lead: homeLead && homeLead.id, pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
+  today, this_week: thisWeekId, home_front: !portuguese.length ? 'none' : homeLatest ? 'latest' : 'this_week', portuguese: portuguese.length, data_as_of: dataAsOf, data_stale: dataStale, mast_date: mastDate, build_at: buildAt, home_lead: homeLead && homeLead.id, pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
   held: held.map((s) => ({ id: s.id, headline: s.headline })), international: intl.map((s) => s.id), legacy: [...legacyFiles], files,
 };
 mkdirSync(join(root, '.build'), { recursive: true });
