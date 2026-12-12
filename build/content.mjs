@@ -84,6 +84,8 @@ export const correctionLead = (at) => `Correction, ${Number(at.slice(8, 10))} ${
 export const DATE_LABELS = {
   feed_pubdate: 'Published', contract_published: 'Contract published', latest_contract_published: 'Latest contract published',
   reference_period_end: 'Period ending', read: 'Read', dataset_modified: 'Dataset updated', sitemap_lastmod: 'Last modified',
+  // An agenda or listing page read on a date (cl-6.website, 12 Dec, for Editor 38c9409): never our_record, needs date_read.
+  listing: 'Listing page, read',
 };
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
@@ -215,6 +217,7 @@ export function checkStories(doc, towns = null) {
     for (const x of sources) {
       if (!Object.hasOwn(DATE_LABELS, x.date_kind ?? '')) errors.push(`${where}: reference ${x.name} has a date_kind the site does not know: ${x.date_kind}`);
       if (x.date_kind === 'read' && x.use !== 'our_record') errors.push(`${where}: reference ${x.name} is dated "read" but is not our_record`);
+      if (x.date_kind === 'listing' && (x.use === 'our_record' || !DATE.test(x.date_read || '') || x.date !== x.date_read)) errors.push(`${where}: reference ${x.name} is a listing page: not our_record, with date_read, dated the day it was read`);
       if (x.source_updated != null && !DATE.test(x.source_updated)) errors.push(`${where}: reference ${x.name} source_updated is not YYYY-MM-DD`);
       // via (Editor b0941b7): the portal a reference was reached through, e.g. "dados.gov.pt"; a plain short name only.
       if (x.via != null && !(typeof x.via === 'string' && VIA.test(x.via))) errors.push(`${where}: reference ${x.name} via is not a plain short name: ${JSON.stringify(x.via)}`);

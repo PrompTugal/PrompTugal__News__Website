@@ -533,7 +533,7 @@ ${verTrail(s)}
 <section class="references" aria-labelledby="refs"><h2 id="refs" class="sec">References</h2>
 <ol>
 ${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.licence && (x.use === 'open_data' || (x.use === 'credited' && x.licence_url)) ? licenceSpan(x) : ''}${x.via ? ` <span class="via">via ${esc(x.via)}</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}
-<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${timeShort(x.date)}` : 'Date not given'}${x.source_updated ? ` · updated ${timeShort(x.source_updated)}` : ''}${x.date_read && !(x.date_kind === 'read' && x.date_read === x.date) ? ` · read ${timeShort(x.date_read)}` : ''}</span>${x.rights_note ? `\n<span class="rights">${rightsNote(x.rights_note)}</span>` : ''}</li>`).join('\n')}
+<span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${timeShort(x.date)}` : 'Date not given'}${x.source_updated ? ` · updated ${timeShort(x.source_updated)}` : ''}${x.date_read && !((x.date_kind === 'read' || x.date_kind === 'listing') && x.date_read === x.date) ? ` · read ${timeShort(x.date_read)}` : ''}</span>${x.rights_note ? `\n<span class="rights">${rightsNote(x.rights_note)}</span>` : ''}</li>`).join('\n')}
 </ol>
 <p class="meta">Links lead to other websites, which have their own policies.</p>
 </section>

@@ -131,7 +131,7 @@ try {
   writeFileSync(mfp, JSON.stringify(mBad));
   const pubGate = gateOn(e.home);
   writeFileSync(mfp, mOrig);
-  ok(/story s36 has publish false but is ready/.test(pubGate) && /ready count 31 is not the 30 stories with publish true/.test(pubGate), 'the gate refuses a publish:false story marked ready');
+  ok(/story s36 has publish false but is ready/.test(pubGate) && new RegExp(`ready count ${mBad.ready.length} is not the ${mBad.ready.length - 1} stories with publish true`).test(pubGate), 'the gate refuses a publish:false story marked ready');
   ok(e.m.held.some((h) => h.id === 's36') && e.m.held.some((h) => h.id === 's37') && !e.m.ready.includes('s36') && !e.m.ready.includes('s37'), 's36 and s37 (publish false) are held');
   // The feed carries its licence line (cl-6.website, 12 Dec), and the gate refuses a feed without it.
   const fp = join(root, outRel, 'feed.json'), fOrig = readFileSync(fp, 'utf8'), fj = JSON.parse(fOrig);
