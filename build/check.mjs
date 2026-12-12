@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
-import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml } from './render.mjs';
+import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta } from './render.mjs';
 import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
 import { ADMIN, adminProblems } from './admin.mjs';
 
@@ -542,6 +542,10 @@ for (const f of htmlFiles) {
 if (text.has('feed.json')) {
   let feed = null;
   try { feed = JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not JSON'); }
+  // Its licence line, authors and extension, exactly (cl-6.website, 12 Dec); the authors page must exist.
+  const want = feedMeta(m.base);
+  for (const k of Object.keys(want)) if (!feed || JSON.stringify(feed[k]) !== JSON.stringify(want[k])) fail.push(`feed.json: ${k} is not ${JSON.stringify(want[k])}`);
+  if (!text.has('about/reader/index.html')) fail.push('feed.json: its authors link, about/reader/, has no page');
   for (const it of (feed && feed.items) || []) {
     for (const k of ['id', 'url', 'title', 'content_text', 'date_published']) if (typeof it[k] !== 'string' || !it[k] || /^(null|undefined|NaN)$/.test(it[k])) fail.push(`feed.json: item ${it.id} has an empty ${k}`);
     for (const tag of it.tags || []) if (typeof tag !== 'string' || !tag.trim() || /^(null|undefined|NaN)$/.test(tag)) fail.push(`feed.json: item ${it.id} has an empty tag (${JSON.stringify(tag)})`);

@@ -285,6 +285,10 @@ export function homeProblems(html, { stories = 1 } = {}) {
 // relicensed. Ours is green; others neutral, named as the source names them; a facts-only source gets a dashed chip
 // linking to the source itself. The gate allows exactly these chips, from the pinned bytes, and no others.
 export const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/';
+// The feed's own licence line (cl-6.website, 12 Dec): our text is CC BY 4.0; what we quote or cite keeps its source's
+// licence. The gate requires exactly this description, these authors and this extension.
+export const FEED_DESCRIPTION = `PrompTugal.news stories. Our text is CC BY 4.0 (${CC_BY_4}); quotes, figures and images keep their sources' licences, linked in each story.`;
+export const feedMeta = (base) => ({ description: FEED_DESCRIPTION, authors: [{ name: 'PrompTugal.news', url: `${base}about/reader/` }], _promptugal: { licence: 'CC-BY-4.0' } });
 // Eurostat's statistical data are not CC BY 4.0 (that covers its website's editorial content): reuse is authorised
 // provided the source is acknowledged, under the Commission Decision of 12 December 2011 (cl-6.rights, Agent__Rights
 // eb74836, register/front-page-wording.md, correction section).

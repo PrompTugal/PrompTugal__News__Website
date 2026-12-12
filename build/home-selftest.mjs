@@ -129,6 +129,11 @@ try {
   writeFileSync(mfp, mOrig);
   ok(/story s36 has publish false but is ready/.test(pubGate) && /ready count 31 is not the 30 stories with publish true/.test(pubGate), 'the gate refuses a publish:false story marked ready');
   ok(e.m.held.some((h) => h.id === 's36') && e.m.held.some((h) => h.id === 's37') && !e.m.ready.includes('s36') && !e.m.ready.includes('s37'), 's36 and s37 (publish false) are held');
+  // The feed carries its licence line (cl-6.website, 12 Dec), and the gate refuses a feed without it.
+  const fp = join(root, outRel, 'feed.json'), fOrig = readFileSync(fp, 'utf8'), fj = JSON.parse(fOrig);
+  ok(/^PrompTugal\.news stories\. Our text is CC BY 4\.0 \(https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/\); quotes, figures and images keep their sources' licences, linked in each story\.$/.test(fj.description) && fj.authors[0].url === 'https://promptugal.news/about/reader/' && fj._promptugal.licence === 'CC-BY-4.0', 'feed: licence line, authors and extension');
+  delete fj.description;
+  ok(/feed\.json: description is not/.test(gateOnPage(fp, JSON.stringify(fj), fOrig)), 'the gate refuses a feed without its licence line');
   const c = run('2026-12-12');
   ok(/^gate: OK/.test(c.gate), `12 Dec build passes the gate: ${c.gate.slice(0, 400)}`);
   ok(c.m.data_stale === false && !/<p class="asof">/.test(c.home) && !/warning:/.test(c.warn), 'current data: no label, no warning');
