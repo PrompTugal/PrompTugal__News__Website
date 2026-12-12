@@ -12,6 +12,39 @@ import { createHash } from 'node:crypto';
 
 export const ADMIN = false;
 
+// /admin/design-prompt/ (Dinis, cl-6.homepage session, event 9f21f1aa, 02:50:09Z: "can you create a page on the admin
+// section and then link it to me of a prompt for ChatGPT?"). Its own switch, on, independent of the decisions, images and
+// vault parts above. The text is pinned in content.lock.json as design_prompt (cl-6.homepage's notes) and shown from the
+// line "You are a senior editorial designer" to the end, escaped, in a read-only box: select all, then copy. No script.
+export const DESIGN_PROMPT = true;
+export const PROMPT_PAGE = 'admin/design-prompt/index.html';
+export const PROMPT_START = 'You are a senior editorial designer';
+export function promptText(md) {
+  const i = typeof md === 'string' ? md.indexOf(PROMPT_START) : -1;
+  if (i < 0 || (i > 0 && md[i - 1] !== '\n')) throw new Error(`design prompt: no line starting "${PROMPT_START}"`);
+  return md.slice(i);
+}
+export const promptPage = (text, pin, esc) => `<article class="prose"><h1>Design prompt for ChatGPT</h1>
+<p class="meta">From cl-6.homepage's notes: <code>${esc(pin.path)}</code> in <code>${esc(pin.repo)}</code> at commit <code>${esc(pin.commit.slice(0, 7))}</code>. Select all the text in the box, then copy it.</p>
+<textarea class="prompt" readonly rows="30" aria-label="The prompt">${esc(text)}</textarea></article>`;
+// The gate for that page: there exactly when its switch is on, noindex and nofollow, no script, /admin/ disallowed in
+// robots.txt, named by no public page, sitemap or feed, and its box holding exactly the pinned text, escaped.
+export function promptProblems({ on, files, text, kept, esc }) {
+  const out = [];
+  const page = text.get(PROMPT_PAGE);
+  if (!on) { if (files.includes(PROMPT_PAGE)) out.push(`${PROMPT_PAGE}: built while its switch is off`); return out; }
+  if (!page) return [`${PROMPT_PAGE}: its switch is on but the page is missing`];
+  if (!page.includes(ROBOTS_META)) out.push(`${PROMPT_PAGE}: no noindex, nofollow`);
+  if (/<script/i.test(page)) out.push(`${PROMPT_PAGE}: carries a script`);
+  if (!/^Disallow: \/admin\/$/m.test(text.get('robots.txt') || '')) out.push('robots.txt: no "Disallow: /admin/"');
+  for (const f of ['sitemap.xml', 'feed.json']) if (/\/admin\//.test(text.get(f) || '')) out.push(`${f}: names /admin/`);
+  for (const [f, t] of text) if (!f.startsWith('admin/') && f.endsWith('.html') && /href="[^"]*admin\//.test(t)) out.push(`${f}: a public page links to /admin/`);
+  if (typeof kept !== 'string') return [...out, `${PROMPT_PAGE}: no kept copy of the pinned prompt to check against`];
+  const box = (/<textarea class="prompt" readonly rows="30" aria-label="The prompt">([\s\S]*?)<\/textarea>/.exec(page) || [])[1];
+  if (box !== esc(promptText(kept))) out.push(`${PROMPT_PAGE}: the box is not the pinned prompt, escaped`);
+  return out;
+}
+
 export const IMAGE_PATH = /^[a-z0-9][a-z0-9._-]{0,80}\.(png|jpe?g|webp)$/;
 const SHA64 = /^[0-9a-f]{64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -127,7 +160,8 @@ export function imagePage(m, esc) {
 // bytes(path): a file's bytes; manifest: the pinned image manifest (or null when the switch is off).
 export function adminProblems({ on, files, text, bytes, manifest }) {
   const out = [];
-  const adm = files.filter((f) => f.startsWith('admin/'));
+  // The design prompt page has its own switch and its own checks (promptProblems).
+  const adm = files.filter((f) => f.startsWith('admin/') && f !== PROMPT_PAGE);
   const robots = text.get('robots.txt') || '';
   if (!on) {
     if (adm.length) out.push(`admin/: the section is switched off, but the build has ${adm.slice(0, 3).join(', ')}${adm.length > 3 ? ' and more' : ''}`);

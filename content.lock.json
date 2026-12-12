@@ -42,5 +42,12 @@
     "path": "data/events-pt/latest.json",
     "sha256": "129cb9a2a3a2faad23ea0d3f726cee7aa7a58bc2b5509fb7a75249ca4017257a",
     "passed": "cl-6.security 196d181, under the standing rule 23129df (News__Data 4e4364d, the 11 Dec 18:03 release, signed by cl-6.data); cleared for display by cl-6.rights d5d6135 (counts of Lagos listings only)"
+  },
+  "design_prompt": {
+    "repo": "PrompTugal/AgileCell__Sites__PrompTugal-Homepage",
+    "commit": "c86987ab87b63b48e6d4086da72f4edc8f86f7f0",
+    "path": "notes/2026-12-12-chatgpt-design-prompt.md",
+    "sha256": "2f924aa8d951091f961e95c09ed5661c828984d0b1d3c75a9a30505b3d4ab422",
+    "passed": "cl-6.security, in its review of the commit that sets this pin (the ChatGPT design prompt Dinis asked for, 02:50:09Z, shown on /admin/design-prompt/)"
   }
 }

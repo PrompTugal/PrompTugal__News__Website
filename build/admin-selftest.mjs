@@ -97,5 +97,25 @@ ok(has(A.adminProblems(tree({ bin: { 'admin/images/extra.png': img } })), /not i
 ok(has(A.adminProblems(tree({ manifest: [entry(), entry({ path: 'missing.png' })] })), /in the manifest but not served/), 'refused: a manifest image that is not served');
 ok(has(A.adminProblems(tree({ manifest: [entry({ rights_ruling: '' })] })), /no rights/), 'refused: the gate re-checks rights clearance in the manifest');
 
+// /admin/design-prompt/ (Dinis, 02:50:09Z): its own switch and gate.
+const md = '# Prompt\n\nWritten by someone@PrompTugal.dinis.\n\n---\n\nYou are a senior editorial designer. Make <bold> & bright pages.\n\n## Keep\n- all of it\n';
+const ptext = A.promptText(md);
+ok(ptext.startsWith('You are a senior editorial designer') && ptext.endsWith('- all of it\n') && !ptext.includes('someone@'), 'the prompt is taken from its first line to the end, nothing above it');
+let threw = false; try { A.promptText('no such line'); } catch { threw = true; }
+ok(threw, 'a file without the prompt line fails the build');
+const ppin = { repo: 'PrompTugal/AgileCell__Sites__PrompTugal-Homepage', commit: 'c'.repeat(40), path: 'notes/x.md' };
+const ppage = page({ title: 'Design prompt | PrompTugal.news', depth: 2, body: A.promptPage(ptext, ppin, esc), css: '', noindex: 'noindex, nofollow' });
+ok(ppage.includes('Make &lt;bold&gt; &amp; bright pages.') && !ppage.includes('<bold>') && !/<script/i.test(ppage), 'the prompt is shown escaped, as text, with no script');
+const ptree = (over = {}) => new Map([['index.html', '<p>home</p>'], ['robots.txt', 'User-agent: *\nDisallow: /admin/\n'], ['sitemap.xml', '<urlset></urlset>'], [A.PROMPT_PAGE, ppage], ...Object.entries(over)]);
+const pfiles = ['index.html', 'robots.txt', 'sitemap.xml', A.PROMPT_PAGE];
+ok(A.promptProblems({ on: true, files: pfiles, text: ptree(), kept: md, esc }).length === 0, 'design prompt: the page, robots and the kept text pass');
+ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree(), kept: md.replace('bright', 'dull'), esc }), /the box is not the pinned prompt/), 'design prompt: a box that differs from the pinned text is refused');
+ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ [A.PROMPT_PAGE]: ppage.replace('<meta name="robots" content="noindex, nofollow">', '') }), kept: md, esc }), /no noindex, nofollow/), 'design prompt: a page without noindex is refused');
+ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ [A.PROMPT_PAGE]: ppage.replace('</article>', '<script>copy()</script></article>') }), kept: md, esc }), /carries a script/), 'design prompt: a script is refused');
+ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'index.html': '<a href="admin/design-prompt/">x</a>' }), kept: md, esc }), /a public page links to \/admin\//), 'design prompt: a public link to it is refused');
+ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'robots.txt': 'User-agent: *\n' }), kept: md, esc }), /no "Disallow: \/admin\/"/), 'design prompt: robots.txt must disallow /admin/');
+ok(has(A.promptProblems({ on: false, files: pfiles, text: ptree(), kept: md, esc }), /built while its switch is off/), 'design prompt: off, the page may not be there');
+ok(A.adminProblems({ on: false, files: pfiles, text: ptree(), bytes: () => Buffer.alloc(0), manifest: null }).length === 0, 'the rest of /admin/ stays off while the design prompt page is on');
+
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

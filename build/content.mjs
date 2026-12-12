@@ -13,7 +13,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Every content read, for the manifest: the gate refuses any that is not at a full commit with a passed sha256.
 export const reads = [];
-export async function loadPinned(pin, { root, contentDir }) {
+export async function loadPinned(pin, { root, contentDir, raw = false }) {
   if (!pin || !REPO.test(pin.repo || '')) throw new Error(`content.lock.json: bad repo ${JSON.stringify(pin && pin.repo)}`);
   if (!SHA.test(pin.commit || '')) throw new Error(`content.lock.json: ${pin.repo} must be pinned to a full 40-hex commit`);
   if (!pin.path || pin.path.includes('..') || pin.path.startsWith('/')) throw new Error(`content.lock.json: bad path for ${pin.repo}`);
@@ -41,7 +41,7 @@ export async function loadPinned(pin, { root, contentDir }) {
   mkdirSync(join(root, '.build', 'content'), { recursive: true });
   writeFileSync(join(root, '.build', 'content', `${sha}.json`), text);
   if (pin.sha256 === undefined) console.warn(`note: ${pin.path} at ${pin.commit.slice(0, 7)} has no sha256 in content.lock.json (not yet passed by cl-6.security); read ${sha}`);
-  return JSON.parse(text);
+  return raw ? text : JSON.parse(text);
 }
 
 // The rights class is the leading letter of a source's `rights` (e.g. "B", "B+", "A (CC BY)"); C and D may not carry a story.

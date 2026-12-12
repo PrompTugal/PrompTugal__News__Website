@@ -11,6 +11,7 @@ import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './
 import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
 import { VIEWS, checkViews, viewsPage, sitePaths, viewsDay } from './views.mjs';
+import { DESIGN_PROMPT, PROMPT_PAGE, promptText, promptPage } from './admin.mjs';
 import { ADMIN, readVault, checkManifest, checkImageBytes, decisionView, DECISION_ID, adminIndex, decisionPage, imagePage } from './admin.mjs';
 
 const t0 = Date.now();
@@ -351,10 +352,18 @@ if (ADMIN) {
   }
   for (const d of decisions) adminPage(`admin/decisions/${d.id}/index.html`, 3, `Decision ${d.id} | PrompTugal.news`, decisionPage(d, R.esc));
   adminPage('admin/index.html', 1, 'Admin | PrompTugal.news', adminIndex({ decisions, images: manifest, esc: R.esc }));
-  write('robots.txt', 'User-agent: *\nDisallow: /admin/\n');
   mkdirSync(join(root, '.build'), { recursive: true });
   writeFileSync(join(root, '.build', 'admin-manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
 }
+// /admin/design-prompt/ (build/admin.mjs), its own switch: the pinned prompt in a read-only box, noindex, linked from
+// nowhere public. robots.txt disallows /admin/ whenever any part of it is built.
+if (DESIGN_PROMPT) {
+  const pp = lock.design_prompt;
+  if (!pp) throw new Error('design prompt: content.lock.json has no design_prompt pin');
+  const md = await loadPinned(pp, { root, contentDir, raw: true });
+  write(PROMPT_PAGE, R.page({ title: 'Design prompt | PrompTugal.news', depth: 2, body: promptPage(promptText(md), pp, R.esc), css, noindex: 'noindex, nofollow' }));
+}
+if (ADMIN || DESIGN_PROMPT) write('robots.txt', 'User-agent: *\nDisallow: /admin/\n');
 // /observability/: one day's signed readers count from cl-6.observability, verified here and again by the gate. Paths
 // that are not a page of this edition (the earlier edition's, and the legacy articles/ addresses) are counted in one line.
 if (VIEWS) {

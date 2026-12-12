@@ -14,7 +14,7 @@ import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
 import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
-import { ADMIN, adminProblems } from './admin.mjs';
+import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -704,6 +704,14 @@ try { JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not J
   let manifest = null;
   if (ADMIN) { try { manifest = JSON.parse(readFileSync(join(root, '.build', 'admin-manifest.json'), 'utf8')); } catch { fail.push('admin: no manifest from the build'); } }
   for (const p of adminProblems({ on: ADMIN, files: all, text, bytes: (f) => readFileSync(join(out, f)), manifest })) fail.push(p);
+}
+
+// /admin/design-prompt/ (build/admin.mjs): its own switch; the box holds exactly the pinned prompt.
+{
+  const dp = m.pins.design_prompt;
+  let kept = null;
+  if (DESIGN_PROMPT && dp) { try { kept = readFileSync(join(root, '.build', 'content', `${dp.sha256}.json`), 'utf8'); } catch { kept = null; } }
+  for (const p of promptProblems({ on: DESIGN_PROMPT, files: all, text, kept, esc })) fail.push(p);
 }
 
 // /observability/ (build/views.mjs): off, nothing there and no link to it; on, the kept file and key verify again and the

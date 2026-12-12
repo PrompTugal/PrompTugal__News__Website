@@ -282,3 +282,5 @@ svg .n{font-weight:400;fill:var(--ink2)}
 /* the Editor's beta tag after the kicker, and the record's beta line under the standfirst (12 Dec) */
 .beta{display:inline-block;font:700 10.5px/1.6 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);border:1px solid var(--ink2);border-radius:3px;padding:0 5px;margin-left:6px;vertical-align:1px}
 .betanote{font:14px/1.45 var(--sans);color:var(--ink2);margin:8px 0 0}
+/* /admin/design-prompt/: the prompt in a read-only box, to select and copy (no script) */
+.prompt{display:block;width:100%;min-height:24em;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel);border:1px solid var(--hair);border-radius:4px;padding:10px;resize:vertical}
