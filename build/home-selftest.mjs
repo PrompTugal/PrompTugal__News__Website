@@ -113,6 +113,14 @@ try {
   ok(/the lagos card's licence chip is not exactly/.test(gateOn(e.home.replace('href="https://www.cm-lagos.pt/municipio/eventos"', 'href="https://example.com/"'))), 'the gate refuses a chip linking elsewhere');
   ok(/the nights card's licence chip is not exactly/.test(gateOn(e.home.replace('<p class="lic"><a class="chip other" rel="license noopener" href="https://ec.europa.eu/eurostat/en/help/copyright-notice">Eurostat · reuse authorised, source acknowledged</a></p>', ''))), 'the gate refuses a missing chip');
   ok(/a licence chip on a card with no value/.test(gateOn(e.home.replace('<p class="sk">Across Portugal</p>', '<p class="sk">Across Portugal</p><p class="lic"><a class="chip ours" rel="license noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 · ours</a></p>'))), 'the gate refuses a chip on the weather card');
+  // Corrections and Eurostat site-wide (Editor b7655a4; cl-6.rights eb74836): s33 carries its dated correction, and the
+  // gate refuses Eurostat data labelled CC BY on any page, a correction line excepted.
+  const s33p = join(root, outRel, 'stories', 's33', 'index.html'), s33 = readFileSync(s33p, 'utf8');
+  ok(/<p class="credit">Source: Eurostat; percentages calculated by PrompTugal.news<\/p><p class="corr" data-at="2026-12-12">Correction, 12 December 2026: /.test(s33), 's33: credit corrected, dated correction under it');
+  ok((s33.match(/<a href="https:\/\/ec\.europa\.eu\/eurostat\/en\/help\/copyright-notice" rel="license noopener">Eurostat, reuse authorised, source acknowledged<\/a>/g) || []).length === 3, 's33: three Eurostat references link the copyright notice');
+  const gateOnPage = (p, html, orig) => { writeFileSync(p, html); try { return gateOn(e.home); } finally { writeFileSync(p, orig); } };
+  ok(/stories\/s33\/index.html: Eurostat data labelled CC BY/.test(gateOnPage(s33p, s33.replace('rel="license noopener">Eurostat, reuse authorised, source acknowledged</a>', 'rel="license noopener">CC BY 4.0</a>'), s33)), 'the gate refuses a story reference labelling Eurostat CC BY');
+  ok(/stories\/s33\/index.html: Eurostat data labelled CC BY/.test(gateOnPage(s33p, s33.replace('<p class="credit">Source: Eurostat;', '<p class="credit">Source: Eurostat (CC BY 4.0);'), s33)), 'the gate refuses a credit line labelling Eurostat CC BY');
   const c = run('2026-12-12');
   ok(/^gate: OK/.test(c.gate), `12 Dec build passes the gate: ${c.gate.slice(0, 400)}`);
   ok(c.m.data_stale === false && !/<p class="asof">/.test(c.home) && !/warning:/.test(c.warn), 'current data: no label, no warning');

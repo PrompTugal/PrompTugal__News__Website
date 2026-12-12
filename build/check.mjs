@@ -181,7 +181,12 @@ const VIA_SPAN = /<span class="via">via [\p{L}\p{N}][\p{L}\p{N} .()-]{0,39}<\/sp
 const CC_HREF = /^https:\/\/creativecommons\.org\/[A-Za-z0-9._\/-]*$/;
 // The one other licence deed allowed, exactly (OGL v3.0), with the same place rules as the Creative Commons deeds.
 const OGL_V3 = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
-const LICENCE_HREF = (h) => CC_HREF.test(h) || h === OGL_V3;
+// And Eurostat's copyright notice, exactly (cl-6.rights, Agent__Rights eb74836): its data's terms, not a CC deed.
+const EUROSTAT_NOTICE = 'https://ec.europa.eu/eurostat/en/help/copyright-notice';
+const LICENCE_HREF = (h) => CC_HREF.test(h) || h === OGL_V3 || h === EUROSTAT_NOTICE;
+// Eurostat's statistical data are never labelled CC BY (cl-6.rights eb74836): no list item, paragraph or table row
+// on any page names Eurostat and CC BY together. A dated correction (<p class="corr">) may name the old label to correct it.
+for (const [f, t] of text) for (const [el] of t.matchAll(/<(li|p|tr)\b[^>]*>(?:(?!<\1\b)[\s\S])*?<\/\1>/g)) if (!/^<p class="corr" data-at="\d{4}-\d{2}-\d{2}">Correction, /.test(el) && /Eurostat/.test(el) && /CC BY/.test(el)) fail.push(`${f}: Eurostat data labelled CC BY: ${el.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)}`);
 const LICENCE_SPAN = /<span class="licence">\((?:<a href="[^"]*" rel="license noopener">[^<]*<\/a>|[^<]*)\)<\/span>/;
 const RIGHTS_SPAN = /<span class="rights">(?:[^<]|<a href="[^"]*" rel="license noopener">[^<]*<\/a>)*<\/span>/;
 for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:licence|rights)">[\s\S]*?<\/span>/g)) {

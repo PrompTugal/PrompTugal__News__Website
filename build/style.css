@@ -46,6 +46,8 @@ a:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:
 .body{font-size:19px;line-height:1.62}.body p{margin:18px 0}
 .note{border-left:4px solid var(--c);background:var(--panel);padding:4px 14px;margin:18px 0;font-size:15px}.note p{margin:8px 0}
 .credit{font:13px/1.4 var(--sans);color:var(--ink2);margin:14px 0 0}
+/* a dated correction under the credit line (Editor b7655a4) */
+.corr{margin:8px 0 0;padding:6px 10px;border-left:3px solid var(--ink);background:var(--panel);font:14px/1.45 var(--sans);color:var(--ink)}
 .refs ol{margin:0;padding-left:1.4em;font-size:16px}.refs li{margin:0 0 12px;padding-left:4px}.refs li .meta{display:block;margin-top:2px}
 .lic{font-size:13px;color:var(--ink2)}
 /* week page nav */

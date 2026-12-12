@@ -74,7 +74,13 @@ export const VIA = /^[\p{L}\p{N}][\p{L}\p{N} .()-]{0,39}$/u;
 export const CC_URL = /^https:\/\/creativecommons\.org\/[A-Za-z0-9._\/-]*$/;
 // One other licence deed, exactly (cl-6.website and cl-6.security, 3 Dec: OGL v3.0 asks for a link to the licence).
 export const OGL_V3 = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
-export const isLicenceUrl = (u) => typeof u === 'string' && (CC_URL.test(u) || u === OGL_V3);
+// And Eurostat's copyright notice, exactly, for its statistical data: reuse authorised, source acknowledged (cl-6.rights,
+// Agent__Rights eb74836; cl-6.website, 12 Dec).
+export const EUROSTAT_NOTICE = 'https://ec.europa.eu/eurostat/en/help/copyright-notice';
+export const isLicenceUrl = (u) => typeof u === 'string' && (CC_URL.test(u) || u === OGL_V3 || u === EUROSTAT_NOTICE);
+// A correction (Editor b7655a4): [{at, text}], the Editor's own words, plain text only, dated in its first words.
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const correctionLead = (at) => `Correction, ${Number(at.slice(8, 10))} ${LONG_MONTHS[Number(at.slice(5, 7)) - 1]} ${at.slice(0, 4)}: `;
 export const DATE_LABELS = {
   feed_pubdate: 'Published', contract_published: 'Contract published', latest_contract_published: 'Latest contract published',
   reference_period_end: 'Period ending', read: 'Read', dataset_modified: 'Dataset updated', sitemap_lastmod: 'Last modified',
@@ -94,6 +100,7 @@ export function fromArticles(doc) {
       method: typeof a.method === 'string' && a.method.trim() ? a.method : null,
       date: a.latest_source_date, published_by_us: a.published_by_us,
       updated_by_us: a.updated_by_us ?? null, // when we last updated a published story (Editor 21462fb), optional
+      corrections: Array.isArray(a.corrections) ? a.corrections.map((c) => ({ at: c && c.at, text: c && c.text })) : a.corrections == null ? [] : a.corrections,
       reference_period: a.reference_period || null, // "YYYY-MM": the period a data story covers
       status: a.publish === true ? 'ready' : 'not for publishing',
       quotes: a.quotes || [], credit: a.credit || null,
@@ -198,6 +205,11 @@ export function checkStories(doc, towns = null) {
     }
     if (s.news_date != null && !DATE.test(s.news_date)) errors.push(`${where}: news_date is not YYYY-MM-DD`);
     if (s.updated_by_us != null && (!DATE.test(s.updated_by_us) || (s.published_by_us && s.updated_by_us < s.published_by_us))) errors.push(`${where}: updated_by_us is not a YYYY-MM-DD on or after published_by_us`);
+    if (!Array.isArray(s.corrections)) errors.push(`${where}: corrections is not a list`);
+    else for (const c of s.corrections) {
+      if (!DATE.test(c.at || '') || Number.isNaN(Date.parse(c.at)) || (s.published_by_us && c.at < s.published_by_us)) errors.push(`${where}: a correction's at is not a YYYY-MM-DD on or after published_by_us`);
+      else if (typeof c.text !== 'string' || !c.text.startsWith(correctionLead(c.at)) || c.text.length > 600 || /[<>]|https?:/i.test(c.text)) errors.push(`${where}: a correction's text must be plain, under 600 characters, and start "${correctionLead(c.at)}"`);
+    }
     if (s.news_date != null && !NEWS_KINDS.has(s.news_date_kind)) errors.push(`${where}: news_date_kind ${s.news_date_kind} is not one the site knows`);
     if (s.reference_period != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(s.reference_period)) errors.push(`${where}: reference_period is not YYYY-MM`);
     for (const x of sources) {

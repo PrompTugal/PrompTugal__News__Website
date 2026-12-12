@@ -447,7 +447,7 @@ ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${opinion
 ${paras(s.body)}
 </div>
 ${note ? `<div class="note">${note}</div>` : ''}
-${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}
+${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}${(s.corrections || []).map((c) => `<p class="corr" data-at="${esc(c.at)}">${esc(c.text)}</p>`).join('')}
 ${s.published_by_us ? `<p class="meta">Written by PrompTugal.news from the sources below; published ${timeShort(s.published_by_us)}.</p>` : ''}
 ${verTrail(s)}
 <section class="references" aria-labelledby="refs"><h2 id="refs" class="sec">References</h2>
