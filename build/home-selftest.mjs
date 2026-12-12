@@ -56,6 +56,11 @@ try {
   ok(/<section id="stories" class="v3stories"/.test(w.home) && /<section class="statement"/.test(w.home), 'W49: the Home v3 statement and Stories section');
   ok(!/these are our latest stories/.test(w.home), 'W49 never says "our latest stories"');
   ok(homeProblems(w.home).length === 0, 'W49 home passes the guard');
+  // The three cards beside the lead are never empty while stories exist, even in a week with one story (W50: s38 only).
+  const latestCards = (h) => (((/<ul class="latest"[^>]*>([\s\S]*?)<\/ul>/.exec(h) || [])[1] || '').match(/<li\b/g) || []).length;
+  ok(latestCards(w.home) === 3, 'W49: three cards beside the lead');
+  const w50 = run('2026-12-12');
+  ok(/^gate: OK/.test(w50.gate) && w50.m.home_front === 'this_week' && latestCards(w50.home) === 3, `W50, a one-story week: three dated cards beside the lead (${latestCards(w50.home)})`);
 
   // An empty week: the front fills from the latest stories, labelled as such, with real dates.
   const e = run('2027-06-14');

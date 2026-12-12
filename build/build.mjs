@@ -197,6 +197,9 @@ const homeSet = homeLatest ? homeRecent : thisWeek.stories;
 // The lead is the Editor's lead.id when it is in the front's set, else the newest there (Editor's order breaks a tie).
 const homeLead = homeSet.find((s) => lead && s.id === lead.id) || [...homeSet].sort(byNews)[0] || null;
 const homeRest = [...homeSet].filter((s) => s !== homeLead);
+// Home v3's three cards beside the lead: the rest of the front, then, when this week has fewer, the newest Portuguese
+// stories before it, each with its own date, so the column is never empty while stories exist (cl-6.website.dev, 12 Dec).
+const homeMore = [...homeRest, ...homeRecent.filter((s) => s !== homeLead && !homeRest.includes(s))].slice(0, 3);
 const homeSecond = homeRest.slice(0, 4).map((s) => ({ s, th: thumbSvg({ places, towns, here: s.towns || [s.town], label: (s.towns || [s.town]).filter((t) => towns[t] && towns[t].name && !NOT_TOWNS.has(t)).map(R.townName).join(', ') }) }));
 // This week in numbers: counts made here from the pinned stories only. Figures from inside stories and from the Data
 // repository wait for pinned, structured sources (cl-6.website, 5 Dec 01:41Z: leave out rather than hard-code).
@@ -231,7 +234,7 @@ if (dataStale) console.warn(`warning: the data cards are more than 36 hours old 
 const mastDate = dataStale ? dataAsOf.slice(0, 10) : today;
 const homeHtml = R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Portuguese public data, with every source credited, turned into feeds, and the stories we write on top of it.',
   mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, mastDate, sections: homeSections }),
-  body: R.homeV3({ builtOn: today, data, asOf: dataStale ? dataAsOf : null, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, rest: homeRest.slice(0, 3), newest: homeRecent.length ? newsKey(homeRecent[0]) : '', how: !!robotsLine, explored: R.EXPLORE ? { stories: ready.length, newest: newsKey([...ready].sort(byNews)[0]), weeks: weekList.length, newestWeek: weekList[0].id, regions: regionList.length, towns: townList.length, intl: intl.length, intlNewest: intl.length ? newsKey([...intl].sort(byNews)[0]) : '', publishers: publishersCited } : null }) });
+  body: R.homeV3({ builtOn: today, data, asOf: dataStale ? dataAsOf : null, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, rest: homeMore, newest: homeRecent.length ? newsKey(homeRecent[0]) : '', how: !!robotsLine, explored: R.EXPLORE ? { stories: ready.length, newest: newsKey([...ready].sort(byNews)[0]), weeks: weekList.length, newestWeek: weekList[0].id, regions: regionList.length, towns: townList.length, intl: intl.length, intlNewest: intl.length ? newsKey([...intl].sort(byNews)[0]) : '', publishers: publishersCited } : null }) });
 // The never-empty guard: no "No stories yet", no empty lead, no 0 in the data band or the numbers box.
 const homeBad = R.homeProblems(homeHtml, { stories: portuguese.length });
 if (homeBad.length) throw new Error(`the home would be empty or show a 0:\n${homeBad.join('\n')}`);
