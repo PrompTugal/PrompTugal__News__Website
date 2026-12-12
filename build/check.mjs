@@ -15,7 +15,7 @@ import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from '.
 import { OBS_READER_EN, OBS_READER_PT } from './render.mjs';
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
 import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
-import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems } from './admin.mjs';
+import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems, ADMIN_INDEX, ADMIN_INDEX_PAGE, ADMIN_INDEX_LINKS, adminIndexProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
 import { bylineHtml, authorPage, whoWrites } from './render.mjs';
@@ -248,6 +248,8 @@ for (const f of htmlFiles) {
     if (f === 'index.html' && HOME_OUTBOUND.includes(href)) continue; // Home v3: the strategy, Where journalists start, the one address, our CC BY deed
     if (f === 'about/reader/index.html' && href === READER_LINK) continue;
     if (f === 'sources/index.html' && href === DATA_SOURCE_MAP) continue;
+    // The unlisted /admin/ index (Dinis 13:21:06Z): its exact allowed links and nothing else.
+    if (f === ADMIN_INDEX_PAGE && ADMIN_INDEX_LINKS.includes(href)) continue;
     // The key list links each entry to its home's repository, pinned commit and directory, and to nothing else.
     if (f === 'keys/index.html' && KEY_SOURCES.has(href)) continue;
     const fp = isExternal(href) ? firstParty(href) : null;
@@ -793,6 +795,7 @@ try { JSON.parse(text.get('feed.json')); } catch { fail.push('feed.json is not J
   let kept = null;
   if (DESIGN_PROMPT && dp) { try { kept = readFileSync(join(root, '.build', 'content', `${dp.sha256}.json`), 'utf8'); } catch { kept = null; } }
   for (const p of promptProblems({ on: DESIGN_PROMPT, files: all, text, kept, esc })) fail.push(p);
+  for (const p of adminIndexProblems({ on: ADMIN_INDEX, files: all, text })) fail.push(p);
 }
 
 // /observability/ (build/views.mjs): off, nothing there and no link to it; on, the kept file and key verify again and the

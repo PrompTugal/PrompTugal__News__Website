@@ -79,7 +79,7 @@ const tree = (over = {}) => {
 };
 const good = A.adminProblems(tree());
 ok(good.length === 0, `the gate passes a well-formed /admin/ tree${good.length ? ` (${good.join('; ')})` : ''}`);
-ok(has(A.adminProblems({ on: false, files: ['index.html', 'admin/index.html'], text: new Map(), bytes: () => Buffer.alloc(0), manifest: null }), /switched off/), 'refused: anything under admin/ while the switch is off');
+ok(has(A.adminProblems({ on: false, files: ['index.html', 'admin/decisions/2026-12-07__x/index.html'], text: new Map(), bytes: () => Buffer.alloc(0), manifest: null }), /switched off/), 'refused: anything under admin/ while the switch is off');
 ok(A.adminProblems({ on: false, files: ['index.html'], text: new Map(), bytes: () => Buffer.alloc(0), manifest: null }).length === 0, 'off, with nothing under admin/, passes');
 ok(has(A.adminProblems(tree({ text: { 'robots.txt': 'User-agent: *\n' } })), /Disallow/), 'refused: robots.txt without Disallow: /admin/');
 ok(has(A.adminProblems(tree({ text: { 'sitemap.xml': '<loc>https://promptugal.news/admin/</loc>' } })), /sitemap.xml: names \/admin\//), 'refused: /admin/ in the sitemap');
@@ -117,6 +117,23 @@ ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'robots.txt': '
 ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'index.html': '<style>/* /admin/design-prompt/: the box */</style><p>home</p>' }), kept: md, esc }), /index.html: a public file names admin\//), 'design prompt: a public page naming admin/ anywhere, a CSS comment included, is refused');
 ok(has(A.promptProblems({ on: false, files: pfiles, text: ptree(), kept: md, esc }), /built while its switch is off/), 'design prompt: off, the page may not be there');
 ok(A.adminProblems({ on: false, files: pfiles, text: ptree(), bytes: () => Buffer.alloc(0), manifest: null }).length === 0, 'the rest of /admin/ stays off while the design prompt page is on');
+
+// The /admin/ index (Dinis 13:21:06Z): its own switch; unlisted, no script and so no beacon; the build's status in plain labels.
+const idxBody = A.adminIndexPage({ prompt: true, views: false, earlier: true, feeds: [{ href: 'feed.json', name: 'Our stories' }], status: { site: 'a'.repeat(40), builtAt: '2026-12-12T13:30:00Z', editor: 'b'.repeat(40), data: 'c'.repeat(40), dataAsOf: '2026-12-12T07:03:59Z' }, esc });
+const idx = page({ title: 'Admin | PrompTugal.news', depth: 1, body: idxBody, css: '', noindex: 'noindex, nofollow' });
+ok(idx.includes(A.ROBOTS_META) && !/<script/i.test(idx), 'admin index: noindex, nofollow and no script (no beacon)');
+ok(idxBody.includes('<a href="design-prompt/">') && idxBody.includes('<a href="../observability/earlier-edition/">') && !idxBody.includes('<a href="../observability/">'), 'admin index: lists the design prompt and the earlier edition, and /observability/ only with VIEWS on');
+ok(idxBody.includes(`<code>${'a'.repeat(12)}</code>`) && idxBody.includes('<code>2026-12-12T13:30:00Z</code>') && idxBody.includes(`<code>${'c'.repeat(12)}, read 2026-12-12T07:03:59Z</code>`), 'admin index: the site commit, build time and News__Data commit and read time');
+ok(A.ADMIN_DESIGN.every(([h]) => idxBody.includes(`<a href="${h}">`) && A.ADMIN_INDEX_LINKS.includes(h)) && idxBody.includes('<a href="https://data.promptugal.news/sources/">Source register</a>'), 'admin index: the design rounds (allowed outbound) and the source register');
+const itree = (over = {}) => new Map([['index.html', '<p>home</p>'], ['robots.txt', 'User-agent: *\nDisallow: /admin/\n'], [A.ADMIN_INDEX_PAGE, idx], ...Object.entries(over)]);
+const ifiles = (t) => [...t.keys()];
+ok(A.adminIndexProblems({ on: true, files: ifiles(itree()), text: itree() }).length === 0, 'admin index: on, passes');
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(itree({ [A.ADMIN_INDEX_PAGE]: `${idx}<script>x()</script>` })), text: itree({ [A.ADMIN_INDEX_PAGE]: `${idx}<script>x()</script>` }) }), /carries a script/), 'admin index: a script is refused');
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(itree({ [A.ADMIN_INDEX_PAGE]: idx.replace(A.ROBOTS_META, '') })), text: itree({ [A.ADMIN_INDEX_PAGE]: idx.replace(A.ROBOTS_META, '') }) }), /no noindex, nofollow/), 'admin index: without noindex, nofollow is refused');
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(itree({ 'robots.txt': 'User-agent: *\n' })), text: itree({ 'robots.txt': 'User-agent: *\n' }) }), /Disallow: \/admin\//), 'admin index: robots.txt must disallow /admin/');
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(itree({ 'index.html': '<a href="admin/">x</a>' })), text: itree({ 'index.html': '<a href="admin/">x</a>' }) }), /a public file names admin\//), 'admin index: a public page naming admin/ is refused');
+ok(has(A.adminIndexProblems({ on: false, files: ifiles(itree()), text: itree() }), /built while its switch is off/), 'admin index: off, the page may not be there');
+ok(A.adminProblems({ on: false, files: ifiles(itree()), text: itree(), bytes: () => Buffer.alloc(0), manifest: null }).length === 0, 'the decisions and images part stays off while the index is on');
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

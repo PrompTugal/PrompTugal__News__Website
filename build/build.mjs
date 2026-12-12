@@ -1,6 +1,7 @@
 // PrompTugal.news static build: node build/build.mjs [--out dist] [--content-dir DIR] [--base URL] [--today YYYY-MM-DD]
 // Reads only the files pinned in content.lock.json, renders the pages the site keeps (site plan v0.2), writes --out.
 // No dependencies. Writes .build/manifest.json (not published) for the gate, build/check.mjs.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,7 @@ import { authorProblems, authorPieces } from './authors.mjs';
 import { editorSignOff } from './content.mjs';
 import { VIEWS, checkViews, viewsPage, sitePaths, viewsDay, viewsDayLinks, viewsListProblems } from './views.mjs';
 import { EARLIER, EARLIER_DIR, EARLIER_HEADING, earlierFileProblems, earlierIndex, earlierDay, earlierDayLinks } from './earlier.mjs';
-import { DESIGN_PROMPT, PROMPT_PAGE, promptText, promptPage } from './admin.mjs';
+import { DESIGN_PROMPT, PROMPT_PAGE, promptText, promptPage, ADMIN_INDEX, ADMIN_INDEX_PAGE, adminIndexPage } from './admin.mjs';
 import { ADMIN, readVault, checkManifest, checkImageBytes, decisionView, DECISION_ID, adminIndex, decisionPage, imagePage } from './admin.mjs';
 
 const t0 = Date.now();
@@ -404,7 +405,19 @@ if (DESIGN_PROMPT) {
   const md = await loadPinned(pp, { root, contentDir, raw: true });
   write(PROMPT_PAGE, R.page({ title: 'Design prompt | PrompTugal.news', depth: 2, body: promptPage(promptText(md), pp, R.esc), css, noindex: 'noindex, nofollow' }));
 }
-if (ADMIN || DESIGN_PROMPT) write('robots.txt', 'User-agent: *\nDisallow: /admin/\n');
+// /admin/ index (Dinis 13:21:06Z, event ded4d4d6): unlisted, noindex nofollow (so no beacon), robots-disallowed. The build
+// status comes from the build itself: the site commit being built, the build time, and the pins in use.
+if (ADMIN && ADMIN_INDEX) throw new Error('admin: the decisions index (ADMIN) and the /admin/ index (ADMIN_INDEX) both write admin/index.html; merge them first');
+if (ADMIN_INDEX) {
+  let site = process.env.GITHUB_SHA || '';
+  if (!/^[0-9a-f]{40}$/.test(site)) { try { site = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { site = ''; } }
+  const dataPin = lock.data_contracts;
+  write(ADMIN_INDEX_PAGE, R.page({ title: 'Admin | PrompTugal.news', depth: 1, css, noindex: 'noindex, nofollow', body: adminIndexPage({
+    prompt: DESIGN_PROMPT, views: VIEWS, earlier: EARLIER, feeds: R.FEEDS, esc: R.esc,
+    status: { site: /^[0-9a-f]{40}$/.test(site) ? site : '', builtAt: buildAt, editor: lock.stories && lock.stories.commit, data: dataPin && dataPin.commit, dataAsOf },
+  }) }));
+}
+if (ADMIN || DESIGN_PROMPT || ADMIN_INDEX) write('robots.txt', 'User-agent: *\nDisallow: /admin/\n');
 // /observability/: the days' signed readers counts from cl-6.observability, each verified here and again by the gate.
 // Every day has its page at observability/<day>/, and observability/ is the newest day's; the days are linked by date.
 // Paths that are not a page of this edition (the earlier edition's, the legacy articles/ addresses) are counted in one line.

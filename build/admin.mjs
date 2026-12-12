@@ -166,7 +166,9 @@ export function adminProblems({ on, files, text, bytes, manifest }) {
   const adm = files.filter((f) => f.startsWith('admin/') && f !== PROMPT_PAGE);
   const robots = text.get('robots.txt') || '';
   if (!on) {
-    if (adm.length) out.push(`admin/: the section is switched off, but the build has ${adm.slice(0, 3).join(', ')}${adm.length > 3 ? ' and more' : ''}`);
+    // Off, the /admin/ index may be there under its own switch (adminIndexProblems checks it).
+    const rest = adm.filter((f) => f !== ADMIN_INDEX_PAGE);
+    if (rest.length) out.push(`admin/: the section is switched off, but the build has ${rest.slice(0, 3).join(', ')}${rest.length > 3 ? ' and more' : ''}`);
     return out;
   }
   if (!/^Disallow: \/admin\/$/m.test(robots)) out.push('robots.txt: no "Disallow: /admin/"');
@@ -200,3 +202,66 @@ export function adminProblems({ on, files, text, bytes, manifest }) {
 }
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const rightsAndCredit = (view, m) => view.includes(escHtml(m.credit)) && view.includes(`Rights: ${escHtml(m.rights_ruling)}`);
+
+// /admin/ index (Dinis, cl-6.homepage's session, 13:21:06Z, event ded4d4d6: "we also need the admin section"; cl-6.website
+// 13:22Z). Its own switch, on, independent of the decisions, images and vault parts above (ADMIN). Unlisted: noindex,
+// nofollow, robots-disallowed, no beacon, named by no public page. Plain labels for our own use; no public words. It
+// lists the admin pages, the page-view pages, the strategy, the data site and its feeds, our feed, and the build's own
+// status. Outbound, it may link only ADMIN_INDEX_LINKS (and our first-party data site).
+// The decisions and images part (ADMIN) has its own index at the same path; the two are merged before ADMIN is turned on,
+// and the build refuses both switches on together until then.
+export const ADMIN_INDEX = true;
+export const ADMIN_INDEX_PAGE = 'admin/index.html';
+export const ADMIN_STRATEGY = 'https://newsroom.sgit.ai/articles/promptugal-strategy.md';
+// Design rounds (cl-6.newsroom.designer's mocks, named by cl-6.homepage 13:23Z and cl-6.website 13:25Z): GitHub links only,
+// no copies.
+export const ADMIN_DESIGN = [
+  ['https://github.com/PrompTugal/PrompTugal__News__Newsroom/blob/dev/design/homepage/preview-1280.png', 'Home v3 mock (built)'],
+  ['https://github.com/PrompTugal/PrompTugal__News__Newsroom/tree/review/cl-6.newsroom.designer/4d1e5b5/design/homepage', 'Round 1: A Signal, B Town by town, C Front page'],
+  ['https://github.com/PrompTugal/PrompTugal__News__Newsroom/tree/review/cl-6.newsroom.designer/c086c22/design/homepage', 'Round 2 on B: B1 Postcard, B2 Tile map'],
+];
+// The source register and the data API index on data.promptugal.news (cl-6.data, 13:23Z, as of News__Data 7372e6a).
+const DS = 'https://data.promptugal.news/';
+export const ADMIN_REGISTER = [
+  // The register's not-read and gaps pages wait for a ruling: the site-wide rule links only cleared /sources/<id>/ pages.
+  [`${DS}sources/`, 'Source register'], [`${DS}api/v1/sources/index.json`, 'Register, JSON'],
+];
+export const ADMIN_API = [[`${DS}api/v1/index.json`, 'API index'], [`${DS}api/v1/openapi.json`, 'OpenAPI'], [`${DS}api/v1/README.md`, 'API README']];
+export const ADMIN_INDEX_LINKS = [ADMIN_STRATEGY, ...ADMIN_DESIGN.map(([h]) => h)];
+const li = (href, label, note, esc) => `<li><a href="${esc(href)}">${esc(label)}</a>${note ? ` <span class="meta">${esc(note)}</span>` : ''}</li>`;
+export function adminIndexPage({ prompt, views, earlier, feeds, status, esc }) {
+  const st = [
+    ['Site commit', status.site ? status.site.slice(0, 12) : 'not known'],
+    ['Built', status.builtAt],
+    ['Editor articles.json', status.editor ? status.editor.slice(0, 12) : 'not pinned'],
+    ['News__Data', status.data ? `${status.data.slice(0, 12)}, read ${status.dataAsOf || 'not known'}` : 'not pinned'],
+  ];
+  return `<article class="prose admin"><h1>Admin</h1>
+<p class="meta">Unlisted. Not linked from the public site.</p>
+<h2 class="sec" id="pages">Pages</h2>
+<ul>${prompt ? li('design-prompt/', 'Design prompt for ChatGPT', '', esc) : ''}${views ? li('../observability/', 'Page views by day', '', esc) : ''}${earlier ? li('../observability/earlier-edition/', 'Page views, earlier edition (6 Nov to 4 Dec 2026)', '', esc) : ''}</ul>
+<h2 class="sec" id="strategy">Strategy</h2>
+<ul>${li(ADMIN_STRATEGY, 'PrompTugal.news strategy', 'newsroom.sgit.ai', esc)}</ul>
+<h2 class="sec" id="design">Design rounds</h2>
+<ul>${ADMIN_DESIGN.map(([h, l]) => li(h, l, 'GitHub', esc)).join('')}</ul>
+<h2 class="sec" id="sources">Sources</h2>
+<ul>${ADMIN_REGISTER.map(([h, l]) => li(h, l, '', esc)).join('')}</ul>
+<h2 class="sec" id="feeds">Feeds</h2>
+<ul>${li(DS, 'Data site', 'data.promptugal.news', esc)}${ADMIN_API.map(([h, l]) => li(h, l, '', esc)).join('')}${feeds.map((f) => li(f.href.startsWith('http') ? f.href : `../${f.href}`, f.name, f.href.startsWith('http') ? '' : 'this site', esc)).join('')}</ul>
+<h2 class="sec" id="build">Build</h2>
+<table class="tbl"><tbody>${st.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td><code>${esc(v)}</code></td></tr>`).join('')}</tbody></table></article>`;
+}
+// The gate for the index: there exactly when its switch is on; noindex, nofollow; no script (so no beacon); robots-
+// disallowed; named by no public page; outbound links only the allowed ones (first-party data site links are allowed by
+// the site-wide rule).
+export function adminIndexProblems({ on, files, text }) {
+  const out = [];
+  const page = text.get(ADMIN_INDEX_PAGE);
+  if (!on) { if (files.includes(ADMIN_INDEX_PAGE)) out.push(`${ADMIN_INDEX_PAGE}: built while its switch is off`); return out; }
+  if (!page) return [`${ADMIN_INDEX_PAGE}: its switch is on but the page is missing`];
+  if (!page.includes(ROBOTS_META)) out.push(`${ADMIN_INDEX_PAGE}: no noindex, nofollow`);
+  if (/<script/i.test(page)) out.push(`${ADMIN_INDEX_PAGE}: carries a script`);
+  if (!/^Disallow: \/admin\/$/m.test(text.get('robots.txt') || '')) out.push('robots.txt: no "Disallow: /admin/"');
+  for (const [f, t] of text) if (!f.startsWith('admin/') && f !== 'robots.txt' && /admin\//.test(t)) out.push(`${f}: a public file names admin/`);
+  return out;
+}
