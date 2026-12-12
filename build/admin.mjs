@@ -9,6 +9,7 @@
 //
 // The switch is OFF. Off, the build writes nothing under admin/ and the gate fails if anything is there.
 import { createHash } from 'node:crypto';
+import { ADMIN_FOOT_LINK } from './render.mjs';
 
 export const ADMIN = false;
 
@@ -38,9 +39,9 @@ export function promptProblems({ on, files, text, kept, esc }) {
   if (/<script/i.test(page)) out.push(`${PROMPT_PAGE}: carries a script`);
   if (!/^Disallow: \/admin\/$/m.test(text.get('robots.txt') || '')) out.push('robots.txt: no "Disallow: /admin/"');
   for (const f of ['sitemap.xml', 'feed.json']) if (/\/admin\//.test(text.get(f) || '')) out.push(`${f}: names /admin/`);
-  for (const [f, t] of text) if (!f.startsWith('admin/') && f.endsWith('.html') && /href="[^"]*admin\//.test(t)) out.push(`${f}: a public page links to /admin/`);
+  for (const [f, t] of publicText(text)) if (!f.startsWith('admin/') && f.endsWith('.html') && /href="[^"]*admin\//.test(t)) out.push(`${f}: a public page links to /admin/`);
   // Nor names it anywhere, inline CSS and comments included (cl-6.security and cl-6.website, 03:09Z).
-  for (const [f, t] of text) if (!f.startsWith('admin/') && f !== 'robots.txt' && /admin\//.test(t)) out.push(`${f}: a public file names admin/`);
+  for (const [f, t] of publicText(text)) if (!f.startsWith('admin/') && f !== 'robots.txt' && /admin\//.test(t)) out.push(`${f}: a public file names admin/`);
   if (typeof kept !== 'string') return [...out, `${PROMPT_PAGE}: no kept copy of the pinned prompt to check against`];
   const box = (/<textarea class="prompt" readonly rows="30" aria-label="The prompt">([\s\S]*?)<\/textarea>/.exec(page) || [])[1];
   if (box !== esc(promptText(kept))) out.push(`${PROMPT_PAGE}: the box is not the pinned prompt, escaped`);
@@ -141,6 +142,17 @@ export function decisionView(r) {
 }
 export const DECISION_ID = /^[0-9]{4}-[0-9]{2}-[0-9]{2}__[a-z0-9-]{1,80}$/;
 
+// The public files as the gate reads them for "names admin/": the home with its one footer link to /admin/ taken out,
+// once, and only from inside its footer (Dinis 13:29:23Z, event ced972fc). Every other public file is read whole.
+export function publicText(text) {
+  const home = text.get('index.html');
+  if (typeof home !== 'string') return text;
+  const foot = /<footer class="foot">[\s\S]*?<\/footer>/.exec(home);
+  if (!foot || !foot[0].includes(ADMIN_FOOT_LINK)) return text;
+  const out = new Map(text);
+  out.set('index.html', home.slice(0, foot.index) + foot[0].replace(ADMIN_FOOT_LINK, '') + home.slice(foot.index + foot[0].length));
+  return out;
+}
 // The pages. depth: admin/ is 1, admin/decisions/<id>/ and admin/images/<name>/ are 3.
 export const ROBOTS_META = '<meta name="robots" content="noindex, nofollow">';
 export const DRAFT = 'DRAFT, not for publication';
@@ -173,7 +185,7 @@ export function adminProblems({ on, files, text, bytes, manifest }) {
   }
   if (!/^Disallow: \/admin\/$/m.test(robots)) out.push('robots.txt: no "Disallow: /admin/"');
   for (const f of ['sitemap.xml', 'feed.json']) if (/\/admin\//.test(text.get(f) || '')) out.push(`${f}: names /admin/`);
-  for (const [f, t] of text) if (!f.startsWith('admin/') && f.endsWith('.html') && /href="[^"]*admin\//.test(t)) out.push(`${f}: a public page links to /admin/`);
+  for (const [f, t] of publicText(text)) if (!f.startsWith('admin/') && f.endsWith('.html') && /href="[^"]*admin\//.test(t)) out.push(`${f}: a public page links to /admin/`);
   const pages = adm.filter((f) => f.endsWith('.html'));
   for (const f of pages) {
     const t = text.get(f) || '';
@@ -205,7 +217,8 @@ const rightsAndCredit = (view, m) => view.includes(escHtml(m.credit)) && view.in
 
 // /admin/ index (Dinis, cl-6.homepage's session, 13:21:06Z, event ded4d4d6: "we also need the admin section"; cl-6.website
 // 13:22Z). Its own switch, on, independent of the decisions, images and vault parts above (ADMIN). Unlisted: noindex,
-// nofollow, robots-disallowed, no beacon, named by no public page. Plain labels for our own use; no public words. It
+// nofollow, robots-disallowed, no beacon; linked once from the home footer (Dinis 13:29:23Z, event ced972fc) and named by
+// no other public page. Plain labels for our own use; no public words. It
 // lists the admin pages, the page-view pages, the strategy, the data site and its feeds, our feed, and the build's own
 // status. Outbound, it may link only ADMIN_INDEX_LINKS (and our first-party data site).
 // The decisions and images part (ADMIN) has its own index at the same path; the two are merged before ADMIN is turned on,
@@ -237,7 +250,7 @@ export function adminIndexPage({ prompt, views, earlier, feeds, status, esc }) {
     ['News__Data', status.data ? `${status.data.slice(0, 12)}, read ${status.dataAsOf || 'not known'}` : 'not pinned'],
   ];
   return `<article class="prose admin"><h1>Admin</h1>
-<p class="meta">Unlisted. Not linked from the public site.</p>
+<p class="meta">Unlisted: not indexed, and linked only from the home page's footer.</p>
 <h2 class="sec" id="pages">Pages</h2>
 <ul>${prompt ? li('design-prompt/', 'Design prompt for ChatGPT', '', esc) : ''}${views ? li('../observability/', 'Page views by day', '', esc) : ''}${earlier ? li('../observability/earlier-edition/', 'Page views, earlier edition (6 Nov to 4 Dec 2026)', '', esc) : ''}</ul>
 <h2 class="sec" id="strategy">Strategy</h2>
@@ -252,16 +265,25 @@ export function adminIndexPage({ prompt, views, earlier, feeds, status, esc }) {
 <table class="tbl"><tbody>${st.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td><code>${esc(v)}</code></td></tr>`).join('')}</tbody></table></article>`;
 }
 // The gate for the index: there exactly when its switch is on; noindex, nofollow; no script (so no beacon); robots-
-// disallowed; named by no public page; outbound links only the allowed ones (first-party data site links are allowed by
-// the site-wide rule).
+// disallowed; linked exactly once from the home footer and named by no other public page (off, the home has no link);
+// outbound links only the allowed ones (first-party data site links are allowed by the site-wide rule).
 export function adminIndexProblems({ on, files, text }) {
   const out = [];
   const page = text.get(ADMIN_INDEX_PAGE);
-  if (!on) { if (files.includes(ADMIN_INDEX_PAGE)) out.push(`${ADMIN_INDEX_PAGE}: built while its switch is off`); return out; }
+  const home = text.get('index.html') || '';
+  const footLinks = home.split(ADMIN_FOOT_LINK).length - 1;
+  if (!on) {
+    if (files.includes(ADMIN_INDEX_PAGE)) out.push(`${ADMIN_INDEX_PAGE}: built while its switch is off`);
+    if (footLinks) out.push('index.html: links /admin/ while the index is switched off');
+    return out;
+  }
   if (!page) return [`${ADMIN_INDEX_PAGE}: its switch is on but the page is missing`];
+  // The home links /admin/ exactly once, in its footer; no other public page links or names it (publicText).
+  const foot = (/<footer class="foot">[\s\S]*?<\/footer>/.exec(home) || [''])[0];
+  if (footLinks !== 1 || !foot.includes(ADMIN_FOOT_LINK)) out.push(`index.html: the home footer links /admin/ ${footLinks} times, not exactly once in its footer`);
   if (!page.includes(ROBOTS_META)) out.push(`${ADMIN_INDEX_PAGE}: no noindex, nofollow`);
   if (/<script/i.test(page)) out.push(`${ADMIN_INDEX_PAGE}: carries a script`);
   if (!/^Disallow: \/admin\/$/m.test(text.get('robots.txt') || '')) out.push('robots.txt: no "Disallow: /admin/"');
-  for (const [f, t] of text) if (!f.startsWith('admin/') && f !== 'robots.txt' && /admin\//.test(t)) out.push(`${f}: a public file names admin/`);
+  for (const [f, t] of publicText(text)) if (!f.startsWith('admin/') && f !== 'robots.txt' && /admin\//.test(t)) out.push(`${f}: a public file names admin/`);
   return out;
 }

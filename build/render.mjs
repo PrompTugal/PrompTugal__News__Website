@@ -42,7 +42,10 @@ const NAV = [['', 'This week', 'home'], ['regions/', 'Regions', 'regions'], ['we
 // site, not the page); the other four are fixed links the gate allows only here. Plain links: no script, no previews.
 const SITES = [['https://data.promptugal.news/', 'Data'], ['https://weather.promptugal.news/', 'Weather'], ['https://videos.promptugal.news/', 'Videos'], ['https://civic.promptugal.news/', 'Civic']];
 const sitesBar = (up) => `<nav class="ptsb" aria-label="The PrompTugal.news sites"><div class="in"><span class="wm">Promp<b>T</b><i>ugal</i>.news <span>sites</span></span><ul><li><a href="${up || './'}" aria-current="true">News</a></li>${SITES.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul></div></nav>`;
-export function page({ title, depth, body, css, desc = '', base = '', script = '', mainClass = '', section = '', noindex = false, mast = '' }) {
+// The home footer's one link to /admin/ (Dinis, cl-6.homepage's session, 13:29:23Z, event ced972fc: "admin linked from the
+// home page"). Only the home (depth 0) may carry it; the gate (build/admin.mjs) allows it there exactly once and nowhere else.
+export const ADMIN_FOOT_LINK = ' · <a href="admin/">Admin</a>';
+export function page({ title, depth, body, css, desc = '', base = '', script = '', mainClass = '', section = '', noindex = false, mast = '', adminLink = false }) {
   const up = '../'.repeat(depth);
   return `<!doctype html>
 <html lang="en-GB">
@@ -64,7 +67,7 @@ ${mast || `<header class="mast"><a class="brand" href="${up || './'}">PrompTugal
 ${body}
 </main>
 <footer class="foot"><p>PrompTugal.news writes every story in its own words from official sources; each story ends with its references.</p>
-<div class="row"><p class="small"><a href="${up}about/">About</a> · <a href="${up}sources/">Sources and coverage</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></p></div>
+<div class="row"><p class="small"><a href="${up}about/">About</a> · <a href="${up}sources/">Sources and coverage</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a>${adminLink && depth === 0 ? ADMIN_FOOT_LINK : ''}</p></div>
 ${CONTACT_FOOT}</footer>
 </div>
 ${(typeof noindex === 'string' && /nofollow/.test(noindex)) ? '' : `<script src="${up}assets/obs/obs.js" defer></script>\n`}${script ? `<script>${script}</script>\n` : ''}</body>

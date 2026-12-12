@@ -125,7 +125,7 @@ ok(idx.includes(A.ROBOTS_META) && !/<script/i.test(idx), 'admin index: noindex, 
 ok(idxBody.includes('<a href="design-prompt/">') && idxBody.includes('<a href="../observability/earlier-edition/">') && !idxBody.includes('<a href="../observability/">'), 'admin index: lists the design prompt and the earlier edition, and /observability/ only with VIEWS on');
 ok(idxBody.includes(`<code>${'a'.repeat(12)}</code>`) && idxBody.includes('<code>2026-12-12T13:30:00Z</code>') && idxBody.includes(`<code>${'c'.repeat(12)}, read 2026-12-12T07:03:59Z</code>`), 'admin index: the site commit, build time and News__Data commit and read time');
 ok(A.ADMIN_DESIGN.every(([h]) => idxBody.includes(`<a href="${h}">`) && A.ADMIN_INDEX_LINKS.includes(h)) && idxBody.includes('<a href="https://data.promptugal.news/sources/">Source register</a>'), 'admin index: the design rounds (allowed outbound) and the source register');
-const itree = (over = {}) => new Map([['index.html', '<p>home</p>'], ['robots.txt', 'User-agent: *\nDisallow: /admin/\n'], [A.ADMIN_INDEX_PAGE, idx], ...Object.entries(over)]);
+const itree = (over = {}) => new Map([['index.html', '<p>home</p><footer class="foot"><p><a href="feed.json">Feed</a> · <a href="admin/">Admin</a></p></footer>'], ['robots.txt', 'User-agent: *\nDisallow: /admin/\n'], [A.ADMIN_INDEX_PAGE, idx], ...Object.entries(over)]);
 const ifiles = (t) => [...t.keys()];
 ok(A.adminIndexProblems({ on: true, files: ifiles(itree()), text: itree() }).length === 0, 'admin index: on, passes');
 ok(has(A.adminIndexProblems({ on: true, files: ifiles(itree({ [A.ADMIN_INDEX_PAGE]: `${idx}<script>x()</script>` })), text: itree({ [A.ADMIN_INDEX_PAGE]: `${idx}<script>x()</script>` }) }), /carries a script/), 'admin index: a script is refused');
@@ -134,6 +134,24 @@ ok(has(A.adminIndexProblems({ on: true, files: ifiles(itree({ 'robots.txt': 'Use
 ok(has(A.adminIndexProblems({ on: true, files: ifiles(itree({ 'index.html': '<a href="admin/">x</a>' })), text: itree({ 'index.html': '<a href="admin/">x</a>' }) }), /a public file names admin\//), 'admin index: a public page naming admin/ is refused');
 ok(has(A.adminIndexProblems({ on: false, files: ifiles(itree()), text: itree() }), /built while its switch is off/), 'admin index: off, the page may not be there');
 ok(A.adminProblems({ on: false, files: ifiles(itree()), text: itree(), bytes: () => Buffer.alloc(0), manifest: null }).length === 0, 'the decisions and images part stays off while the index is on');
+// The home footer's one Admin link (Dinis 13:29:23Z, event ced972fc): there exactly once, in the home footer, and nowhere else.
+const homeOn = page({ title: 'PrompTugal.news', depth: 0, body: '<p>home</p>', css: '', adminLink: true });
+const homeOff = page({ title: 'PrompTugal.news', depth: 0, body: '<p>home</p>', css: '' });
+const inner = page({ title: 'x', depth: 1, body: '<p>x</p>', css: '', adminLink: true });
+ok(homeOn.includes('<a href="feed.json">Feed</a> · <a href="admin/">Admin</a></p>') && !homeOff.includes('admin/') && !inner.includes('admin/'), 'home footer: the Admin link only on the home, and only when asked for');
+const htree = (home, over = {}) => itree({ 'index.html': home, ...over });
+ok(A.adminIndexProblems({ on: true, files: ifiles(htree(homeOn)), text: htree(homeOn) }).length === 0, 'admin index: on, with the home footer link once, passes');
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(htree(homeOff)), text: htree(homeOff) }), /0 times, not exactly once/), 'admin index: on, the home footer must link /admin/');
+const twice = homeOn.replace('</footer>', `<p>${'<a href="admin/">Admin</a>'}</p></footer>`);
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(htree(twice)), text: htree(twice) }), /a public file names admin\//), 'admin index: a second link in the home footer is refused');
+const inBody = homeOff.replace('<p>home</p>', `<p>home${'<a href="admin/">Admin</a>'}</p>`).replace('<a href="feed.json">Feed</a>', '<a href="feed.json">Feed</a> · <a href="admin/">Admin</a>');
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(htree(inBody)), text: htree(inBody) }), /index.html: a public file names admin\//), 'admin index: a link to /admin/ in the home body is refused');
+const outFoot = homeOff.replace('<p>home</p>', '<p>home · <a href="admin/">Admin</a></p>');
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(htree(outFoot)), text: htree(outFoot) }), /not exactly once in its footer/), 'admin index: the one link outside the footer is refused');
+ok(has(A.adminIndexProblems({ on: true, files: ifiles(htree(homeOn, { 'about/index.html': inner.replace('</footer>', ' · <a href="../admin/">Admin</a></footer>') })), text: htree(homeOn, { 'about/index.html': inner.replace('</footer>', ' · <a href="../admin/">Admin</a></footer>') }) }), /about\/index.html: a public file names admin\//), 'admin index: any other public page linking /admin/ is refused');
+ok(has(A.adminIndexProblems({ on: false, files: ['index.html'], text: new Map([['index.html', homeOn]]) }), /while the index is switched off/), 'admin index: off, the home may not link /admin/');
+ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'index.html': homeOn.replace('<p>home</p>', '<a href="admin/x/">x</a>') }), kept: md, esc }), /a public page links to \/admin\//), 'design prompt gate: the footer link excuses nothing else on the home');
+ok(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'index.html': homeOn }), kept: md, esc }).length === 0, 'design prompt gate: the home footer link alone passes');
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);
