@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
+import { OBS_READER_EN, OBS_READER_PT } from './render.mjs';
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
 import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
 import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems } from './admin.mjs';
@@ -33,6 +34,9 @@ const fail = [];
 const MAX_MS = 120_000, HOME_MAX = 100 * 1024;
 // The one exception to "no script, no third party": the showreel on the home (Dinis, via cl-6.homepage, 3 Dec).
 // Exactly this inline script (by sha256), exactly this frame origin, exactly this outbound link, on index.html only.
+const OBS_JS_SHA256 = '7c105b5a9d6643346a9f07ca6a8f8a34d0c4001fc5402d38f563bd89fd0c302a';   // build/assets/obs/obs.js, byte for byte (cl-6.observability, 12 Dec 2026)
+const OBS_JSON_SHA256 = 'b149e12f313519c51b28c5c6c32c52067f0bab15b4b75683517515d19799f3fb';   // build/assets/obs/obs.json: the vault host, vault id and recipient key; no lookup host (cl-6.security, 12 Dec 2026)
+const OBS_TAG = /<script src="(?:\.\/|(?:\.\.\/)*)assets\/obs\/obs\.js" defer><\/script>\n?/g;
 const SHOWREEL_SCRIPT_SHA256 = 'f3ef3d336f8f058f778832b0cc1e6e33ec730bf07f01a722da5aaff1bf7f9da6';
 const SHOWREEL_FRAME = 'https://www.youtube-nocookie.com/embed/7il8pK2gzaw?rel=0';
 const SHOWREEL_LINK = 'https://www.youtube.com/watch?v=7il8pK2gzaw';
@@ -160,13 +164,20 @@ const target = (f, href, baseHref) => {
   return p;
 };
 const isExternal = (h) => /^[a-z][a-z0-9+.-]*:/i.test(h) || h.startsWith('//');
+// The beacon is served byte for byte (pinned above); a changed obs.js needs cl-6.security's pass and a new pin.
+{ const b = join(out, 'assets', 'obs', 'obs.js');
+  if (!existsSync(b) || createHash('sha256').update(readFileSync(b)).digest('hex') !== OBS_JS_SHA256) fail.push('assets/obs/obs.js is missing or is not the pinned beacon'); }
+{ const b = join(out, 'assets', 'obs', 'obs.json');
+  if (!existsSync(b) || createHash('sha256').update(readFileSync(b)).digest('hex') !== OBS_JSON_SHA256) fail.push('assets/obs/obs.json is missing or is not the pinned beacon configuration'); }
 const links = new Map();
 for (const f of htmlFiles) {
   const t = text.get(f);
   if (!/<title>[^<\s][^<]*<\/title>/.test(t)) fail.push(`${f} has no title`);
   if (/\s[a-z-]+="[^"]*""/i.test(t)) fail.push(`${f}: a malformed attribute (a doubled quote)`);
-  const scripts = [...t.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-  const scriptTags = (t.match(/<script\b/gi) || []).length;
+  if ((t.match(OBS_TAG) || []).length !== (/<meta name="robots" content="[^"]*nofollow/.test(t) ? 0 : 1)) fail.push(`${f}: the observability beacon tag is not there exactly once (and never on an unlisted noindex, nofollow page such as /admin/)`);
+  const tNo = t.replace(OBS_TAG, '');
+  const scripts = [...tNo.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const scriptTags = (tNo.match(/<script\b/gi) || []).length;
   if (f === 'index.html') {
     // Home v3 has no script; the showreel handler, if it comes back, is the only one allowed.
     const ok = scriptTags === 0 || scriptTags === 1 && scripts.length === 1 && scripts[0][1].trim() === '' && createHash('sha256').update(scripts[0][2], 'utf8').digest('hex') === SHOWREEL_SCRIPT_SHA256
@@ -180,7 +191,9 @@ for (const f of htmlFiles) {
     if (!/default-src 'none'/.test(c)) fail.push(`${f}: CSP does not start from default-src 'none'`);
     const frames = (/frame-src ([^;]*)/.exec(c) || [])[1];
     if (frames && !(f === 'index.html' && frames.trim() === 'https://www.youtube-nocookie.com')) fail.push(`${f}: CSP frame-src ${frames}`);
-    if (/script-src/.test(c) && f !== 'index.html') fail.push(`${f}: CSP allows scripts`);
+    const ss = (/script-src ([^;]*)/.exec(c) || [])[1] || '';
+    if (f === 'index.html' ? !/^'self'( 'sha256-[A-Za-z0-9+\/=]+')?$/.test(ss.trim()) : ss.trim() !== "'self'") fail.push(`${f}: CSP script-src is not 'self'${f === 'index.html' ? ' (plus the showreel hash when the home has its script)' : ''}`);
+    if ((/connect-src ([^;]*)/.exec(c) || [])[1]?.trim() !== "'self' https://dev.send.sgraph.ai") fail.push(`${f}: CSP connect-src is not exactly 'self' plus the vault host`);
   }
   if (/<iframe\b|<embed\b|<object\b/i.test(t)) fail.push(`${f} embeds a third party`);
   for (const [, tag, url] of t.matchAll(/<(img|link|source|video|audio)\b[^>]*?\b(?:src|href)="([^"]*)"/gi)) if (isExternal(url)) fail.push(`${f}: ${tag} loads ${url}`);
@@ -619,10 +632,16 @@ for (const [f, t] of text) if (f.endsWith('.html')) {
   if (!flagged && /This page is free and always will be/.test(t)) fail.push(`${f}: says it is free for ever without the never-charged flag`);
   if (!flagged) continue;
   if (lines !== 1) fail.push(`${f}: a never-charged page shows its line ${lines} times, not once`);
-  if (/<(script|iframe|ins)\b/i.test(t)) fail.push(`${f}: a never-charged page carries a script, iframe or ins element`);
+  if (/<(script|iframe|ins)\b/i.test(t.replace(OBS_TAG, ''))) fail.push(`${f}: a never-charged page carries a script, iframe or ins element (only the pinned observability beacon tag is allowed there, security 03:07Z)`);
   for (const [, v] of t.matchAll(/\b(?:class|id|data-[a-z-]+)="([^"]*)"/g)) if (/\b(meter|metered|paywall|price|pricing|advert|ads?|sponsor|sponsored|subscribe|subscription)\b/i.test(v)) fail.push(`${f}: a never-charged page has a meter, price, advert or sponsor element (${v})`);
   const words = t.replace(/<[^>]*>/g, ' ');
   if (/\b(Sponsored|Advertisement|Paid partnership|Subscribe to (?:read|continue)|free articles? left|paywall)\b/i.test(words)) fail.push(`${f}: a never-charged page shows a meter, advert or sponsor label`);
+}
+// The beacon's reader text (cl-6.rights, 12 Dec, final at 03:13Z): one source, on /about/reader/ and /privacy/, exactly, in
+// English and in Portuguese marked pt-PT.
+for (const f of ['about/reader/index.html', 'privacy/index.html']) {
+  const rd = text.get(f) || '';
+  if (!rd.includes(`<p>${escH(OBS_READER_EN)}</p>`) || !rd.includes(`<p lang="pt-PT">${escH(OBS_READER_PT)}</p>`)) fail.push(`${f}: the counting text is not rights' passed words, in English and Portuguese`);
 }
 // Every e-mail contact on our pages is agent@riskmandate.ai (Dinis, 01:52:05Z 12 Dec), and no other address appears:
 // a mailto must be exactly that one, and any address shown must be it, or one of our own agent ids (@PrompTugal.dinis).

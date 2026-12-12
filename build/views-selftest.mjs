@@ -85,6 +85,9 @@ ok(has(V.viewsProblems({ on: true, files: files.slice(0, 2), text: tree('x'), ke
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace(' had 120 page views', ' had 1,200 page views')), kept, wantFp: fp }), /shows 1,200 readers, not the file's 120/), 'on: a page showing another figure is refused');
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', page), kept: { doc: tampered, key: keyDoc }, wantFp: fp }), /gate: .*signature does not verify/), 'on: the gate verifies the kept file again');
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', `${page}<script>x</script>`), kept, wantFp: fp }), /has a script/), 'on: a script is refused');
+ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('</article>', '<p>Europe/Lisbon 12</p></article>')), kept, wantFp: fp }), /shows a time-zone name \(Europe\/Lisbon\)/), 'on: a time-zone name on the page is refused');
+for (const [s, what] of [['sid 3fa9c21e', 'a tab id'], ['pt-PT 40', 'a browser language'], ['desktop 30', 'a screen size class'], ['?via=dinis 5', 'a link tag']]) ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('</article>', `<p>${s}</p></article>`)), kept, wantFp: fp }), new RegExp(`shows ${what}`)), `on: ${what} on the page is refused`);
+ok(V.viewsProblems({ on: true, files, text: tree('x', `${page}<script src="../assets/obs/obs.js" defer></script>`), kept, wantFp: fp }).length === 0, 'on: the pinned beacon tag is not a refused script');
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', page), kept: null, wantFp: fp }), /no kept copy/), 'on: no kept copy fails');
 
 console.log(failed ? `views-selftest: ${failed} failed` : 'views-selftest: all passed');

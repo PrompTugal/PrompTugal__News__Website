@@ -193,6 +193,13 @@ for (const f of ['promptugal-wordmark-light.svg', 'promptugal-wordmark-dark.svg'
   copyFileSync(join(root, 'build', 'assets', 'brand', f), join(out, 'assets', 'brand', f));
   files.push(`assets/brand/${f}`);
 }
+// The observability beacon (cl-6.observability, 12 Dec 2026): copied unchanged from build/assets/obs/ and served at
+// /assets/obs/, the same paths as the old site, so every promptugal.news site that loads the shared beacon keeps counting.
+for (const f of ['obs.js', 'obs.json', 'tz-country.json']) {
+  mkdirSync(join(out, 'assets', 'obs'), { recursive: true });
+  copyFileSync(join(root, 'build', 'assets', 'obs', f), join(out, 'assets', 'obs', f));
+  files.push(`assets/obs/${f}`);
+}
 const portuguese = ready.filter((s) => !isIntl(s));
 const homeRecent = [...portuguese].sort(byNews).slice(0, 8);
 const homeLatest = !thisWeek.stories.length;

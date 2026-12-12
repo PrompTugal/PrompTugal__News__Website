@@ -79,7 +79,7 @@ try {
   const stIds = storyIdsIn((/<section id="stories" class="v3stories"[\s\S]*?<\/section>/.exec(e.home) || [''])[0]);
   ok(stIds.length === 4 && new Set(stIds).size === 4 && stIds.every((id) => e.m.ready.includes(id)), `empty week: a lead and three more, all ready (${stIds.join(', ')})`);
   ok(stIds.includes(e.m.home_lead), 'empty week: the lead is in the Stories section');
-  ok(!/<section class="how"/.test(e.home) && !/<script/.test(e.home), 'Home v3: no full "How we made this" block, no script');
+  ok(!/<section class="how"/.test(e.home) && (e.home.match(/<script\b/g) || []).length === 1 && e.home.includes('<script src="assets/obs/obs.js" defer></script>'), 'Home v3: no full "How we made this" block, and no script but the passed beacon');
   ok((e.home.match(/<section class="explore"/g) || []).length === 1 && e.home.indexOf('<section class="explore"') > e.home.indexOf('id="orgs"'), 'Home v3: Explore once, under the feeds block');
   ok((e.home.match(/<p class="howline"><a href="about\/#how">How we made this →<\/a><\/p>/g) || []).length === 1, 'Home v3: one "How we made this" link to /about/#how');
   ok(/<section class="how" id="how"[ >]/.test(readFileSync(join(root, outRel, 'about', 'index.html'), 'utf8')), '/about/ carries the full "How we made this" block');
@@ -101,7 +101,8 @@ try {
   ok(/a "From the editor" slot without a signed note/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses an unsigned "From the editor" slot');
   // Never-charged pages (cl-6.rights 90240c9, 0e1a00a): the flag needs its line once, and refuses any meter, price, advert or sponsor.
   const nev = '<article class="story" data-charge="never"><p class="charge">This page is free and always will be.</p></article>';
-  ok(!/never-charged|free for ever/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<h2 class="sec" id="wd-h">`))), 'a never-charged block with its line passes');
+  ok(!/never-charged|free for ever/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<h2 class="sec" id="wd-h">`))), 'a never-charged block with its line passes, the pinned beacon allowed there (cl-6.security, 03:07Z)');
+  ok(/never-charged page carries a script, iframe or ins element \(only the pinned observability beacon tag is allowed there/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<script>x()</script><h2 class="sec" id="wd-h">`))), 'the gate refuses any other script on a never-charged page');
   ok(/shows its line 0 times/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<article class="story" data-charge="never"></article><h2 class="sec" id="wd-h">'))), 'the gate refuses a never-charged page without its line');
   ok(/says it is free for ever without the never-charged flag/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="charge">This page is free and always will be.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses the line without the flag');
   ok(/meter, price, advert or sponsor element \(sponsor-box\)/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<div class="sponsor-box">x</div><h2 class="sec" id="wd-h">`))), 'the gate refuses a sponsor element on a never-charged page');

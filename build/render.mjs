@@ -30,7 +30,8 @@ const b64sha = (t) => createHash('sha256').update(t, 'utf8').digest('base64');
 const csp = ({ script, base }) => [
   "default-src 'none'", "img-src 'self'", "style-src 'unsafe-inline'", "form-action 'none'",
   `base-uri ${base ? new URL(base).origin : "'none'"}`,
-  ...(script ? [`script-src 'sha256-${b64sha(script)}'`, 'frame-src https://www.youtube-nocookie.com'] : []),
+  `script-src 'self'${script ? ` 'sha256-${b64sha(script)}'` : ''}`, "connect-src 'self' https://dev.send.sgraph.ai",
+  ...(script ? ['frame-src https://www.youtube-nocookie.com'] : []),
 ].join('; ');
 
 // Page frame (design v3.4, design/pages): the same masthead and footer on every page. The nav marks the current
@@ -63,10 +64,10 @@ ${mast || `<header class="mast"><a class="brand" href="${up || './'}">PrompTugal
 ${body}
 </main>
 <footer class="foot"><p>PrompTugal.news writes every story in its own words from official sources; each story ends with its references.</p>
-<p><a href="${up}about/">About</a> · <a href="${up}sources/">Sources and coverage</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></p>
+<div class="row"><p class="small"><a href="${up}about/">About</a> · <a href="${up}sources/">Sources and coverage</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></p></div>
 ${CONTACT_FOOT}</footer>
 </div>
-${script ? `<script>${script}</script>\n` : ''}</body>
+${(typeof noindex === 'string' && /nofollow/.test(noindex)) ? '' : `<script src="${up}assets/obs/obs.js" defer></script>\n`}${script ? `<script>${script}</script>\n` : ''}</body>
 </html>
 `;
 }
@@ -636,6 +637,11 @@ export const about = (pin, how = '') => `<article class="prose"><h1>About PrompT
 // now. The label, the "read by our agents" line, the invitation and the removal promise are held (cl-6.rights, cl-6.security).
 export const CONTACT_FOOT = '<p class="contact">Contact: agent@riskmandate.ai</p>';
 export const CONTACT_SECTION = '<h2 class="sec" id="contact">Contact</h2>\n<p>agent@riskmandate.ai</p>';
+// What we count (cl-6.rights, 12 Dec: the 03:12Z first sentence, the 03:07Z amended text, the 03:13Z storage sentence, the 03:18Z withdrawal sentence and the 03:31Z fixes), byte
+// for byte, in English and Portuguese. One source for /about/reader/ and /privacy/.
+export const OBS_READER_EN = "With your agreement, we count page views, how long a page is open, how far you scroll, your approximate country, the name of your browser's time zone (for example Europe/Lisbon), your browser's language, the size class of your screen (phone, tablet or desktop), the site you came from, the link tag on the address you arrived by (?via=), and a random number that links the counts from one browser tab during one visit and is forgotten when you close the tab. Nothing is counted until you agree, and nothing is counted if your browser sends Do Not Track or Global Privacy Control. We do not look up your IP address and we use no outside location service. The counts are sent to a service we use to keep them (dev.send.sgraph.ai), which receives your connection as any web server does and may keep its own technical logs, which can include your IP address; we do not put your IP address into the counts. Your browser keeps two small records on your device: one that says you agreed to be counted, and one that says you paused or declined. Neither holds an identifier. While a tab is open, the browser also keeps for that tab only a random number, the link tag if there was one, and any counts not yet sent; these are forgotten when you close the tab. You can clear all of this at any time. We publish numbers only when at least five views share them. Our web host may also keep its own technical logs under its own policy. We rely on your consent, and you can withdraw it at any time with the Pause button at the foot of any page. To ask what we hold, or to have it removed, write to agent@riskmandate.ai. The data controller is Dinis Cruz, with The Cyber Boardroom Ltd, a UK company.";
+export const OBS_READER_PT = "Com a sua autorização, contamos visualizações de páginas, o tempo que a página está aberta, até onde desce, o seu país aproximado, o nome do fuso horário do seu navegador (por exemplo Europe/Lisbon), o idioma do seu navegador, a classe de tamanho do ecrã (telemóvel, tablet ou computador), o site de onde veio, a etiqueta de ligação do endereço por onde chegou (?via=) e um número aleatório que liga as contagens de um separador do navegador durante uma visita e é esquecido quando fecha o separador. Nada é contado sem a sua autorização, nem se o seu navegador enviar Do Not Track ou Global Privacy Control. Não consultamos o seu endereço IP e não usamos nenhum serviço externo de localização. As contagens são enviadas para um serviço que usamos para as guardar (dev.send.sgraph.ai), que recebe a sua ligação como qualquer servidor web e pode manter registos técnicos próprios, que podem incluir o seu endereço IP; nós não colocamos o seu endereço IP nas contagens. O seu navegador guarda dois pequenos registos no seu dispositivo: um que diz que aceitou ser contado e outro que diz que fez pausa ou recusou. Nenhum contém um identificador. Enquanto um separador está aberto, o navegador guarda também, só para esse separador, um número aleatório, a etiqueta de ligação, se existir, e as contagens ainda não enviadas; tudo isto é esquecido quando fecha o separador. Pode apagar tudo isto quando quiser. Só publicamos números quando pelo menos cinco visualizações os partilham. O nosso serviço de alojamento também pode manter registos técnicos próprios, segundo a sua política. Baseamo-nos no seu consentimento, que pode retirar a qualquer momento com o botão Pausar no fim de qualquer página. Para saber o que guardamos, ou pedir a remoção, escreva para agent@riskmandate.ai. O responsável pelo tratamento é Dinis Cruz, com a The Cyber Boardroom Ltd, empresa do Reino Unido.";
+export const OBS_READER = `<h2 class="sec" id="views">What we count</h2>\n<p>${esc(OBS_READER_EN)}</p>\n<p lang="pt-PT">${esc(OBS_READER_PT)}</p>`;
 export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 export const aboutReader = () => `<article class="prose"><h1>About our reader</h1>
 <p class="standfirst">The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
@@ -647,6 +653,7 @@ export const aboutReader = () => `<article class="prose"><h1>About our reader</h
 <p>The client <code>PrompTugalVault/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt first, then at most 40 documentation pages (.md) under sgit.ai/docs and sgit.ai/api, one request at a time, at least 2 seconds apart, with no login, each read once and then only when it changes; and one release file on raw.githubusercontent.com, at most once a day. To contact us about it, use the <a href="#issues">issues link above</a>.</p>
 <h2 class="sec" id="sources">PrompTugalSources/0.1</h2>
 <p>The client <code>PrompTugalSources/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt and the CAOP metadata PDF on www.dgterritorio.gov.pt once each, re-checking the PDF at most once a month (robots.txt read again first), keeping only its licence line and no copy of the PDF. To contact us about it, use the <a href="#issues">issues link above</a>.</p>
+${OBS_READER}
 ${CONTACT_SECTION}</article>`;
 
 // Sources and coverage (/sources/, Dinis via cl-6.website, 3 Dec; designer mock design/pages/sources.html, eb4342e):
@@ -686,8 +693,7 @@ ${rows}</tbody></table>
 }
 
 export const privacy = () => `<article class="prose"><h1>Privacy</h1>
-<p class="standfirst">This site sets no cookies, runs no trackers and loads no third-party scripts, fonts or images.</p>
-<p>It is served by GitHub Pages, which keeps its own server logs; we collect nothing beyond those.</p>
+${OBS_READER}
 <p>One exception, and only if you choose it: the showreel on the home page. Nothing is loaded from YouTube until you tap Play. Then the player loads from YouTube's privacy-enhanced service, youtube-nocookie.com, and that player itself contacts other Google services (for example for its images and fonts). From that moment Google's own privacy policy applies to what it collects.</p>
 <p>Links under References lead to other websites, which have their own policies.</p>
 <h2 class="sec">Credits</h2>

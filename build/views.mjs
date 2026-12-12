@@ -135,7 +135,14 @@ export function viewsProblems({ on, files, text, kept, wantFp }) {
   }
   const page = text.get(`${VIEWS_DIR}index.html`);
   if (!page) return ['views: the switch is on but observability/index.html is missing'];
-  if (/<script\b/i.test(page)) out.push('observability/index.html: has a script');
+  if (/<script\b/i.test(page.replace(/<script src="(?:\.\.\/)*assets\/obs\/obs\.js" defer><\/script>\n?/g, ''))) out.push('observability/index.html: has a script');
+  // Country only: never a time-zone name or a browser language (cl-6.rights and cl-6.website, 03:07Z).
+  // Read in the page's own text and links (its article), not its markup: the page's lang attribute is not a reader's language.
+  const shownText = ((/<article class="prose obs">[\s\S]*?<\/article>/.exec(page) || [''])[0]).replace(/<[^>]+>/g, ' ');
+  if (TZ_NAME.test(shownText)) out.push(`observability/index.html: shows a time-zone name (${TZ_NAME.exec(shownText)[0]})`);
+  // Nor any other field the beacon sends but we never publish (cl-6.rights, 03:12Z): a tab id, a browser language, a screen
+  // size class, a ?via= link tag.
+  for (const [re, what] of NEVER_SHOWN) if (re.test(shownText)) out.push(`observability/index.html: shows ${what} (${re.exec(shownText)[0]})`);
   if (!kept || !kept.doc || !kept.key) return [...out, 'views: no kept copy of the pinned file and key to check against'];
   for (const p of checkViews(kept.doc, kept.key, wantFp)) out.push(`gate: ${p}`);
   const shown = (/<p class="standfirst">promptugal\.news had ([\d,]+) page views that we count as reader views on /.exec(page) || [])[1];
