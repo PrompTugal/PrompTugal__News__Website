@@ -419,10 +419,40 @@ export const FEEDS = [
   { href: `${DATA_SITE}api/v1/events/by-place/lagos.json`, name: 'What’s on in Lagos', what: '', lic: 'Câmara Municipal de Lagos · facts only, in our words' },
   { href: 'feed.json', name: 'Our stories', what: 'JSON Feed 1.1', lic: null },
 ];
+// B1 Postcard (Dinis, cl-6.homepage's session, 13:29:23Z, event ced972fc: "build B1 Postcard"; Newsroom cda821a,
+// design/homepage/r2-b1-postcard.html, passed by cl-6.security): the icons, the azulejo pattern and the calçada waves were
+// drawn for PrompTugal.news by cl-6.newsroom.designer (ours, CC BY 4.0), copied unchanged. All are decoration, hidden from
+// screen readers; the region icons are decoration, not claims.
+const ico = (paths, size = 18) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const ICON = {
+  Norte: '<path d="M12 3v3M12 6c2-2 4-2 5-1"/><circle cx="9.5" cy="10" r="2"/><circle cx="14.5" cy="10" r="2"/><circle cx="12" cy="13.5" r="2"/><circle cx="7.5" cy="13.5" r="2"/><circle cx="16.5" cy="13.5" r="2"/><circle cx="9.5" cy="17" r="2"/><circle cx="14.5" cy="17" r="2"/><circle cx="12" cy="20" r="1.6"/>',
+  Centro: '<path d="M2 20l7-12 4 6 3-4 6 10z"/><path d="M7.4 11l1.6 1.5 1.6-1.6"/>',
+  'Lisboa e Vale do Tejo': '<rect x="5" y="6" width="14" height="12" rx="2"/><path d="M5 12h14M9 6V3h6v3M12 3V1.5"/><circle cx="8.5" cy="15" r="1"/><circle cx="15.5" cy="15" r="1"/><path d="M7 18l-1.5 3M17 18l1.5 3"/>',
+  Alentejo: '<path d="M12 21v-7"/><path d="M12 14c-1-2-3-2.5-4-2"/><path d="M5 10a4 4 0 0 1 3-6 5 5 0 0 1 8 0 4 4 0 0 1 3 6 3.5 3.5 0 0 1-3 4H8a3.5 3.5 0 0 1-3-4z"/><path d="M8 21h8"/>',
+  Algarve: '<circle cx="12" cy="9" r="3.5"/><path d="M12 2v1.5M5 9H3.5M20.5 9H19M7 4l1 1M17 4l-1 1"/><path d="M2 17c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M2 21c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>',
+  'Açores': '<path d="M3 18c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M6 15l4-7 2 3 2-2 4 6"/><path d="M10 8l1-3 1 3"/>',
+  topic: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+  contracts: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 14h7M9 17h4"/>',
+  nights: '<path d="M3 18V7"/><path d="M3 14h18v4"/><path d="M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',
+  lagos: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h3v3H8z"/>',
+  weather: '<circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1.1 1.1M13.6 4.4l-1.1 1.1"/><path d="M8 20h10a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.5A2.8 2.8 0 0 0 8 20z"/>',
+  intl: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  data: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+  stories: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 8h10M7 12h4M7 16h4"/><path d="M14 12h3v4h-3z"/>',
+  langs: '<path d="M3 5h10v7H8l-3 3v-3H3z"/><path d="M11 14v2h5l3 3v-3h2V9h-6"/>',
+  money: '<ellipse cx="9" cy="7" rx="5" ry="2.5"/><path d="M4 7v4c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V7"/><path d="M10 15.5c.6 1.2 2.6 2 5 2 2.8 0 5-1.1 5-2.5v-4c0-1.4-2.2-2.5-5-2.5"/><path d="M10 15.5V19c.6 1.2 2.6 2 5 2 2.8 0 5-1.1 5-2.5V15"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  feed: '<path d="M8 4H6a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="12" r="1.2"/>',
+};
+const TILE_ICONS = [['data', '#0b5fa5'], ['stories', '#c8102e'], ['langs', '#7b3fa0'], ['money', '#b8860b']];
+const FEED_ICONS = ['contracts', 'nights', 'lagos', 'feed'];
+const azul = (id, stroke, op) => `<svg class="azul" aria-hidden="true" width="100%" height="100%" preserveAspectRatio="none"><defs><pattern id="${id}" width="48" height="48" patternUnits="userSpaceOnUse"><g fill="none" style="stroke:${stroke}" stroke-width="1.4" opacity="${op}"><rect x=".7" y=".7" width="46.6" height="46.6"/><path d="M24 6c5 6 5 12 0 18-5-6-5-12 0-18zM24 42c5-6 5-12 0-18-5 6-5 12 0 18zM6 24c6-5 12-5 18 0-6 5-12 5-18 0zM42 24c-6-5-12-5-18 0 6 5 12 5 18 0z"/><circle cx="24" cy="24" r="3"/><path d="M0 8a8 8 0 0 0 8-8M40 0a8 8 0 0 0 8 8M48 40a8 8 0 0 0-8 8M8 48a8 8 0 0 0-8-8"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`;
+const CALC = '<svg class="calc" aria-hidden="true" width="100%" height="18" preserveAspectRatio="none" viewBox="0 0 240 18"><path d="M0 9 Q15 0 30 9 T60 9 T90 9 T120 9 T150 9 T180 9 T210 9 T240 9" fill="none" stroke="var(--hair)" stroke-width="5" stroke-linecap="round"/></svg>';
 // The compact data strip (Newsroom dba5dab / b339e6c): one cell per valued source, its licence chip under the source
 // line, and the weather as a link with no values. Same classes as the band it replaces, so the gate's figure, chip,
 // stale-data and weather rules apply unchanged.
-const stripCell = ({ k, sk, href, big, unit, src, chip }) => `<li class="dbox"><p class="sk"><a href="${href}">${sk}</a></p><p class="big"><b data-fig="${k}">${big}</b> <span class="u">${unit}</span></p><p class="src">${src}</p>${chipHtml(chip)}</li>`;
+const stripCell = ({ k, sk, href, big, unit, src, chip }) => `<li class="dbox"><span class="icw">${ico(ICON[k], 24)}</span><p class="sk"><a href="${href}">${sk}</a></p><p class="big"><b data-fig="${k}">${big}</b> <span class="u">${unit}</span></p><p class="src">${src}</p>${chipHtml(chip)}</li>`;
 const dataStrip = (d, { builtOn, asOf, newest }) => {
   if (!d) return '';
   const read = (at) => `${readWord(at, builtOn)} ${utcShort(at)}`;
@@ -430,7 +460,7 @@ const dataStrip = (d, { builtOn, asOf, newest }) => {
     d.contracts.n > 0 && stripCell({ k: 'contracts', sk: 'Council contracts', href: `${DATA_SITE}sources/base-gov-pt/`, big: fmtInt(d.contracts.n), unit: `in ${d.contracts.days} days`, src: `${d.contracts.places} councils, Lisbon and the Algarve · Portal BASE (IMPIC), via dados.gov.pt · ${read(d.contracts.readAt)}`, chip: chipFor('contracts', d) }),
     d.nights.n > 0 && stripCell({ k: 'nights', sk: `Tourist nights, Algarve ${esc(d.nights.year)}`, href: `${DATA_SITE}sources/eurostat-tourism/`, big: millions(d.nights.n), unit: nightsShort(d.nights), src: `Source: Eurostat (${esc(d.nights.dataset)}) · ${read(d.nights.readAt)}`, chip: chipFor('nights', d) }),
     d.lagos.n > 0 && stripCell({ k: 'lagos', sk: 'What’s on in Lagos', href: `${DATA_SITE}sources/events-pt/`, big: fmtInt(d.lagos.n), unit: 'listings', src: `Câmara Municipal de Lagos · ${read(d.lagos.readAt)}`, chip: chipFor('lagos', d) }),
-    `<li class="dbox wx"><p class="sk">Weather</p><p class="big wxv"><a class="go" href="${WEATHER_SITE}">On its own site →</a></p><p class="src">PrompTugal.news Weather</p></li>`,
+    `<li class="dbox wx"><span class="icw">${ico(ICON.weather, 24)}</span><p class="sk">Weather</p><p class="big wxv"><a class="go" href="${WEATHER_SITE}">On its own site →</a></p><p class="src">PrompTugal.news Weather</p></li>`,
   ].filter(Boolean).join('')}</ul></section>`;
 };
 const nightsShort = (n) => (n.prevN > 0 ? (() => { const pct = ((n.n - n.prevN) / n.prevN) * 100; return `${Math.abs(pct).toFixed(1)}% ${pct < 0 ? 'below' : 'above'} ${esc(n.prevYear)}`; })() : `in ${esc(n.year)}`);
@@ -444,35 +474,64 @@ export const editorSlot = (s, signed) => `<section class="fromed" aria-labelledb
 ${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>\n` : ''}${bylineHtml(s.byline, '')}
 <p class="meta">${rerunDate(s) || cardDate(s)}</p>
 <p class="meta ver">Signed off by ${esc(signed.by)}</p></article></section>`;
-export function homeV3({ builtOn, data, asOf = null, thisWeek, latest = false, front, lead, rest, newest, explored = null, how = false, editor = null }) {
+// The International block (B1's predictions panel, generalised): the stories filed under the AI, Tech and Cyber topic,
+// shown only when there are some, in the panel the gate keeps them in (aside.atc), newest first. The first news piece leads, with its key figure if its record gives one; the others
+// follow as links, opinion pieces marked "Opinion".
+const intlBlock = (all) => {
+  const list = byNewsDesc(all);
+  const main = list.find((s) => s.kind !== 'opinion');
+  if (!main) return '';
+  const others = [...list.filter((s) => s !== main && s.kind !== 'opinion'), ...list.filter((s) => s.kind === 'opinion')];
+  const k = main.key_figure;
+  return `<aside class="atc" id="intl" aria-labelledby="in-h"><h2 class="sec" id="in-h">${ico(ICON.intl, 26)} <a href="topics/${TOPIC.slug}/">${esc(TOPIC.name)}</a></h2>
+<p class="sub">${intlLabel(main)} · ${cardDate(main)}</p>
+<div class="pred"><article class="main">${azul('pz', '#ffd23f', 0.18)}<p class="k">${ico(ICON.intl, 16)} ${intlLabel(main)}</p>${k ? `<p class="pbig">${fmtFig(k.value)}${k.unit ? ` <small>${esc(k.unit)}</small>` : ''}</p>` : ''}
+<h3><a href="${storyLink(main, '')}">${esc(main.headline)}</a></h3>${main.standfirst ? `<p>${esc(main.standfirst)}</p>` : ''}</article>
+<ul>${others.map((s) => `<li><a href="${storyLink(s, '')}">${s.kind === 'opinion' ? '<span class="opinion">Opinion</span>' : ''}${esc(s.headline)}</a></li>`).join('')}</ul></div></aside>`;
+};
+export function homeV3({ builtOn, data, asOf = null, thisWeek, latest = false, front, lead, rest, newest, explored = null, how = false, editor = null, intl = [] }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
   const weekLine = !front.length ? '' : latest
     ? `<p class="meta wkline">Nothing yet in ${span}; these are our latest stories, with their own dates.</p>`
     : `<p class="meta wkline"><a href="weeks/${thisWeek.id}/">This week so far · ${span}</a></p>`;
-  return `<section class="statement" aria-label="What PrompTugal.news is"><p class="say">${esc(V3.statement)}</p><p><a class="more" href="${STRATEGY_URL}">${esc("Dinis Cruz's article: the strategy for PrompTugal.news →")}</a></p></section>
-${dataStrip(data, { builtOn, asOf, newest })}
-<section id="stories" class="v3stories" aria-labelledby="st-h"><h2 class="sec" id="st-h">Stories</h2>${weekLine}
+  return `${dataStrip(data, { builtOn, asOf, newest })}
+${CALC}<section id="stories" class="v3stories" aria-labelledby="st-h"><h2 class="sec" id="st-h">Stories, town by town</h2>${weekLine}
 <div class="stories">
 <div class="v3lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><p class="meta kick">${whereLabel(lead)}${betaTag(lead)}</p>
 <h3><a href="${storyLink(lead, '')}">${esc(lead.headline)}</a></h3>
 ${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}<p class="meta">${verChip(lead)}${cardDate(lead)}${fromNames(lead) ? ` · from ${fromNames(lead)}` : ''} · ${refCount(lead)}</p></div>${keyFigure(lead)}</article>` : '<p class="nostories">No stories.</p>'}${editor ? `\n${editorSlot(editor.story, editor.signed)}` : ''}</div>
 <div><ul class="latest" aria-label="More recent stories">${rest.map(v3Card).join('')}</ul><p class="meta"><a href="weeks/">Every week, newest first →</a></p></div>
 </div></section>
-<section class="whatwedo" aria-labelledby="wd-h"><h2 class="sec" id="wd-h">What we do</h2><ul class="tiles">${V3.tiles.map(([h, p, href, go], i) => `<li><h3>${esc(h)}${i === 3 ? '<span class="badge">A proposal</span>' : ''}</h3><p>${esc(p)}</p><a class="ev" href="${href}">${esc(go)}</a></li>`).join('')}</ul></section>
-<section id="join" class="join" aria-labelledby="join-h"><h2 id="join-h">${esc(V3.joinH)}</h2><p>${esc(V3.join1)}</p><p>${esc(V3.join2)}</p>
-<div class="btns"><a class="btn solid" href="mailto:${CONTACT_EMAIL}">Get in touch: ${CONTACT_EMAIL}</a><a class="btn" href="${STRATEGY_URL}">Read the strategy</a><a class="btn" href="${JOURNALISTS_URL}">Where journalists start</a></div></section>
-<section id="orgs" class="orgs" aria-labelledby="org-h"><h2 class="sec" id="org-h">${esc(V3.orgsH)}</h2><div class="orgs-g"><div><p>${esc(V3.orgs1)}</p><p>${esc(V3.relicense)}</p></div>
-<ul class="feeds" aria-label="Feeds">${FEEDS.map((f) => `<li><b><a href="${f.href}">${esc(f.name)}</a></b>${f.what ? ` · ${esc(f.what)}` : ''}<br><span class="flic">${f.lic ? esc(f.lic) : `<a class="lic-ours" rel="license noopener" href="${CC_BY_4}">CC BY 4.0</a> · PrompTugal.news`}</span></li>`).join('')}</ul></div></section>
+${intl.length ? `${CALC}${intlBlock(intl)}` : ''}
+${CALC}<section class="whatwedo" aria-labelledby="wd-h"><h2 class="sec" id="wd-h">What we do</h2><ul class="tiles">${V3.tiles.map(([h, p, href, go], i) => `<li><span class="tic" style="background:${TILE_ICONS[i][1]}">${ico(ICON[TILE_ICONS[i][0]], 26)}</span><h3>${esc(h)}${i === 3 ? '<span class="badge">A proposal</span>' : ''}</h3><p>${esc(p)}</p><a class="ev" href="${href}">${esc(go)}</a></li>`).join('')}</ul></section>
+<section id="join" class="join" aria-labelledby="join-h">${azul('jz', '#ffffff', 0.1)}<h2 id="join-h">${esc(V3.joinH)}</h2><p>${esc(V3.join1)}</p><p>${esc(V3.join2)}</p>
+<div class="btns"><a class="btn solid" href="mailto:${CONTACT_EMAIL}">${ico(ICON.mail)} Get in touch: ${CONTACT_EMAIL}</a><a class="btn" href="${STRATEGY_URL}">Read the strategy</a><a class="btn" href="${JOURNALISTS_URL}">Where journalists start</a></div></section>
+<section id="orgs" class="orgs" aria-labelledby="org-h"><h2 class="sec" id="org-h">${esc(V3.orgsH)}</h2><div class="orgs-g"><div><p>${esc(V3.orgs1)}</p><p>${esc(V3.relicense)}</p><p><a class="cta" href="${DATA_SITE}">The data site ${ico(ICON.arrow)}</a></p></div>
+<ul class="feeds" aria-label="Feeds">${FEEDS.map((f, i) => `<li>${ico(ICON[FEED_ICONS[i]], 22)}<div><b><a href="${f.href}">${esc(f.name)}</a></b>${f.what ? ` · ${esc(f.what)}` : ''}<br><span class="flic">${f.lic ? esc(f.lic) : `<a class="lic-ours" rel="license noopener" href="${CC_BY_4}">CC BY 4.0</a> · PrompTugal.news`}</span></div></li>`).join('')}</ul></div></section>
 ${explored ? explore({ own: explored, data, builtOn }) : ''}
 ${how ? HOW_LINE : ''}`;
 }
 
-export function homeMast({ builtOn, mastDate = builtOn, sections }) {
-  return `<header class="bmast">
+// The B1 masthead: the azulejo band behind it, the wordmark, the statement, the strap and the strategy link, then the
+// section nav as region chips (each region's own colour and icon; the other sections as plain links) and the towns.
+// The dateline, reader actions and wordmark files stay as the gate requires.
+export function homeMast({ builtOn, mastDate = builtOn, sections, towns = [] }) {
+  const chip = ([href, label], i) => {
+    const isTopic = label === TOPIC.name;
+    const colour = isTopic ? TOPIC.colour : COLOURS[label];
+    const cur = i ? '' : ' aria-current="page"';
+    return colour && (ICON[label] || isTopic)
+      ? `<a class="rchip" href="${href}" style="background:${colour}"${cur}>${ico(isTopic ? ICON.topic : ICON[label])}${esc(label)}</a>`
+      : `<a href="${href}"${cur}>${esc(label)}</a>`;
+  };
+  return `<header class="bmast">${azul('mz', 'var(--tile)', 0.11)}
 <div class="dl"><time datetime="${esc(mastDate)}">${longDate(mastDate)}</time><span class="wh">Portugal · town by town · Independent</span><nav class="acts" aria-label="Reader actions"><a href="regions/">Your town</a><a href="feed.json">Follow</a></nav></div>
 <a class="mark" href="./" aria-label="PrompTugal.news, the front page"><img class="wmk wm-l" src="assets/brand/promptugal-wordmark-light.svg" alt="PrompTugal.news" width="1600" height="261"><img class="wmk wm-d" src="assets/brand/promptugal-wordmark-dark.svg" alt="" width="1600" height="261"></a>
+<section class="statement" aria-label="What PrompTugal.news is"><p class="say">${esc(V3.statement)}</p></section>
 <p class="strap">${esc(STRAP)}</p>
-<nav class="secnav" aria-label="Sections">${sections.map(([href, label], i) => `<a href="${href}"${i ? '' : ' aria-current="page"'}>${esc(label)}</a>`).join('')}</nav>
+<p class="stratl"><a class="more" href="${STRATEGY_URL}">${esc("Dinis Cruz's article: the strategy for PrompTugal.news →")}</a></p>
+<nav class="secnav" aria-label="Sections">${sections.map(chip).join('')}</nav>
+${towns.length ? `<nav class="towns" aria-label="Towns"><b>Your town:</b>${towns.map(([href, name]) => `<a href="${href}">${esc(name)}</a>`).join('')}</nav>` : ''}
 </header>`;
 }
 

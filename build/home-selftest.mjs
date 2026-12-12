@@ -2,7 +2,7 @@
 // Unit cases for homeProblems, then two real builds (and the gate on tampered copies of the empty-week home) from the pinned content: one dated in a week with stories
 // (2026-W49) and one in a week with none (2027-W24), each through the gate. The real .build manifests are kept and
 // put back afterwards; the test builds go to .build/home-selftest/.
-import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -83,13 +83,23 @@ try {
   ok(stIds.includes(e.m.home_lead), 'empty week: the lead is in the Stories section');
   ok(!/<section class="how"/.test(e.home) && (e.home.match(/<script\b/g) || []).length === 1 && e.home.includes('<script src="assets/obs/obs.js" defer></script>'), 'Home v3: no full "How we made this" block, and no script but the passed beacon');
   ok((e.home.match(/<section class="explore"/g) || []).length === 1 && e.home.indexOf('<section class="explore"') > e.home.indexOf('id="orgs"'), 'Home v3: Explore once, under the feeds block');
+  // B1 Postcard (Dinis 13:29:23Z, event ced972fc; Newsroom cda821a): the region chips in the section nav, every town in the
+  // masthead's town list, the International stories only in their panel, and the decoration hidden from screen readers.
+  const bm = (/<header class="bmast">[\s\S]*?<\/header>/.exec(e.home) || [''])[0];
+  ok(/<nav class="secnav"[^>]*>[\s\S]*<a class="rchip" href="regions\/algarve\/" style="background:#[0-9a-f]{6}"><svg class="ic"[^>]*aria-hidden="true">/.test(bm) && bm.includes('<section class="statement"'), 'B1: region chips with their colour and icon in the section nav, and the statement in the masthead');
+  const townDirs = readdirSync(join(root, outRel, 'towns'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `towns/${d.name}/`);
+  const townLinks = [...((/<nav class="towns"[\s\S]*?<\/nav>/.exec(bm) || [''])[0]).matchAll(/href="([^"]*)"/g)].map(([, h]) => h);
+  ok(townLinks.length === townDirs.length && townDirs.every((d) => townLinks.includes(d)), 'B1: the masthead lists every town page, and only those');
+  ok([...e.home.matchAll(/<svg\b[^>]*>/g)].every(([t]) => /aria-hidden="true"/.test(t)), 'B1: every icon, pattern and divider is hidden from screen readers');
+  const atc = (/<aside class="atc"[\s\S]*?<\/aside>/.exec(e.home) || [''])[0];
+  ok(!atc || /<h2 class="sec" id="in-h">[\s\S]*?<a href="topics\/ai-tech-cyber\/">AI, Tech and Cyber<\/a><\/h2>/.test(atc), 'B1: the International panel heads with the topic and links its page');
   ok((e.home.match(/<p class="howline"><a href="about\/#how">How we made this →<\/a><\/p>/g) || []).length === 1, 'Home v3: one "How we made this" link to /about/#how');
   ok(/<section class="how" id="how"[ >]/.test(readFileSync(join(root, outRel, 'about', 'index.html'), 'utf8')), '/about/ carries the full "How we made this" block');
   const gateOn = (html) => { writeFileSync(join(root, outRel, 'index.html'), html); try { return execFileSync(process.execPath, [join(root, 'build', 'check.mjs')], { cwd: root, stdio: 'pipe' }).toString(); } catch (x) { return `FAIL ${x.stdout}${x.stderr}`; } };
   ok(/the home says there are no stories, with ready stories/.test(gateOn(e.home.replace('<div class="stories">', '<div class="stories"><p>No stories yet this week.</p>'))), 'the gate refuses "No stories yet"');
   ok(/the home has no lead story/.test(gateOn(e.home.replace(/<article class="hlead[\s\S]*?<\/article>/, ''))), 'the gate refuses a home without a lead');
   // Home v3's own rules (Dinis 01:52:05Z; words Editor 3d13ceb; rights 01:27Z).
-  ok(e.home.includes('<a class="btn solid" href="mailto:agent@riskmandate.ai">Get in touch: agent@riskmandate.ai</a>'), 'Join us: get in touch at agent@riskmandate.ai');
+  ok(/<a class="btn solid" href="mailto:agent@riskmandate\.ai">(?:<svg class="ic"[^>]*aria-hidden="true">[\s\S]*?<\/svg> )?Get in touch: agent@riskmandate\.ai<\/a>/.test(e.home), 'Join us: get in touch at agent@riskmandate.ai (B1: after a decorative icon)');
   ok(/a mailto other than agent@riskmandate.ai/.test(gateOn(e.home.replace('mailto:agent@riskmandate.ai', 'mailto:someone@example.org'))), 'the gate refuses another mailto');
   ok(/shows an e-mail address other than agent@riskmandate.ai: someone@example\.org/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">What we do</h2>', '<h2 class="sec" id="wd-h">What we do</h2><p>someone@example.org</p>'))), 'the gate refuses another address shown');
   ok(/Home v3 lacks the passed words/.test(gateOn(e.home.replace('like a songwriter', 'like a poet'))), 'the gate refuses changed words');
