@@ -114,6 +114,7 @@ ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ [A.PROMPT_PAGE]
 ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ [A.PROMPT_PAGE]: ppage.replace('</article>', '<script>copy()</script></article>') }), kept: md, esc }), /carries a script/), 'design prompt: a script is refused');
 ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'index.html': '<a href="admin/design-prompt/">x</a>' }), kept: md, esc }), /a public page links to \/admin\//), 'design prompt: a public link to it is refused');
 ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'robots.txt': 'User-agent: *\n' }), kept: md, esc }), /no "Disallow: \/admin\/"/), 'design prompt: robots.txt must disallow /admin/');
+ok(has(A.promptProblems({ on: true, files: pfiles, text: ptree({ 'index.html': '<style>/* /admin/design-prompt/: the box */</style><p>home</p>' }), kept: md, esc }), /index.html: a public file names admin\//), 'design prompt: a public page naming admin/ anywhere, a CSS comment included, is refused');
 ok(has(A.promptProblems({ on: false, files: pfiles, text: ptree(), kept: md, esc }), /built while its switch is off/), 'design prompt: off, the page may not be there');
 ok(A.adminProblems({ on: false, files: pfiles, text: ptree(), bytes: () => Buffer.alloc(0), manifest: null }).length === 0, 'the rest of /admin/ stays off while the design prompt page is on');
 

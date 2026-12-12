@@ -39,6 +39,8 @@ export function promptProblems({ on, files, text, kept, esc }) {
   if (!/^Disallow: \/admin\/$/m.test(text.get('robots.txt') || '')) out.push('robots.txt: no "Disallow: /admin/"');
   for (const f of ['sitemap.xml', 'feed.json']) if (/\/admin\//.test(text.get(f) || '')) out.push(`${f}: names /admin/`);
   for (const [f, t] of text) if (!f.startsWith('admin/') && f.endsWith('.html') && /href="[^"]*admin\//.test(t)) out.push(`${f}: a public page links to /admin/`);
+  // Nor names it anywhere, inline CSS and comments included (cl-6.security and cl-6.website, 03:09Z).
+  for (const [f, t] of text) if (!f.startsWith('admin/') && f !== 'robots.txt' && /admin\//.test(t)) out.push(`${f}: a public file names admin/`);
   if (typeof kept !== 'string') return [...out, `${PROMPT_PAGE}: no kept copy of the pinned prompt to check against`];
   const box = (/<textarea class="prompt" readonly rows="30" aria-label="The prompt">([\s\S]*?)<\/textarea>/.exec(page) || [])[1];
   if (box !== esc(promptText(kept))) out.push(`${PROMPT_PAGE}: the box is not the pinned prompt, escaped`);

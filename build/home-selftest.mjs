@@ -56,6 +56,7 @@ try {
   ok(/<section id="stories" class="v3stories"/.test(w.home) && /<section class="statement"/.test(w.home), 'W49: the Home v3 statement and Stories section');
   ok(!/these are our latest stories/.test(w.home), 'W49 never says "our latest stories"');
   ok(homeProblems(w.home).length === 0, 'W49 home passes the guard');
+  ok(!/\/\*/.test(w.home), 'no CSS comment is shipped (cl-6.security, 03:09Z)');
   // The three cards beside the lead are never empty while stories exist, even in a week with one story (W50: s38 only).
   const latestCards = (h) => (((/<ul class="latest"[^>]*>([\s\S]*?)<\/ul>/.exec(h) || [])[1] || '').match(/<li\b/g) || []).length;
   ok(latestCards(w.home) === 3, 'W49: three cards beside the lead');

@@ -68,7 +68,8 @@ if (dataKeys.length) {
 }
 R.setNoPageRegions([towns.national && towns.national.region, towns.international && towns.international.region].filter(Boolean));
 const { ready, held, lead } = checkStories(doc, towns);
-const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\s*\n\s*/g, '');
+// Comments are for the source only: none is shipped, so no page names what a comment mentions (cl-6.security, 03:09Z).
+const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '');
 // The home map and region colours (design v3.4): positions with their sources, never invented.
 const places = JSON.parse(readFileSync(join(root, 'build', 'map', 'places.json'), 'utf8'));
 for (const [name, c] of Object.entries(places.region_colours)) if (!/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`places.json: colour for ${name} is not #rrggbb`);
