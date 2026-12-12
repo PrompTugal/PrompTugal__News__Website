@@ -53,13 +53,18 @@ ok(has(bad((d) => { d.views.by_path[1].ip = '192.0.2.1'; }), /with other fields/
 ok(has(bad((d) => { d.views.other.path_views = 31; }), /do not add up to views.total/), 'by_path and other must add up to the total');
 ok(has(bad((d) => { d.v = 2; }), /schema v is not 1/), 'only schema v1');
 ok(has(bad((d) => { d.day = '13 Dec'; }), /day is not YYYY-MM-DD/), 'day is a date');
+ok(has(bad((d) => { d.min_count = 4; d.views.by_referrer_host[0].views = 9; }), /min_count is not a whole number of at least 5/), 'min_count below 5 is refused (cl-6.security)');
 
 // The page.
 const pin = { repo: 'PrompTugal/PrompTugal__Agent__Observability', commit: 'a'.repeat(40), path: 'site/factory/dinis-cruz/account-f/data/views/2026-12-13.json' };
-const page = V.viewsPage(good, pin, esc);
-ok(page.includes('<p class="standfirst">120 page views by readers on <time datetime="2026-12-13">13 December 2026</time> (UTC).</p>'), 'the page leads with the readers count and the day');
+const ours = new Set(['/', '/stories/s38/']);
+const page = V.viewsPage(good, pin, esc, ours);
+ok(page.includes('<p class="standfirst">120 page views by readers of promptugal.news on <time datetime="2026-12-13">13 December 2026</time> (UTC).</p>'), 'the page leads with the readers count, the site and the day');
 ok(page.includes('crawlers 59, synthetic checks 14, our own team 3') && !/\b196\b/.test(page), 'the other classes are shown apart and never added to readers');
-ok(page.includes('<code>/stories/s38/</code>') && page.includes('<code>news.example.org</code>'), 'paths and referrer hosts are listed');
+ok(page.includes('<code>/stories/s38/</code>') && page.includes('<code>news.example.org</code>') && !page.includes('id="earlier"'), 'paths of this edition and referrer hosts are listed');
+const older = V.viewsPage(good, pin, esc, new Set(['/']));
+ok(!older.includes('<code>/stories/s38/</code>') && older.includes('<p class="meta" id="earlier">Pages of the earlier edition: 1 pages, 30 views.</p>') && older.includes('>120 page views'), 'a path that is not a page of this edition is counted in one line and stays in the total');
+ok(V.sitePaths(['index.html', 'stories/s38/index.html', 'articles/x.html', 'articles/x/index.html', 'feed.json', '404.html']).size === 2 && V.sitePaths(['stories/s38/index.html']).has('/stories/s38/'), 'this edition\'s paths come from the built pages, never the legacy articles/ addresses');
 ok(page.includes(`<code>${fp}</code>`) && !/<script/i.test(page), 'the page names the signing key and has no script');
 const xss = structuredClone(base()); xss.views.by_path[1].path = '/a<b>/';
 ok(has(V.checkViews(signed(xss), keyDoc, fp), /not a plain path/), 'markup in a path never reaches the page');

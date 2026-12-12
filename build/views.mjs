@@ -21,6 +21,14 @@ const PATH = /^\/[A-Za-z0-9._~\/-]{0,200}$/;
 const HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const CLASSES = ['crawlers', 'readers', 'synthetic', 'team'];
 const count = (n) => Number.isInteger(n) && n >= 0;
+// cl-6.security's threshold (01:51Z, 12 Dec): no path or referrer is shown below 5 reader views.
+export const MIN_COUNT_FLOOR = 5;
+// The site the counts are for, named on the page (cl-6.security, 02:32Z).
+export const SITE = 'promptugal.news';
+
+// The URL paths of this edition's pages, from the built files: "x/index.html" is "/x/", "a.html" is "/a.html". The legacy
+// articles/ addresses are not pages of this edition and are never named (cl-6.website, 02:32Z).
+export const sitePaths = (files) => new Set(files.filter((f) => f.endsWith('.html') && !f.startsWith('articles/') && !f.startsWith('admin/') && f !== '404.html').map((f) => `/${f.replace(/(^|\/)index\.html$/, '$1')}`));
 
 // Canonical JSON: keys sorted at every level, no spaces, strings as JSON.stringify writes them (UTF-8 bytes).
 export const canon = (x) => (Array.isArray(x) ? `[${x.map(canon).join(',')}]`
@@ -59,7 +67,7 @@ export function checkViews(doc, keyDoc, wantFp) {
   if (doc.v !== 1) out.push(`${at}: schema v is not 1`);
   if (!DATE.test(doc.day || '')) out.push(`${at}: day is not YYYY-MM-DD`);
   if (!STAMP.test(doc.generated || '')) out.push(`${at}: generated is not a UTC time`);
-  if (!count(doc.min_count) || doc.min_count < 1) out.push(`${at}: min_count is not a whole number of at least 1`);
+  if (!count(doc.min_count) || doc.min_count < MIN_COUNT_FLOOR) out.push(`${at}: min_count is not a whole number of at least ${MIN_COUNT_FLOOR}`);
   const c = doc.classes;
   if (!c || typeof c !== 'object' || Object.keys(c).sort().join() !== CLASSES.join() || !CLASSES.every((x) => count(c[x]))) out.push(`${at}: classes are not exactly ${CLASSES.join(', ')} as counts`);
   const v = doc.views;
@@ -85,16 +93,19 @@ export function checkViews(doc, keyDoc, wantFp) {
 const fmt = (n) => n.toLocaleString('en-GB');
 const DAY_FMT = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-// The page: one day, readers first, the other classes on their own line, then the paths and referrers as counted.
-// Words are plain labels; nothing is said about a person. esc is render.mjs's escaper.
-export function viewsPage(doc, pin, esc) {
-  const v = doc.views, c = doc.classes;
+// The page: one day, readers first, the other classes on their own line, then the paths and referrers as counted. Only
+// paths that are pages of this edition are named; the rest are counted in one line and stay in the total (cl-6.website,
+// 02:32Z). The words are placeholders until the Editor words the page and cl-6.rights passes it, before switch-on.
+// esc is render.mjs's escaper.
+export function viewsPage(doc, pin, esc, ours = new Set()) {
+  const v = { ...doc.views, by_path: doc.views.by_path.filter((r) => ours.has(r.path)) }, c = doc.classes;
+  const earlier = doc.views.by_path.filter((r) => !ours.has(r.path));
   const table = (list, key, head) => (list.length ? `<table class="tbl"><thead><tr><th scope="col">${head}</th><th scope="col">Views</th></tr></thead><tbody>${list.map((r) => `<tr><th scope="row"><code>${esc(r[key])}</code></th><td>${fmt(r.views)}</td></tr>`).join('')}</tbody></table>` : '<p class="meta">None above the minimum.</p>');
   return `<article class="prose obs"><h1>Readers, ${esc(DAY_FMT(doc.day))}</h1>
-<p class="standfirst">${fmt(v.total)} page views by readers on <time datetime="${esc(doc.day)}">${esc(DAY_FMT(doc.day))}</time> (UTC).</p>
+<p class="standfirst">${fmt(v.total)} page views by readers of ${SITE} on <time datetime="${esc(doc.day)}">${esc(DAY_FMT(doc.day))}</time> (UTC).</p>
 <p class="meta">Not counted as readers, and shown apart: crawlers ${fmt(c.crawlers)}, synthetic checks ${fmt(c.synthetic)}, our own team ${fmt(c.team)}.</p>
 <h2 class="sec" id="paths">By page</h2>
-${table(v.by_path, 'path', 'Page')}
+${table(v.by_path, 'path', 'Page')}${earlier.length ? `\n<p class="meta" id="earlier">Pages of the earlier edition: ${fmt(earlier.length)} pages, ${fmt(earlier.reduce((n, r) => n + r.views, 0))} views.</p>` : ''}
 <p class="meta">Pages with fewer than ${fmt(doc.min_count)} views are not listed: ${fmt(v.other.paths)} pages, ${fmt(v.other.path_views)} views between them.</p>
 <h2 class="sec" id="referrers">By referring site</h2>
 ${table(v.by_referrer_host, 'host', 'Site')}
@@ -118,7 +129,7 @@ export function viewsProblems({ on, files, text, kept, wantFp }) {
   if (/<script\b/i.test(page)) out.push('observability/index.html: has a script');
   if (!kept || !kept.doc || !kept.key) return [...out, 'views: no kept copy of the pinned file and key to check against'];
   for (const p of checkViews(kept.doc, kept.key, wantFp)) out.push(`gate: ${p}`);
-  const shown = (/<p class="standfirst">([\d,]+) page views by readers/.exec(page) || [])[1];
+  const shown = (/<p class="standfirst">([\d,]+) page views by readers of promptugal\.news on/.exec(page) || [])[1];
   if (!shown || Number(shown.replace(/,/g, '')) !== kept.doc.views.total) out.push(`observability/index.html: shows ${shown || 'no'} readers, not the file's ${kept.doc.views.total}`);
   return out;
 }
