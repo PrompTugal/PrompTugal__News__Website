@@ -35,3 +35,17 @@ Open
 - Strategy reading (11 Dec strategy): strategy-reading.md, folded into role.md and restart.md (ecd98b8). Licence chips on data cards are queued with the dev.
 - Scheduled build: abp P91 (workflow) and P92 (cl-6.data release tags) drafted, not applied; nothing under .github until abp says applied. Until then the dev moves the data pins by hand after each 07:03 and 18:03 release.
 - 12 Dec, later: licence chips live on the home's data cards (67a2f43). Eurostat reads "reuse authorised, source acknowledged", linking its copyright notice: rights ruling Agent__Rights eb74836 says it is not CC BY 4.0 for data. The Explore row's "Eurostat, CC BY 4.0" (live 00:32Z to about 01:00Z) is corrected. The Editor corrected s33's references with a dated correction (b7655a4), pinned and rendered at 9cd0045. The gate refuses Eurostat with CC BY on any page except a dated correction. The publish check is at fe0c979: no story without publish true renders, and s36 and s37 return 404. cl-6.homepage passed 8da6a79 and 67a2f43 at 390 and 1280.
+- 12 Dec, 01:30Z to 03:50Z, all live and checked:
+  - Home v3 (Dinis 01:52:05Z, cl-6.homepage event 9ac9e44d) at a1e26b9, plus the contact line agent@riskmandate.ai (69a1d34).
+  - Feed licence (0d94048). "How we made this" accuracy (d545f50, f5af8e3).
+  - s38 Lagos and Tavira brief (Editor 38c9409, date_kind "listing").
+  - Never-charged flag (afcabb2). Predictions 2027, s39 to s49 (2a9513c), beta tag (516230b).
+  - /admin/design-prompt/ (5ebc8fe; no admin path named publicly since b8b1d25).
+  - Views: /observability/earlier-edition/ (3f9d8c3; 29 signed days, 3,101 views, old paths folded by section, honest method line); consent-first obs.js v6b (ba535b7; rights' reader and /privacy/ text; controller Dinis Cruz with The Cyber Boardroom Ltd).
+- Views, open:
+  - New-site days wait on the obs_lets.py fix; drains run --no-public (security).
+  - Weather cell stays a link; the home is not never-charged (Dinis 02:50:09Z).
+- Views, with Dinis:
+  - withdraw public vault 34jzubyc (links.json, places.json, per-minute feed are unthresholded);
+  - advice on the old counter's processing without consent;
+  - company number and registered office for the privacy page.
