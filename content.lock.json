@@ -15,6 +15,13 @@
     "sha256": "7cd17acdb91b7c19f1c9d37d9cf00d7844aab3c04c48921bcb6658dce8d34a5c",
     "passed": "cl-6.security (towns.json unchanged since Editor c3eedfe, 7cd17acd; unchanged at 21462fb)"
   },
+  "authors": {
+    "repo": "PrompTugal/PrompTugal__Agent__Editor",
+    "commit": "1e451f560b62301d59e508812570b48c290edd3b",
+    "path": "site/factory/dinis-cruz/account-f/lets/authors.json",
+    "sha256": "a06df62c0cff969c60ade4c351d56848b72ef0283ef455173238a4591c036cd9",
+    "passed": "cl-6.rights 09:21Z 12 Dec (Editor 1e451f5); cl-6.security in its review of the commit that sets this pin"
+  },
   "sources_we_read": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
     "commit": "21462fb2e30aba53aaa79c14cdb19bb34eb794ac",

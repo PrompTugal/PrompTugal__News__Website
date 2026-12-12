@@ -17,6 +17,8 @@ import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHt
 import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
 import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
+import { authorProblems, authorPieces } from './authors.mjs';
+import { bylineHtml, authorPage, whoWrites } from './render.mjs';
 import { EARLIER, earlierProblems } from './earlier.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,6 +139,37 @@ for (const id of m.ready) if (!text.has(`stories/${id}/index.html`)) fail.push(`
       if (t.includes('<p class="betanote">') && !own) fail.push(`${f}: a beta line off a beta story's own page`);
     }
     if (!arts.some((a) => a.publish === true && a.beta === true)) for (const [f, t] of text) if (t.includes('<span class="beta">Beta</span>') || t.includes('<p class="betanote">')) fail.push(`${f}: a Beta tag or line with no ready beta story`);
+    // Bylines and author pages (Editor, 12 Dec 09:24Z; cl-6.website 09:21Z): a ready story's byline line is built from its
+    // record only, exactly once, and no other story shows one; /authors/<id>/ exists exactly for an author with a ready
+    // piece, and is exactly the name, role, the record's line and that author's pieces. No empty author page, no index.
+    {
+      const ap = m.pins.authors, af = ap && join(root, '.build', 'content', `${ap.sha256}.json`);
+      const authors = ap && existsSync(af) ? (JSON.parse(readFileSync(af, 'utf8')).authors || []) : [];
+      if (ap && !existsSync(af)) fail.push('no kept copy of the pinned authors.json');
+      for (const p of authorProblems(authors)) fail.push(`authors.json: ${p}`);
+      const pub = arts.filter((a) => a.publish === true).map((a) => ({ ...a, date: a.latest_source_date }));
+      for (const a of pub) {
+        const pg = text.get(`stories/${a.id}/index.html`) || '';
+        const n = pg.split('<p class="by">').length - 1;
+        if (Array.isArray(a.byline) && a.byline.length) {
+          for (const b of a.byline) if (!authors.some((x) => x.author_id === b.author_id)) fail.push(`story ${a.id}: byline author ${b.author_id} has no entry in authors.json`);
+          if (n !== 1 || !pg.includes(bylineHtml(a.byline, '../../'))) fail.push(`story ${a.id}: the byline line is not its record's, once`);
+        } else if (n) fail.push(`story ${a.id}: a byline line without a byline in its record`);
+      }
+      const want = new Map(authors.map((x) => [x.author_id, authorPieces(x.author_id, pub)]).filter(([, l]) => l.length));
+      for (const f of htmlFiles) if (f.startsWith('authors/')) {
+        const id = (/^authors\/([a-z0-9-]+)\/index\.html$/.exec(f) || [])[1];
+        if (!id || !want.has(id)) { fail.push(`${f}: not the page of an author with a published piece`); continue; }
+        const t = text.get(f);
+        if (!t.includes(authorPage(authors.find((x) => x.author_id === id), want.get(id)))) fail.push(`${f}: not exactly the author's name, role, line and published pieces`);
+        if (/<img\b|mailto:|tel:/i.test(t.replace(/<footer[\s\S]*<\/footer>/, ''))) fail.push(`${f}: an image or contact on an author page`);
+      }
+      for (const id of want.keys()) if (!text.has(`authors/${id}/index.html`)) fail.push(`author ${id} has a published piece but no page`);
+      const who = whoWrites(authors.filter((x) => want.has(x.author_id)), '../');
+      const ab = text.get('about/index.html') || '';
+      if (who ? !ab.includes(who) : ab.includes('Who writes here')) fail.push('about/index.html: "Who writes here" is not exactly the authors with pages');
+      for (const [f, t] of text) if (f !== 'about/index.html' && f.endsWith('.html') && /<section class="who">/.test(t)) fail.push(`${f}: a "Who writes here" section off /about/`);
+    }
     if (m.ready.length !== arts.filter((a) => a.publish === true).length) fail.push(`ready count ${m.ready.length} is not the ${arts.filter((a) => a.publish === true).length} stories with publish true`);
   } else if (sp && sp.shape === 'articles') fail.push('no kept copy of the pinned articles.json to check publish against');
 }

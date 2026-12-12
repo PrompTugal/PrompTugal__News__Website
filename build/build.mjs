@@ -10,6 +10,7 @@ import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
 import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
+import { authorProblems, authorPieces } from './authors.mjs';
 import { VIEWS, checkViews, viewsPage, sitePaths, viewsDay } from './views.mjs';
 import { EARLIER, EARLIER_DIR, EARLIER_HEADING, earlierFileProblems, earlierIndex, earlierDay, earlierDayLinks } from './earlier.mjs';
 import { DESIGN_PROMPT, PROMPT_PAGE, promptText, promptPage } from './admin.mjs';
@@ -69,6 +70,17 @@ if (dataKeys.length) {
 }
 R.setNoPageRegions([towns.national && towns.national.region, towns.international && towns.international.region].filter(Boolean));
 const { ready, held, lead } = checkStories(doc, towns);
+// Authors (Editor's lets/authors.json, 1e451f5, passed by cl-6.rights): every byline's author_id must have an entry;
+// an entry is {author_id, name, role?, path "/authors/<id>/", description}, plain text. Pages are written further down,
+// only for authors with a published piece.
+let authors = [];
+if (lock.authors) {
+  const aj = await loadPinned(lock.authors, { root, contentDir });
+  authors = Array.isArray(aj && aj.authors) ? aj.authors : [];
+  const bad = authorProblems(authors);
+  if (bad.length) throw new Error(`authors.json:\n  ${bad.join('\n  ')}`);
+}
+for (const s of ready) for (const b of s.byline || []) if (!authors.some((a) => a.author_id === b.author_id)) throw new Error(`ready story ${s.id}: byline author ${b.author_id} has no entry in authors.json`);
 // Comments are for the source only: none is shipped, so no page names what a comment mentions (cl-6.security, 03:09Z).
 const css = readFileSync(join(root, 'build', 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '');
 // The home map and region colours (design v3.4): positions with their sources, never invented.
@@ -261,7 +273,11 @@ const viewsLink = VIEWS ? '<p class="obsline"><a href="../observability/">Page v
 // The earlier edition's counts (build/earlier.mjs), only with their own switch on, linked from /about/ by their heading.
 // Each day is linked here too, by its date alone, so every day page is two clicks from the home.
 const earlierLink = EARLIER ? `<p class="obsline"><a href="../${EARLIER_DIR}">${R.esc(EARLIER_HEADING)} →</a></p>\n${earlierDayLinks(`../${EARLIER_DIR}`)}` : '';
-html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories, (robotsLine ? R.howBlock('../') : '') + viewsLink + earlierLink), '', 'about');
+// /authors/<id>/ (Editor, 12 Dec 09:24Z): only for an author with at least one published piece (cl-6.website, 09:21Z:
+// never an empty page), linked from /about/ under "Who writes here" (Editor 09:26Z). No /authors/ index.
+const withPages = authors.filter((a) => authorPieces(a.author_id, ready).length);
+for (const a of withPages) html(`authors/${a.author_id}/index.html`, 2, `${a.name} | PrompTugal.news`, R.authorPage(a, authorPieces(a.author_id, ready)));
+html('about/index.html', 1, 'About | PrompTugal.news', R.about(lock.stories, (robotsLine ? R.howBlock('../') : '') + viewsLink + earlierLink + R.whoWrites(withPages, '../')), '', 'about');
 html('about/reader/index.html', 2, 'About our reader | PrompTugal.news', R.aboutReader(), '', 'about');
 html('privacy/index.html', 1, 'Privacy | PrompTugal.news', R.privacy());
 // Sources and coverage: from the pinned data only. A story counts in every region and town it lists; publishers are

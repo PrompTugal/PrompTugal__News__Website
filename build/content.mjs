@@ -81,11 +81,15 @@ export const isLicenceUrl = (u) => typeof u === 'string' && (CC_URL.test(u) || u
 // A correction (Editor b7655a4): [{at, text}], the Editor's own words, plain text only, dated in its first words.
 const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const correctionLead = (at) => `Correction, ${Number(at.slice(8, 10))} ${LONG_MONTHS[Number(at.slice(5, 7)) - 1]} ${at.slice(0, 4)}: `;
+// An author's id (Editor, 12 Dec 09:24Z): lower-case words joined by single hyphens; it names /authors/<id>/.
+export const AUTHOR_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const DATE_LABELS = {
   feed_pubdate: 'Published', contract_published: 'Contract published', latest_contract_published: 'Latest contract published',
   reference_period_end: 'Period ending', read: 'Read', dataset_modified: 'Dataset updated', sitemap_lastmod: 'Last modified',
   // An agenda or listing page read on a date (cl-6.website, 12 Dec, for Editor 38c9409): never our_record, needs date_read.
   listing: 'Listing page, read',
+  // The date the source itself was published (Editor, 12 Dec 09:28Z).
+  published: 'Published',
 };
 export function fromArticles(doc) {
   if (!doc || !Array.isArray(doc.articles)) throw new Error('articles.json: no articles array');
@@ -118,9 +122,12 @@ export function fromArticles(doc) {
       // as one line under the standfirst. The site never writes that line itself.
       beta: a.beta ?? null, beta_note: a.beta_note ?? null,
       kind: a.kind ?? null, author: a.author ?? null, key_figure: a.key_figure ?? null, chart: a.chart ?? null,
+      // byline (Editor, 12 Dec 09:24Z): one or more people, {name, role?, author_id}; each author_id has an entry in
+      // lets/authors.json. Absent means the piece is by PrompTugal. first_published: the date a re-run first appeared.
+      byline: a.byline ?? null, first_published: a.first_published ?? null,
       // How far the story has been checked (Editor 0aa26b2, section 7 of its front-page plan): level 1 to 4 and its steps.
       verification: a.verification ?? null,
-      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, licence_url: r.licence_url ?? null, rights_note: r.rights_note ?? null, source_updated: r.source_updated ?? null, via: r.via ?? null })),
+      sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, licence_url: r.licence_url ?? null, rights_note: r.rights_note ?? null, source_updated: r.source_updated ?? null, via: r.via ?? null, note: r.note ?? null })),
     })),
   };
 }
@@ -146,6 +153,8 @@ export function checkStories(doc, towns = null) {
     if (!sources.some((x) => x && x.url && x.rights)) errors.push(`${where}: no source with a url and a rights value`);
     for (const x of sources) {
       if (x.url && !/^https?:\/\/[^\s"'<>]+$/.test(x.url)) errors.push(`${where}: source url is not http(s): ${x.url}`);
+      // A reference not online (Editor, 12 Dec 09:28Z): url null only with a note, shown unlinked as the name, then the note.
+      if (!x.url && !(typeof x.note === 'string' && x.note.trim() === x.note && x.note && x.note.length <= 200 && !/[<>]|https?:\/\//.test(x.note))) errors.push(`${where}: reference ${x.name} has no url and no plain note`);
       const c = rightsClass(x.rights);
       if (c === 'C' || c === 'D') errors.push(`${where}: relies on a class ${c} source (${x.name})`);
       if (!USES.has(x.use)) errors.push(`${where}: source ${x.name} has a use the site does not know: ${x.use}`);
@@ -154,8 +163,18 @@ export function checkStories(doc, towns = null) {
     for (const p of (s.keys && s.keys.places) || []) if (!ID.test(p)) errors.push(`${where}: keys.places has a non-slug ${p}`);
     // kind, author, key_figure and chart (Editor cbdc26a): the shapes the home renders, each source_ref an index into
     // this story's references that has a link, so a figure always shows where it came from.
-    const KINDS = new Set(['news', 'brief', 'opinion']);
-    if (s.kind != null && !KINDS.has(s.kind)) errors.push(`${where}: kind ${s.kind} is not news, brief or opinion`);
+    // analysis and report (Editor, 12 Dec 09:24Z): "Analysis · <byline names>" and "Report" as kickers.
+    const KINDS = new Set(['news', 'brief', 'opinion', 'analysis', 'report']);
+    if (s.kind != null && !KINDS.has(s.kind)) errors.push(`${where}: kind ${s.kind} is not news, brief, opinion, analysis or report`);
+    if (s.kind === 'analysis' && !Array.isArray(s.byline)) errors.push(`${where}: an analysis piece needs a byline`);
+    if (s.byline != null) {
+      const plain = (v, n) => typeof v === 'string' && v.trim() === v && v.length > 0 && v.length <= n && !/[<>]|https?:\/\//.test(v);
+      if (!Array.isArray(s.byline) || !s.byline.length) errors.push(`${where}: byline is a list of one or more people`);
+      else for (const b of s.byline) {
+        if (!b || !plain(b.name, 80) || (b.role != null && !plain(b.role, 80)) || !AUTHOR_ID.test(b.author_id || '') || Object.keys(b).some((k) => !['name', 'role', 'author_id'].includes(k))) errors.push(`${where}: a byline entry is not {name, role?, author_id} in plain text`);
+      }
+    }
+    if (s.first_published != null && (!DATE.test(s.first_published) || !DATE.test(s.published_by_us || '') || s.first_published >= s.published_by_us)) errors.push(`${where}: first_published needs a published_by_us after it (a re-run)`);
     if (s.beta != null && typeof s.beta !== 'boolean') errors.push(`${where}: beta is not true or false`);
     if (s.beta_note != null && (s.beta !== true || typeof s.beta_note !== 'string' || !s.beta_note.trim() || s.beta_note.length > 400 || /[<>]|https?:\/\//.test(s.beta_note))) errors.push(`${where}: beta_note is plain text up to 400 characters, no markup or links, on a beta story only`);
     if (s.charge != null && s.charge !== 'never') errors.push(`${where}: charge ${JSON.stringify(s.charge)} is not "never"`);
@@ -171,15 +190,16 @@ export function checkStories(doc, towns = null) {
     // 3: a person's review; 4: two people's verification); nothing is published below 2. A ref is a commit, record or
     // event id, never a session id or session URL (cl-6.security, 5 Dec), because these pages are published.
     if (s.verification != null) {
-      const v = s.verification, STEPS = new Set(['drafted', 'edited', 'security', 'rights', 'reviewed', 'verified']);
+      // written and signed (Editor, 12 Dec 09:28Z): a person wrote the piece; a person signed off this exact version.
+      const v = s.verification, STEPS = new Set(['drafted', 'written', 'edited', 'security', 'rights', 'reviewed', 'signed', 'verified']);
       const okStep = (t) => t && STEPS.has(t.step) && shortText(t.by, 60) && (t.kind === 'agent' || t.kind === 'person') && DATE.test(t.at || '')
         && typeof t.ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:#\/-]{0,79}$/.test(t.ref) && !/session_01|claude\.ai/i.test(t.ref + ' ' + t.by)
-        && (!['reviewed', 'verified'].includes(t.step) || t.kind === 'person');
+        && (!['written', 'reviewed', 'signed', 'verified'].includes(t.step) || t.kind === 'person');
       if (!v || typeof v !== 'object' || ![1, 2, 3, 4].includes(v.level) || !Array.isArray(v.steps) || !v.steps.length || !v.steps.every(okStep)) errors.push(`${where}: verification needs a level 1 to 4 and well-formed steps`);
       else {
         const has = (st) => v.steps.some((t) => t.step === st);
         const people = (st) => new Set(v.steps.filter((t) => t.step === st && t.kind === 'person').map((t) => t.by)).size;
-        const need = { 1: true, 2: has('edited') && has('security'), 3: has('edited') && has('security') && people('reviewed') >= 1, 4: has('edited') && has('security') && people('reviewed') >= 1 && people('verified') >= 2 }[v.level];
+        const need = { 1: true, 2: has('edited') && has('security'), 3: has('edited') && has('security') && people('reviewed') + people('signed') >= 1, 4: has('edited') && has('security') && people('reviewed') >= 1 && people('verified') >= 2 }[v.level];
         if (!need) errors.push(`${where}: verification level ${v.level} does not match its steps`);
         if (s.status === 'ready' && v.level < 2) errors.push(`${where}: a published story is below verification level 2`);
       }

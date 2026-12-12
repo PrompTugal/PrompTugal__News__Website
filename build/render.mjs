@@ -115,11 +115,26 @@ const cvar = (s) => (colourOf(s) ? ` style="--c:${colourOf(s)}"` : '');
 // "Region · Town"; a story over several regions, or a regional one, is labelled by its regions; national is Portugal.
 // An opinion piece (Editor c2bcdd0, section 7) carries "Opinion · <author>" in place of its place, everywhere.
 const opinionKicker = (s) => (s.kind === 'opinion' && s.author ? `Opinion · ${esc(s.author)}` : '');
+// Analysis and report (Editor, 12 Dec 09:24Z): "Analysis · <byline names>" and "Report"; the label sits in place of the
+// place, as an opinion's does.
+const kindKicker = (s) => opinionKicker(s) || (s.kind === 'analysis' && Array.isArray(s.byline) && s.byline.length ? `Analysis · ${esc(bylineNames(s.byline))}` : s.kind === 'report' ? 'Report' : '');
+// Names joined as the Editor gave them: "A", "A and B", "A, B and C".
+export const bylineNames = (list) => { const n = list.map((b) => b.name); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
+// The byline line (Editor, 12 Dec 09:24Z): "By Dinis Cruz, UK correspondent"; with no role "By <name>"; for two or more
+// people "By A and B" or "By A, B and C", roles left out. Each name links to its author page.
+export const bylineHtml = (list, up) => {
+  const a = (b) => `<a href="${up}authors/${esc(b.author_id)}/">${esc(b.name)}</a>`;
+  const names = list.length === 1 ? a(list[0]) + (list[0].role ? `, ${esc(list[0].role)}` : '') : list.length === 2 ? `${a(list[0])} and ${a(list[1])}` : `${list.slice(0, -1).map(a).join(', ')} and ${a(list[list.length - 1])}`;
+  return `<p class="by">By ${names}</p>`;
+};
+const fullDate = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `<time datetime="${esc(d)}">${Number(m[3])} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m[2]) - 1]} ${m[1]}</time>` : esc(d); };
+// A re-run's date line (Editor, 12 Dec 09:24Z): "First published 17 November 2026 · Re-run 12 December 2026".
+const rerunDate = (s) => (s.first_published && s.published_by_us && s.first_published < s.published_by_us ? `First published ${fullDate(s.first_published)} · Re-run ${fullDate(s.published_by_us)}` : '');
 // The Editor's beta tag (12 Dec): after the kicker, on a story the record marks beta: true.
 export const BETA_TAG = '<span class="beta">Beta</span>';
 const betaTag = (s) => (s.beta === true ? ` ${BETA_TAG}` : '');
 export const whereLabel = (s) => {
-  if (opinionKicker(s)) return opinionKicker(s);
+  if (kindKicker(s)) return kindKicker(s);
   const regs = s.regions || [s.region];
   if (s.town === 'regional' || regs.length > 1) return regs.map(esc).join(' · ');
   if (s.town === 'national') return esc(townName('national'));
@@ -143,7 +158,7 @@ const licenceSpan = (x) => ` <span class="licence">(${x.licence_url ? `<a href="
 // other address stays plain text.
 const CC_DEED = /^https:\/\/creativecommons\.org\/[A-Za-z0-9._\/-]*$/;
 const rightsNote = (note) => note.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:)])/).map((part, i) => (i % 2 && CC_DEED.test(part) ? `<a href="${esc(part)}" rel="license noopener">${esc(part)}</a>` : esc(part))).join('');
-const refCount = (s) => { const n = (s.sources || []).filter((x) => x.url).length; return `${n} reference${n === 1 ? '' : 's'}`; };
+const refCount = (s) => { const n = (s.sources || []).filter((x) => x.url || x.note).length; return `${n} reference${n === 1 ? '' : 's'}`; };
 
 export function storyCard(s, up, { lead = false } = {}) {
   const h = lead ? 'h2' : 'h3';
@@ -489,7 +504,7 @@ export function weeksIndex(list, thisWeekId = '') {
 // A story's label with links (story pages only): "Region · Town" each to its page; several regions, or a regional
 // story, link each region; national reads Portugal. A region without a page is plain text.
 const whereLinks = (s, up) => {
-  if (opinionKicker(s)) return opinionKicker(s);
+  if (kindKicker(s)) return kindKicker(s);
   const reg = (r) => (REGION_PAGES.has(r) && !NO_PAGE_REGIONS.includes(r) ? `<a href="${regionLink(r, up)}">${esc(r)}</a>` : esc(r));
   const regs = s.regions || [s.region];
   if (s.town === 'regional' || regs.length > 1) return regs.map(reg).join(' · ');
@@ -503,8 +518,9 @@ const fmtMonthShort = (ym) => { const m = /^(\d{4})-(\d{2})$/.exec(ym || ''); re
 // which lists every signed step with who, when and its ref (a commit, record or event id). Shown only from the record.
 const VER_LABEL = { 1: 'Drafted by agents', 2: 'Checked by agents', 4: 'Verified by two or more people' };
 const STEP_SHORT = { drafted: 'drafted', edited: 'editor', security: 'security', rights: 'rights' };
-const STEP_NAME = { drafted: 'Drafted', edited: 'Edited', security: 'Passed', rights: 'Ruled on', reviewed: 'Reviewed', verified: 'Verified' };
-const verLabel = (v) => (v.level === 3 ? `Reviewed by ${esc((v.steps.find((t) => t.step === 'reviewed') || {}).by || '')}` : VER_LABEL[v.level]);
+const STEP_NAME = { drafted: 'Drafted', written: 'Written', edited: 'Edited', security: 'Passed', rights: 'Ruled on', reviewed: 'Reviewed', signed: 'Signed off', verified: 'Verified' };
+// Level 3 names the person: "Reviewed by <by>", or "Signed off by <by>" for a sign-off (Editor, 12 Dec 09:28Z).
+const verLabel = (v) => { if (v.level !== 3) return VER_LABEL[v.level]; const t = v.steps.find((x) => x.step === 'reviewed' && x.kind === 'person') || v.steps.find((x) => x.step === 'signed' && x.kind === 'person') || {}; return `${t.step === 'signed' ? 'Signed off' : 'Reviewed'} by ${esc(t.by || '')}`; };
 const verLine = (s) => {
   const v = s.verification;
   if (!v) return '';
@@ -523,23 +539,24 @@ const verTrail = (s) => {
 export const NEVER_LINE = '<p class="charge">This page is free and always will be.</p>';
 export function story(s, connected, more) {
   const up = '../../';
-  const refs = (s.sources || []).filter((x) => x.url);
+  // Linked references, and any not online, shown unlinked with its note (Editor, 12 Dec 09:28Z).
+  const refs = (s.sources || []).filter((x) => x.url || x.note);
   const note = [s.reference_period ? `<p><strong>Period</strong> ${fmtMonthShort(s.reference_period)}</p>` : '', s.method ? `<p><strong>Method</strong> ${esc(s.method)}</p>` : ''].join('');
   return `<article class="story"${cvar(s)}${s.charge === 'never' ? ' data-charge="never"' : ''}>
 <p class="where"${cvar(s)}>${whereLinks(s, up)}</p>${betaTag(s)}
 <h1>${esc(s.headline)}</h1>
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${s.beta === true && s.beta_note ? `\n<p class="betanote">${esc(s.beta_note)}</p>` : ''}${opinionKicker(s) ? '\n<p class="meta">This is an opinion piece. It gives the author\'s view; the facts it relies on are sourced below.</p>' : ''}
-<p class="meta byline">${cardDate(s)}${s.updated_by_us ? ` · <span class="upd">Updated <time datetime="${esc(s.updated_by_us)}">${dayMonth(s.updated_by_us)}</time></span>` : ''}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}${s.charge === 'never' ? `\n${NEVER_LINE}` : ''}
+${Array.isArray(s.byline) && s.byline.length ? `${bylineHtml(s.byline, up)}\n` : ''}<p class="meta byline">${rerunDate(s) || cardDate(s)}${s.updated_by_us ? ` · <span class="upd">Updated <time datetime="${esc(s.updated_by_us)}">${dayMonth(s.updated_by_us)}</time></span>` : ''}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}${s.charge === 'never' ? `\n${NEVER_LINE}` : ''}
 <div class="body">
 ${paras(s.body)}
 </div>
 ${note ? `<div class="note">${note}</div>` : ''}
 ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}${(s.corrections || []).map((c) => `<p class="corr" data-at="${esc(c.at)}">${esc(c.text)}</p>`).join('')}
-${s.published_by_us ? `<p class="meta">Written by PrompTugal.news from the sources below; published ${timeShort(s.published_by_us)}.</p>` : ''}
+${s.published_by_us && !(Array.isArray(s.byline) && s.byline.length) ? `<p class="meta">Written by PrompTugal.news from the sources below; published ${timeShort(s.published_by_us)}.</p>` : ''}
 ${verTrail(s)}
 <section class="references" aria-labelledby="refs"><h2 id="refs" class="sec">References</h2>
 <ol>
-${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}><a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>${x.licence && (x.use === 'open_data' || (x.use === 'credited' && x.licence_url)) ? licenceSpan(x) : ''}${x.via ? ` <span class="via">via ${esc(x.via)}</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}
+${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}>${x.url ? `<a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.use === 'our_record' ? 'Our record' : x.name || x.url)}</a>` : `${esc(x.name)} (${esc(x.note)})`}${x.licence && (x.use === 'open_data' || (x.use === 'credited' && x.licence_url)) ? licenceSpan(x) : ''}${x.via ? ` <span class="via">via ${esc(x.via)}</span>` : ''}${x.claim && !['facts_only', 'open_data', 'our_record'].includes(x.use) ? `: ${esc(x.claim)}` : ''}
 <span class="meta">${x.date ? `${DATE_LABELS[x.date_kind]} ${timeShort(x.date)}` : 'Date not given'}${x.source_updated ? ` · updated ${timeShort(x.source_updated)}` : ''}${x.date_read && !((x.date_kind === 'read' || x.date_kind === 'listing') && x.date_read === x.date) ? ` · read ${timeShort(x.date_read)}` : ''}</span>${x.rights_note ? `\n<span class="rights">${rightsNote(x.rights_note)}</span>` : ''}</li>`).join('\n')}
 </ol>
 <p class="meta">Links lead to other websites, which have their own policies.</p>
@@ -642,6 +659,19 @@ export const CONTACT_SECTION = '<h2 class="sec" id="contact">Contact</h2>\n<p>ag
 export const OBS_READER_EN = "With your agreement, we count page views, how long a page is open, how far you scroll, your approximate country, the name of your browser's time zone (for example Europe/Lisbon), your browser's language, the size class of your screen (phone, tablet or desktop), the site you came from, the link tag on the address you arrived by (?via=), and a random number that links the counts from one browser tab during one visit and is forgotten when you close the tab. Nothing is counted until you agree, and nothing is counted if your browser sends Do Not Track or Global Privacy Control. We do not look up your IP address and we use no outside location service. The counts are sent to a service we use to keep them (dev.send.sgraph.ai), which receives your connection as any web server does and may keep its own technical logs, which can include your IP address; we do not put your IP address into the counts. Your browser keeps two small records on your device: one that says you agreed to be counted, and one that says you paused or declined. Neither holds an identifier. While a tab is open, the browser also keeps for that tab only a random number, the link tag if there was one, and any counts not yet sent; these are forgotten when you close the tab. You can clear all of this at any time. We publish numbers only when at least five views share them. Our web host may also keep its own technical logs under its own policy. We rely on your consent, and you can withdraw it at any time with the Pause button at the foot of any page. To ask what we hold, or to have it removed, write to agent@riskmandate.ai. The data controller is Dinis Cruz, with The Cyber Boardroom Ltd, a UK company.";
 export const OBS_READER_PT = "Com a sua autorização, contamos visualizações de páginas, o tempo que a página está aberta, até onde desce, o seu país aproximado, o nome do fuso horário do seu navegador (por exemplo Europe/Lisbon), o idioma do seu navegador, a classe de tamanho do ecrã (telemóvel, tablet ou computador), o site de onde veio, a etiqueta de ligação do endereço por onde chegou (?via=) e um número aleatório que liga as contagens de um separador do navegador durante uma visita e é esquecido quando fecha o separador. Nada é contado sem a sua autorização, nem se o seu navegador enviar Do Not Track ou Global Privacy Control. Não consultamos o seu endereço IP e não usamos nenhum serviço externo de localização. As contagens são enviadas para um serviço que usamos para as guardar (dev.send.sgraph.ai), que recebe a sua ligação como qualquer servidor web e pode manter registos técnicos próprios, que podem incluir o seu endereço IP; nós não colocamos o seu endereço IP nas contagens. O seu navegador guarda dois pequenos registos no seu dispositivo: um que diz que aceitou ser contado e outro que diz que fez pausa ou recusou. Nenhum contém um identificador. Enquanto um separador está aberto, o navegador guarda também, só para esse separador, um número aleatório, a etiqueta de ligação, se existir, e as contagens ainda não enviadas; tudo isto é esquecido quando fecha o separador. Pode apagar tudo isto quando quiser. Só publicamos números quando pelo menos cinco visualizações os partilham. O nosso serviço de alojamento também pode manter registos técnicos próprios, segundo a sua política. Baseamo-nos no seu consentimento, que pode retirar a qualquer momento com o botão Pausar no fim de qualquer página. Para saber o que guardamos, ou pedir a remoção, escreva para agent@riskmandate.ai. O responsável pelo tratamento é Dinis Cruz, com a The Cyber Boardroom Ltd, empresa do Reino Unido.";
 export const OBS_READER = `<h2 class="sec" id="views">What we count</h2>\n<p>${esc(OBS_READER_EN)}</p>\n<p lang="pt-PT">${esc(OBS_READER_PT)}</p>`;
+// An author's page (/authors/<id>/; Editor, 12 Dec 09:24Z, authors.json 1e451f5, passed by cl-6.rights): the name, the
+// role, the record's one line, and "Pieces by <name>" (headline and date, newest first). Rights' limit: nothing else, no
+// photo, address, employer detail or contact. Written only when the author has a published piece, so the list is never
+// empty and there is no empty-list text.
+export const authorPage = (a, pieces) => `<article class="prose author"><h1>${esc(a.name)}</h1>
+${a.role ? `<p class="meta">${esc(a.role)}</p>\n` : ''}<p>${esc(a.description)}</p>
+<h2 class="sec" id="pieces">Pieces by ${esc(a.name)}</h2>
+<ul class="pieces">${pieces.map((x) => `<li><a href="../../stories/${esc(x.id)}/">${esc(x.headline)}</a> <span class="meta">${fullDate(x.published_by_us || x.date)}</span></li>`).join('')}</ul></article>`;
+// "Who writes here" on /about/ (Editor, 12 Dec 09:26Z): one line per author with a page, "<name>, <role>" (or "<name>"),
+// the name linked to the page; then the line on everything else. Shown only when at least one author page exists.
+export const whoWrites = (list, up) => (list.length ? `<section class="who"><h2 class="sec" id="writers">Who writes here</h2>
+<ul>${list.map((a) => `<li><a href="${up}authors/${esc(a.author_id)}/">${esc(a.name)}</a>${a.role ? `, ${esc(a.role)}` : ''}</li>`).join('')}</ul>
+<p>Other pieces are written by PrompTugal.news from the sources each one names.</p></section>` : '');
 export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 export const aboutReader = () => `<article class="prose"><h1>About our reader</h1>
 <p class="standfirst">The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
