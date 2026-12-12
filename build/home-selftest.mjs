@@ -108,6 +108,7 @@ try {
   // Beta (the Editor, 12 Dec): the tag and line only where a ready record says beta: true; none is, at this pin.
   ok(!e.home.includes('<span class="beta">Beta</span>'), 'no Beta tag while no ready story is beta');
   ok(/a Beta tag or line with no ready beta story/.test(gateOn(e.home.replace('<p class="meta kick">', '<p class="meta kick"><span class="beta">Beta</span>'))), 'the gate refuses a Beta tag no record asks for');
+  ok(/the card for [a-z0-9-]+ carries the Beta tag against its record/.test(gateOn(e.home.replace(/(<p class="meta kick">[^<]*)<\/p>/, '$1 <span class="beta">Beta</span></p>'))), 'the gate refuses a Beta tag on the card of a story that is not beta');
   ok(/a Beta tag or line with no ready beta story/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="betanote">Write to us.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses a beta line no record carries');
   // Contact (Editor 84cd361): the footer line on every page, and no held contact line.
   ok(e.home.includes('<p class="contact">Contact: agent@riskmandate.ai</p></footer>'), 'the footer says "Contact: agent@riskmandate.ai"');

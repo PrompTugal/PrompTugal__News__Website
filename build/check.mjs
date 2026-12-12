@@ -114,6 +114,21 @@ for (const id of m.ready) if (!text.has(`stories/${id}/index.html`)) fail.push(`
       const want = a.beta === true && typeof a.beta_note === 'string' && a.beta_note.trim() ? escH(a.beta_note) : undefined;
       if (line !== want) fail.push(`story ${a.id}: the beta line is not the record's beta_note`);
     }
+    // And on every card (cl-6.security's nit, 02:36Z): a card's kicker carries the tag exactly when its story is beta, and
+    // no tag stands anywhere but on a card or a beta story's own page.
+    const betaIds = new Set(arts.filter((a) => a.publish === true && a.beta === true).map((a) => a.id));
+    const CARD = /<(?:p class="meta kick"|span class="where")>[^<]*( <span class="beta">Beta<\/span>)?<\/(?:p|span)>( <span class="beta">Beta<\/span>)?\s*<h[234]><a href="(?:\.\.\/)*stories\/([a-z0-9-]+)\/"/g;
+    for (const [f, t] of text) if (f.endsWith('.html')) {
+      let onCards = 0;
+      for (const [, in1, in2, id] of t.matchAll(CARD)) {
+        const tagged = !!(in1 || in2);
+        if (tagged) onCards++;
+        if (tagged !== betaIds.has(id)) fail.push(`${f}: the card for ${id} ${tagged ? 'carries' : 'lacks'} the Beta tag against its record`);
+      }
+      const own = f.startsWith('stories/') && betaIds.has(f.split('/')[1]) ? 1 : 0;
+      const all = t.split('<span class="beta">Beta</span>').length - 1;
+      if (all !== onCards + own) fail.push(`${f}: a Beta tag that is not on a card or a beta story's own page`);
+    }
     if (!arts.some((a) => a.publish === true && a.beta === true)) for (const [f, t] of text) if (t.includes('<span class="beta">Beta</span>') || t.includes('<p class="betanote">')) fail.push(`${f}: a Beta tag or line with no ready beta story`);
     if (m.ready.length !== arts.filter((a) => a.publish === true).length) fail.push(`ready count ${m.ready.length} is not the ${arts.filter((a) => a.publish === true).length} stories with publish true`);
   } else if (sp && sp.shape === 'articles') fail.push('no kept copy of the pinned articles.json to check publish against');
