@@ -1,0 +1,78 @@
+/* Strategy states sheet (cl-6.website.designer, 12 Dec 2026), on top of ../home/v4/v4.css (A Broadsheet). */
+:root{--ours:#1b6b3a;--oursbg:#e3f3e8;--chipbg:#efece4}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ours:#7fd39a;--oursbg:#12301d;--chipbg:#22252b}}
+:root[data-theme=dark]{--ours:#7fd39a;--oursbg:#12301d;--chipbg:#22252b}
+.sheet-k{font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--panel);border:1px dashed var(--ink2);border-radius:3px;display:inline-block;padding:3px 8px;margin:44px 0 0}
+.note-d{font:13px/1.5 var(--sans);color:var(--ink2);border-left:3px dashed var(--ink2);padding-left:10px;margin:14px 0 0;max-width:72ch}
+/* language switch */
+.lang{display:inline-flex;border:1px solid var(--ink);border-radius:999px;overflow:hidden;margin-left:4px}
+.lang a{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;font:700 13px var(--sans);text-decoration:none;color:var(--ink);background:var(--panel)}
+.lang a[aria-current]{background:var(--ink);color:var(--bg)}
+/* 1 empty week */
+.quiet{background:var(--panel);border:1px solid var(--hair);border-radius:6px;padding:12px 14px}
+.q-line{margin:0;font:16px/1.45 var(--sans)}
+.latest-h{margin-top:18px}
+.latest{display:grid;gap:0 24px;grid-template-columns:1fr}
+.latest .card h3{font-size:20px}.latest .lt1 h3{font-size:clamp(24px,3vw,32px)}
+@media(min-width:760px){.latest{grid-template-columns:1fr 1fr}}
+@media(min-width:960px){.latest{grid-template-columns:2fr 1fr 1fr 1fr}}
+/* verification label */
+.ver{margin:8px 0 0;font:600 12px/1.4 var(--sans)}
+.ver a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);border:1px solid var(--hair);border-radius:999px;padding:3px 10px 3px 6px;background:var(--panel)}
+.ver a:hover{border-color:var(--ink)}
+.lvl{display:inline-flex;gap:2px;align-items:flex-end;height:14px;flex:none}
+.lvl i{display:block;width:4px;border-radius:1px;background:var(--hair)}
+.lvl i:nth-child(1){height:5px}.lvl i:nth-child(2){height:8px}.lvl i:nth-child(3){height:11px}.lvl i:nth-child(4){height:14px}
+.l1 i:nth-child(-n+1),.l2 i:nth-child(-n+2),.l3 i:nth-child(-n+3),.l4 i:nth-child(-n+4){background:var(--ours)}
+.slot{display:inline-block;border:1px dashed var(--ink2);border-radius:999px;padding:2px 10px;font-weight:600;color:var(--ink2)}
+/* 2 licence chips */
+.lic{margin:8px 0 0}
+.chip{display:inline-block;font:600 12px/1.4 var(--sans);padding:3px 9px;border-radius:999px;text-decoration:none;color:var(--ink);background:var(--chipbg);border:1px solid var(--hair)}
+.chip.ours{background:var(--oursbg);color:var(--ours);border-color:var(--ours)}
+.chip.facts{background:transparent;border-style:dashed;border-color:var(--ink2)}
+.dbox.ours{border-top-color:var(--ours)}
+.nocharge{font:600 14px var(--sans);margin:14px 0 0;padding:8px 12px;border:1px solid var(--hair);border-radius:6px;background:var(--panel);display:inline-block}
+.nocharge small{display:block;font-weight:400;color:var(--ink2)}
+.data ul{grid-template-columns:1fr}
+@media(min-width:640px){.data ul{grid-template-columns:1fr 1fr}}
+@media(min-width:960px){.data ul{grid-template-columns:repeat(4,1fr)}}
+/* 3 languages */
+.langs{display:grid;gap:18px 28px;grid-template-columns:1fr;margin-top:12px}
+.ls{background:var(--panel);border:1px solid var(--hair);border-radius:6px;padding:14px 16px}
+.ls h3{font:700 clamp(22px,2.6vw,30px)/1.15 var(--serif);margin:8px 0 6px}
+.lhead{font:600 13px var(--sans);color:var(--ink2);margin:0 0 8px}
+.lpill{display:inline-block;font:700 12px var(--sans);padding:2px 8px;border-radius:999px;border:1px solid var(--ink);margin-right:6px;color:var(--ink)}
+.lpill.on{background:var(--ink);color:var(--bg)}
+.tr-mark{font:13px/1.45 var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--hair);border-radius:4px;padding:6px 10px;margin:8px 0 12px}
+.quote2{margin:0;display:grid;gap:10px 18px;grid-template-columns:1fr}
+.quote2 blockquote{margin:0;padding-left:12px;border-left:4px solid var(--ink)}
+.quote2 blockquote p{margin:0;font:italic 18px/1.45 var(--serif)}
+.quote2 .qtr{border-left:4px dashed var(--ink2)}.quote2 .qtr p{font-size:16px;color:var(--ink2)}.quote2 .qtr small{font:12px var(--sans);color:var(--ink2)}
+.quote2 figcaption{font:13px var(--sans);color:var(--ink2);grid-column:1/-1}
+@media(min-width:760px){.quote2{grid-template-columns:1fr 1fr}}
+@media(min-width:960px){.langs{grid-template-columns:1fr 1.4fr}}
+/* 4 verification */
+.verif{display:grid;gap:18px 32px;grid-template-columns:1fr;margin-top:12px}
+.ladder{list-style:none;margin:0;padding:0}
+.ladder li{display:grid;grid-template-columns:24px 1fr;gap:2px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--hair);font-family:var(--sans)}
+.ladder li b{font-size:16px}.ladder li small{grid-column:2;font-size:13px;color:var(--ink2);line-height:1.35}
+.ladder li.now{background:var(--oursbg);border-radius:6px;padding:10px 8px;border-top-color:transparent}
+.ladder li.now b::after{content:"  · where our stories are today";font-weight:400;font-size:12px;color:var(--ours)}
+.ladder li.plan{display:block;font-size:13px;color:var(--ink2)}
+.trail{background:var(--panel);border:1px solid var(--hair);border-radius:6px;padding:14px 16px}
+.big-ver a{font-size:14px;padding:5px 12px 5px 8px}
+.steps{list-style:none;margin:12px 0 0;padding:0;font:14px/1.4 var(--sans)}
+.steps li{display:grid;grid-template-columns:52px 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--hair)}
+.steps time{color:var(--ink2);font-weight:600}.steps code{font-size:12px;color:var(--ink2)}
+.steps .next{display:block;color:var(--ink2)}
+@media(min-width:960px){.verif{grid-template-columns:1fr 1fr}}
+/* 5 usage */
+.usage{margin-top:12px;border-top:2px solid var(--ink);padding-top:10px}
+.usage ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.usage li{border:1px dashed var(--ink2);border-radius:6px;padding:10px 12px;font-family:var(--sans)}
+.usage .un{font:700 18px var(--serif);margin:4px 0;color:var(--ink2)}.usage small{font-size:12px;color:var(--ink2)}
+@media(min-width:960px){.usage ul{grid-template-columns:repeat(4,1fr)}}
+/* fixes: links are ruled (no v4.1 flags); trail rows as text; four data boxes across */
+.w a[href^="https://data.promptugal.news"],.w a[href^="https://weather.promptugal.news"]{outline:none}
+.steps li{display:block}.steps time{display:inline-block;width:52px}
+@media(min-width:960px){.dir-a .data ul{grid-template-columns:repeat(4,1fr)}}
