@@ -122,13 +122,16 @@ try {
   ok(/the footer lacks "Contact: agent@riskmandate.ai"/.test(gateOn(e.home.replace('<p class="contact">Contact: agent@riskmandate.ai</p>', ''))), 'the gate refuses a footer without the contact line');
   ok(/carries a held or outdated contact line/.test(gateOn(e.home.replace('<p class="contact">Contact: agent@riskmandate.ai</p>', '<p class="contact">Contact: agent@riskmandate.ai</p><p>Messages sent there are read by our agents.</p>'))), 'the gate refuses a held contact line');
 
-  // Stale data (Security 07b2767): the empty-week build (14 Jun 2027) is months after the 11 Dec reads, so it warns,
-  // labels the band and shows the data's date in the masthead; a build on 12 Dec is current.
+  // Stale data (Security 07b2767): the empty-week build (14 Jun 2027) is months after the pinned reads, so it warns,
+  // labels the band and shows the data's date in the masthead; a build on 12 Dec is current. The data's day is read from
+  // the manifest, so a routine pin move needs no change here.
+  const dDay = String(e.m.data_as_of).slice(0, 10);
+  const dLong = new Date(`${dDay}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(',', '');
   ok(e.m.data_stale === true && /warning: the data cards are more than 36 hours old/.test(e.warn), 'stale data: the build warns and does not fail');
-  ok(/<p class="asof"><b>Data as of<\/b> <time datetime="2026-12-11T/.test(e.home), 'stale data: the band says "Data as of" the oldest read');
-  ok(/<div class="dl"><time datetime="2026-12-11">Friday 11 December 2026<\/time>/.test(e.home), 'stale data: the masthead shows the data\'s date');
+  ok(e.home.includes(`<p class="asof"><b>Data as of</b> <time datetime="${dDay}T`), 'stale data: the band says "Data as of" the oldest read');
+  ok(e.home.includes(`<div class="dl"><time datetime="${dDay}">${dLong}</time>`), 'stale data: the masthead shows the data\'s date');
   ok(/the data is over 36 hours old .* but the band says data as of undefined/.test(gateOn(e.home.replace(/<p class="asof">[\s\S]*?<\/p>/, ''))), 'the gate refuses stale data without the label');
-  ok(/the masthead shows 2027-06-14, not the data's date/.test(gateOn(e.home.replace('<time datetime="2026-12-11">Friday 11 December 2026</time>', '<time datetime="2027-06-14">Monday 14 June 2027</time>'))), 'the gate refuses a build-date masthead over stale data');
+  ok(/the masthead shows 2027-06-14, not the data's date/.test(gateOn(e.home.replace(`<time datetime="${dDay}">${dLong}</time>`, '<time datetime="2027-06-14">Monday 14 June 2027</time>'))), 'the gate refuses a build-date masthead over stale data');
   // Licence chips (designer fcccfbd, part 2): one per valued card, links from the pinned bytes, and the gate refuses
   // any other link, a missing chip or a stray one.
   ok(e.home.includes('<p class="lic"><a class="chip other" rel="license noopener" href="https://dados.gov.pt/pt/datasets/66d72d488ca4b7cb2de28712/">Public domain · IMPIC, via dados.gov.pt</a></p>'), 'chips: Portal BASE links its dados.gov.pt dataset page');
