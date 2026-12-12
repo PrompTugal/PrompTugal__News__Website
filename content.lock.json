@@ -2,11 +2,11 @@
   "about": "The content this site is built from: each repository pinned to a full commit; sha256 is the file as cl-6.security passed it. Moving a pin is a commit here.",
   "stories": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "38c94090f2ea8baf45d49a6cc96a5523b4111995",
+    "commit": "e4f80e8d2085c6ed8e963774d951b9cdad18ec79",
     "path": "site/factory/dinis-cruz/account-f/lets/articles.json",
     "shape": "articles",
-    "sha256": "a96139271f9927ad8943092f55b472dbcd8ddafdd45a16a97151db5c04f271e9",
-    "passed": "cl-6.security, 02:14Z 12 Dec (Editor 38c9409: releases s38, What's on in Lagos and Tavira, a brief with town lagos and its agenda references dated listing; s36, s37 and s39 to s49 are publish false, held), and in its review of the commit that sets this pin"
+    "sha256": "dee13d62c75a9724649ea61edc2e4107776fb506b88e97d9e35eccf25620aba8",
+    "passed": "cl-6.security, 02:57Z 12 Dec (Editor e4f80e8, on 26e4786, c60e0d1 and 2944448: releases s39 to s49, Predictions 2027, never charged, beta; verification refs as single tokens; s36 and s37 stay held), and in its review of the commit that sets this pin"
   },
   "towns": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",

@@ -105,11 +105,15 @@ try {
   ok(/says it is free for ever without the never-charged flag/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="charge">This page is free and always will be.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses the line without the flag');
   ok(/meter, price, advert or sponsor element \(sponsor-box\)/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<div class="sponsor-box">x</div><h2 class="sec" id="wd-h">`))), 'the gate refuses a sponsor element on a never-charged page');
   ok(/meter, advert or sponsor label/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<p>Advertisement</p><h2 class="sec" id="wd-h">`))), 'the gate refuses an advert label on a never-charged page');
-  // Beta (the Editor, 12 Dec): the tag and line only where a ready record says beta: true; none is, at this pin.
-  ok(!e.home.includes('<span class="beta">Beta</span>'), 'no Beta tag while no ready story is beta');
-  ok(/a Beta tag or line with no ready beta story/.test(gateOn(e.home.replace('<p class="meta kick">', '<p class="meta kick"><span class="beta">Beta</span>'))), 'the gate refuses a Beta tag no record asks for');
+  // Beta (the Editor, 12 Dec): the tag and line only where a ready record says beta: true.
+  ok(/a Beta tag or line with no ready beta story|a Beta tag that is not on a card or a beta story's own page/.test(gateOn(e.home.replace('<p class="meta kick">', '<p class="meta kick"><span class="beta">Beta</span>'))), 'the gate refuses a Beta tag no record asks for');
   ok(/the card for [a-z0-9-]+ carries the Beta tag against its record/.test(gateOn(e.home.replace(/(<p class="meta kick">[^<]*)<\/p>/, '$1 <span class="beta">Beta</span></p>'))), 'the gate refuses a Beta tag on the card of a story that is not beta');
-  ok(/a Beta tag or line with no ready beta story/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="betanote">Write to us.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses a beta line no record carries');
+  ok(/a Beta tag or line with no ready beta story|a beta line off a beta story's own page/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="betanote">Write to us.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses a beta line no record carries');
+  // Our legacy articles/ section stays unnamed; an address on another site whose path holds "articles/" is not ours.
+  const art = (s) => gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `<p>${s}</p><h2 class="sec" id="wd-h">`));
+  ok(/names articles\/, which no page/.test(art('see articles/thursday-last-day-guide.html')), 'the gate refuses naming our articles/ section');
+  ok(/names articles\/, which no page/.test(art('https://promptugal.news/articles/x.html')), 'the gate refuses our own articles/ address in full');
+  ok(!/names articles\//.test(art('https://newsroom.sgit.ai/articles/paid-by-the-read.html')), 'an address on another site with articles/ in its path is not ours');
   // Contact (Editor 84cd361): the footer line on every page, and no held contact line.
   ok(e.home.includes('<p class="contact">Contact: agent@riskmandate.ai</p></footer>'), 'the footer says "Contact: agent@riskmandate.ai"');
   ok(/the footer lacks "Contact: agent@riskmandate.ai"/.test(gateOn(e.home.replace('<p class="contact">Contact: agent@riskmandate.ai</p>', ''))), 'the gate refuses a footer without the contact line');

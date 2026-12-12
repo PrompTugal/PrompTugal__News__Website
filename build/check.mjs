@@ -128,6 +128,7 @@ for (const id of m.ready) if (!text.has(`stories/${id}/index.html`)) fail.push(`
       const own = f.startsWith('stories/') && betaIds.has(f.split('/')[1]) ? 1 : 0;
       const all = t.split('<span class="beta">Beta</span>').length - 1;
       if (all !== onCards + own) fail.push(`${f}: a Beta tag that is not on a card or a beta story's own page`);
+      if (t.includes('<p class="betanote">') && !own) fail.push(`${f}: a beta line off a beta story's own page`);
     }
     if (!arts.some((a) => a.publish === true && a.beta === true)) for (const [f, t] of text) if (t.includes('<span class="beta">Beta</span>') || t.includes('<p class="betanote">')) fail.push(`${f}: a Beta tag or line with no ready beta story`);
     if (m.ready.length !== arts.filter((a) => a.publish === true).length) fail.push(`ready count ${m.ready.length} is not the ${arts.filter((a) => a.publish === true).length} stories with publish true`);
@@ -349,7 +350,10 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     if (hrefs.length !== 1 || target(f, hrefs[0]) !== 'index.html') fail.push(`${f}: links ${hrefs.join(', ') || 'nothing'}, not only the home`);
     for (const [, h] of t.replace(SITES_BAR, '').matchAll(/\bhref="([^"]*)"/gi)) if (isExternal(h)) fail.push(`${f}: an outbound link ${h}`);
   }
-  for (const [f, t] of text) if (!f.startsWith('articles/') && /articles\//.test(t.split(STRATEGY_URL).join('').split(JOURNALISTS_URL).join(''))) fail.push(`${f}: names articles/, which no page, listing, sitemap or feed may`);
+  // Our own legacy articles/ section: no page may name it. An address on another site whose path holds "articles/" (the
+  // strategy, Where journalists start, a story's reference to newsroom.sgit.ai) is not ours and is left out of the test.
+  const OTHER_SITE = /https?:\/\/(?!(?:www\.)?promptugal\.news[\/"'<\s])[^\s"'<>]*/g;
+  for (const [f, t] of text) if (!f.startsWith('articles/') && /articles\//.test(t.split(STRATEGY_URL).join('').split(JOURNALISTS_URL).join('').replace(OTHER_SITE, ''))) fail.push(`${f}: names articles/, which no page, listing, sitemap or feed may`);
 }
 
 // Home v2, option A Broadsheet (Dinis 5 Dec 2026; design/home/v4/ at a843e04). The home has the wordmark masthead
