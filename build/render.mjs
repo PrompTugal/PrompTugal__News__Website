@@ -259,8 +259,27 @@ const nightsChange = (n) => {
   const pct = ((n.n - n.prevN) / n.prevN) * 100;
   return `Nights in tourist accommodation, ${Math.abs(pct).toFixed(1)}% ${pct < 0 ? 'below' : 'above'} ${esc(n.prevYear)}; the change is ours.`;
 };
+// "3 to 9 Dec": the real news dates of a set of stories, oldest to newest (one date when they share it).
+export const dateSpan = (list) => {
+  const ds = list.map((s) => s.news_date || s.date).sort();
+  return ds[0] === ds[ds.length - 1] ? dayMonth(ds[0]) : `${dayMonth(ds[0])} to ${dayMonth(ds[ds.length - 1])}`;
+};
+// The never-empty guard (cl-6.website, 12 Dec 00:22Z): the build and the gate refuse a home that says there are no
+// stories, has no lead, or shows a 0 in the data band or in the numbers box.
+export function homeProblems(html) {
+  const p = [];
+  if (/No stories yet/.test(html)) p.push('the home says "No stories yet"');
+  if (!/<article class="hlead[ "]/.test(html)) p.push('the home has no lead story');
+  const band = (/<section class="strip data top"[\s\S]*?<\/section>/.exec(html) || [''])[0];
+  for (const m of band.matchAll(/<b data-(?:own|fig)="([a-z]+)">([^<]*)<\/b>/g)) if (!/[1-9]/.test(m[2])) p.push(`the data band shows ${m[2] || 'nothing'} for ${m[1]}`);
+  const nums = (/<section class="box nums"[\s\S]*?<\/section>/.exec(html) || [''])[0];
+  if (!nums) p.push('the home has no numbers box');
+  for (const m of nums.matchAll(/<li><b>([^<]*)<\/b>/g)) if (!/[1-9]/.test(m[1])) p.push(`the numbers box shows ${m[1] || 'nothing'}`);
+  if (nums && !/<li><b>/.test(nums)) p.push('the numbers box is empty');
+  return p;
+}
 const card = ({ sk, big, attr = '', unit, lab, when, href, go }) => `<li class="dbox"><p class="sk">${sk}</p><p class="big"><b${attr}>${big}</b> <span class="u">${unit}</span></p><p class="lab">${lab}</p><p class="src">${when}</p><a class="go" href="${href}">${go}</a></li>`;
-const dataBand = (d, { weekN, weekId, publishers, builtOn }) => {
+const dataBand = (d, { weekN, weekId, latest, span, publishers, builtOn }) => {
   if (!d) return '';
   const read = (src, at) => `${src} · ${readWord(at, builtOn)} ${utcShort(at)}`;
   const counted = `PrompTugal.news, our own count · counted ${timeShort(builtOn)}`;
@@ -268,7 +287,9 @@ const dataBand = (d, { weekN, weekId, publishers, builtOn }) => {
     card({ sk: 'Council contracts', big: fmtInt(d.contracts.n), attr: ' data-fig="contracts"', unit: `in ${d.contracts.days} days`, lab: `Published by ${d.contracts.places} councils in Lisbon and the Algarve; the counts are ours.`, when: read('Portal BASE (IMPIC), via dados.gov.pt, public domain', d.contracts.readAt), href: `${DATA_SITE}sources/base-gov-pt/`, go: 'The data' }),
     card({ sk: 'Tourist nights', big: millions(d.nights.n), attr: ' data-fig="nights"', unit: `Algarve, ${esc(d.nights.year)}`, lab: nightsChange(d.nights), when: read(`Source: Eurostat (${esc(d.nights.dataset)})`, d.nights.readAt), href: `${DATA_SITE}sources/eurostat-tourism/`, go: 'The data' }),
     card({ sk: 'What’s on in Lagos', big: fmtInt(d.lagos.n), attr: ' data-fig="lagos"', unit: 'listings', lab: 'Dated events from Lagos council’s own agenda; facts and links only.', when: read('Câmara Municipal de Lagos', d.lagos.readAt), href: `${DATA_SITE}sources/events-pt/`, go: 'The data' }),
-    card({ sk: 'Stories this week', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: 'Portuguese stories with a news date this week, each with its sources and how far it has been checked.', when: counted, href: weekN ? `weeks/${esc(weekId)}/` : 'weeks/', go: weekN ? 'The stories' : 'Every week' }),
+    latest
+      ? card({ sk: 'Latest stories', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: `None yet this week; our latest Portuguese stories, dated ${span}, each with its sources and how far it has been checked.`, when: counted, href: '#latest', go: 'The stories' })
+      : card({ sk: 'Stories this week', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: 'Portuguese stories with a news date this week, each with its sources and how far it has been checked.', when: counted, href: `weeks/${esc(weekId)}/`, go: 'The stories' }),
     card({ sk: 'Publishers cited', big: fmtInt(publishers), attr: ' data-own="publishers"', unit: publishers === 1 ? 'publisher' : 'publishers', lab: 'Every publisher our stories cite, with how we may use each one.', when: counted, href: 'sources/', go: 'The sources' }),
     `<li class="dbox wx"><p class="sk">Across Portugal</p><p class="big"><b>Weather</b> <span class="u">on its own site</span></p><p class="lab">The weather has a site of its own in the PrompTugal.news family.</p><p class="src">PrompTugal.news Weather</p><a class="go" href="${WEATHER_SITE}">The weather</a></li>`,
   ].join('')}</ul></section>`;
@@ -289,22 +310,23 @@ export function homeMast({ builtOn, sections }) {
 </header>`;
 }
 
-export function home({ builtOn, data, publishers = 0, how = false, thisWeek, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
+export function home({ builtOn, data, publishers = 0, how = false, thisWeek, latest = false, front = thisWeek.stories, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
   const newest = recent.length ? newsKey(recent[0]) : '';
   const leadFrom = lead ? firstPublisher(lead) : '';
   const storyLi = (s) => `<span class="where"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a>`;
-  return `${dataBand(data, { weekN: thisWeek.stories.length, weekId: thisWeek.id, publishers, builtOn })}<p class="fresh"><span><b>Updated</b> ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}${leadFrom ? ` · lead from ${esc(leadFrom)}` : ''}</span></p>
-<h2 class="sec wk">${thisWeek.stories.length ? `<a href="weeks/${thisWeek.id}/">This week so far · ${span}</a>` : `This week so far · ${span}`}</h2>
+  const fspan = front.length ? dateSpan(front) : '';
+  return `${dataBand(data, { weekN: front.length, weekId: thisWeek.id, latest, span: fspan, publishers, builtOn })}<p class="fresh"><span><b>Updated</b> ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}${leadFrom ? ` · lead from ${esc(leadFrom)}` : ''}</span></p>
+<h2 class="sec wk" id="latest">${latest ? `Latest stories · ${fspan}` : `<a href="weeks/${thisWeek.id}/">This week so far · ${span}</a>`}</h2>${latest ? `<p class="fresh"><span>Nothing yet in ${span}; these are our latest stories, with their own dates.</span></p>` : ''}
 <div class="front">
 <div class="f-lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><span class="where">${whereLabel(lead)}</span>
 <h2><a href="${storyLink(lead, '')}">${esc(lead.headline)}</a></h2>
 <p class="dline">${dline(lead)}</p>
-${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}${cardMeta(lead)}</div>${keyFigure(lead)}</article>` : '<p>No stories yet this week. The most recent are listed alongside.</p>'}</div>
+${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}${cardMeta(lead)}</div>${keyFigure(lead)}</article>` : ''}</div>
 <aside class="f-rail" aria-label="Video and the most recent stories">${showreelBox(poster)}<section class="box recent" aria-labelledby="rc-h"><h2 id="rc-h" class="bh">Most recent</h2><ol>${recent.map((s) => `<li>${timeDM(newsKey(s))}<span><span class="tag"${cvar(s)}>${whereLabel(s)}</span><a href="${storyLink(s, '')}">${esc(s.headline)}</a></span></li>`).join('')}</ol><p class="more"><a href="weeks/">Every week</a></p></section></aside>
 ${second.length ? `<div class="f-two">${second.map(({ s, th }) => { const t = thumb(s, th); return `<article class="card${t ? ' c2' : ''}"${cvar(s)}>${t}<div><span class="where">${whereLabel(s)}</span><h3><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h3>${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>` : ''}${cardMeta(s)}</div></article>`; }).join('')}</div>` : ''}
 </div>
-<div class="f-three">${also.length ? `<section aria-labelledby="t3-h"><h2 id="t3-h" class="bh">Also this week</h2><ul class="dense">${also.map((s) => `<li>${storyLi(s)}${s.standfirst ? `<p class="one">${esc(s.standfirst)}</p>` : ''}</li>`).join('')}</ul></section>` : '<div></div>'}<section class="box nums" aria-labelledby="nm-h"><h2 id="nm-h" class="bh">This week in numbers</h2><ul>${numbers.map(([n, text]) => `<li><b>${n}</b><span>${text}</span></li>`).join('')}${thisWeek.stories.filter((s) => s.key_figure && s !== lead).slice(0, 3).map((s) => `<li><b>${fmtFig(s.key_figure.value)}</b><span><a href="${storyLink(s, '')}">${s.key_figure.unit ? `${esc(s.key_figure.unit)} ` : ''}${esc(s.key_figure.label)}</a></span></li>`).join('')}</ul></section></div>
+<div class="f-three">${also.length ? `<section aria-labelledby="t3-h"><h2 id="t3-h" class="bh">${latest ? 'Also recent' : 'Also this week'}</h2><ul class="dense">${also.map((s) => `<li>${storyLi(s)}${s.standfirst ? `<p class="one">${esc(s.standfirst)}</p>` : ''}</li>`).join('')}</ul></section>` : '<div></div>'}<section class="box nums" aria-labelledby="nm-h"><h2 id="nm-h" class="bh">${latest ? 'The latest in numbers' : 'This week in numbers'}</h2><ul>${numbers.map(([n, text]) => `<li><b>${n}</b><span>${text}</span></li>`).join('')}${front.filter((s) => s.key_figure && s !== lead).slice(0, 3).map((s) => `<li><b>${fmtFig(s.key_figure.value)}</b><span><a href="${storyLink(s, '')}">${s.key_figure.unit ? `${esc(s.key_figure.unit)} ` : ''}${esc(s.key_figure.label)}</a></span></li>`).join('')}</ul></section></div>
 ${atcPanel(thisWeek.atc, '', thisWeek.id)}
 <section class="fronts" aria-labelledby="fr-h"><h2 id="fr-h" class="sec">The country, region by region</h2><div class="frg">${fronts.map((f) => `<section class="fr" style="--c:${f.colour}" data-front="${esc(f.key)}" data-n="${f.n}"><h3>${f.page ? `<a href="regions/${f.slug}/">${esc(f.name)}</a>` : esc(f.name)} <span class="n">${nStories(f.n)}</span></h3><ol>${f.top.length ? f.top.map((s) => `<li><a href="${storyLink(s, '')}">${esc(s.headline)}</a> ${timeDM(newsKey(s))}</li>`).join('') : `<li class="none">No stories from ${esc(f.name)} yet.</li>`}</ol></section>`).join('')}</div></section>
 ${how ? howBlock() : ''}

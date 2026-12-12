@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
-import { esc } from './render.mjs';
+import { esc, homeProblems } from './render.mjs';
 import { ADMIN, adminProblems } from './admin.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -420,13 +420,19 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   }
   const own = Object.fromEntries([...band.matchAll(/<b data-own="([a-z]+)">([^<]*)<\/b>/g)].map(([, k, v]) => [k, v]));
   if ('stories' in own) {
-    const nums = (/<section class="box nums"[\s\S]*?<li><b>(\d+)<\/b><span>Portuguese stor/.exec(home) || [])[1];
+    const nums = (/<section class="box nums"[\s\S]*?<li><b>(\d+)<\/b><span>(?:latest )?Portuguese stor/.exec(home) || [])[1];
     if (own.stories !== nums) fail.push(`index.html: the stories card shows ${own.stories}, This week in numbers shows ${nums}`);
   }
   if ('publishers' in own) {
     const n = (/ · (\d+) publishers<\/p><\/div><\/header>/.exec(text.get('sources/index.html') || '') || [])[1];
     if (own.publishers !== n) fail.push(`index.html: the publishers card shows ${own.publishers}, /sources/ shows ${n}`);
   }
+  // The home is never empty (cl-6.website, 12 Dec 00:22Z), and a front filled from the latest stories never says "this week".
+  for (const p of homeProblems(home)) fail.push(`index.html: ${p}`);
+  if (m.home_front === 'latest' && /This week so far|Stories this week|Also this week|This week in numbers|aria-current="page">This week</.test(home)) fail.push('index.html: the front shows the latest stories but calls them this week');
+  if (m.home_front === 'latest' && !/<h2 class="sec wk" id="latest">Latest stories · /.test(home)) fail.push('index.html: the front shows the latest stories without saying so');
+  if (m.home_front === 'this_week' && /Latest stories · /.test(home)) fail.push('index.html: the front has this week\'s stories but says latest');
+  if (m.home_front !== 'latest' && m.home_front !== 'this_week') fail.push(`manifest: home_front is ${m.home_front}`);
   for (const k of Object.keys(own)) if (k !== 'stories' && k !== 'publishers') fail.push(`index.html: an own count ${k} the gate does not know`);
 }
 

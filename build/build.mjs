@@ -116,12 +116,11 @@ for (const s of ready) { const w = isoWeek(s.news_date || s.date); s.week = w; c
 const weekList = [...weeks.values()].filter((w) => w.stories.length).sort((a, b) => (a.id < b.id ? 1 : -1));
 const weekPages = new Set(weekList.map((w) => w.id));
 for (const s of intl) s.weekPage = weekPages.has(s.week);
-// The home (cl-6.homepage's plan, aa0db41): this week so far, then earlier weeks newest first. The lead is the
-// Editor's lead.id when it is dated this week, else the newest story this week (Editor's order breaks a tie).
+// The home (cl-6.homepage's plan, aa0db41): this week so far, then earlier weeks newest first. The home is never empty
+// (cl-6.website, 12 Dec 00:22Z): a week with no Portuguese stories yet fills the front from the latest stories, the
+// same set as the Most recent column, labelled as the latest with their real dates and never as this week.
 const thisWeekId = isoWeek(today);
 const thisWeek = weeks.get(thisWeekId) || { id: thisWeekId, stories: [], atc: [] };
-const homeLead = thisWeek.stories.find((s) => lead && s.id === lead.id)
-  || [...thisWeek.stories].sort((a, b) => { const x = a.news_date || a.date, y = b.news_date || b.date; return x < y ? 1 : x > y ? -1 : 0; })[0] || null;
 const earlierWeeks = weekList.filter((w) => w.id !== thisWeekId);
 
 // Map and "The country by region" panel (design v3.4).
@@ -191,20 +190,25 @@ for (const f of ['promptugal-wordmark-light.svg', 'promptugal-wordmark-dark.svg'
   files.push(`assets/brand/${f}`);
 }
 const portuguese = ready.filter((s) => !isIntl(s));
-const homeRest = thisWeek.stories.filter((s) => s !== homeLead);
+const homeRecent = [...portuguese].sort(byNews).slice(0, 8);
+const homeLatest = !thisWeek.stories.length;
+const homeSet = homeLatest ? homeRecent : thisWeek.stories;
+// The lead is the Editor's lead.id when it is in the front's set, else the newest there (Editor's order breaks a tie).
+const homeLead = homeSet.find((s) => lead && s.id === lead.id) || [...homeSet].sort(byNews)[0] || null;
+const homeRest = [...homeSet].filter((s) => s !== homeLead);
 const homeSecond = homeRest.slice(0, 4).map((s) => ({ s, th: thumbSvg({ places, towns, here: s.towns || [s.town], label: (s.towns || [s.town]).filter((t) => towns[t] && towns[t].name && !NOT_TOWNS.has(t)).map(R.townName).join(', ') }) }));
 // This week in numbers: counts made here from the pinned stories only. Figures from inside stories and from the Data
 // repository wait for pinned, structured sources (cl-6.website, 5 Dec 01:41Z: leave out rather than hard-code).
-const weekRegions = [...new Set(thisWeek.stories.flatMap((s) => s.regions || [s.region]).filter((r) => r !== NATIONAL_REGION))];
-const weekNational = thisWeek.stories.some((s) => s.town === 'national');
-const weekRefs = thisWeek.stories.flatMap((s) => (s.sources || []).filter((x) => x.url));
+const weekRegions = [...new Set(homeSet.flatMap((s) => s.regions || [s.region]).filter((r) => r !== NATIONAL_REGION))];
+const weekNational = homeSet.some((s) => s.town === 'national');
+const weekRefs = homeSet.flatMap((s) => (s.sources || []).filter((x) => x.url));
 const weekPubs = new Set(weekRefs.filter((x) => x.use !== 'our_record' && x.name).map((x) => x.name));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // Publishers cited across every ready story, counted as /sources/ counts them (named, linked, not our own records).
 const publishersCited = new Set(ready.flatMap((s) => (s.sources || []).filter((x) => x.url && x.use !== "our_record" && x.name).map((x) => x.name))).size;
 const homeNumbers = [
-  [thisWeek.stories.length, `Portuguese ${thisWeek.stories.length === 1 ? 'story' : 'stories'} this week${weekRegions.length || weekNational ? `: ${[weekRegions.length ? plural(weekRegions.length, 'region', 'regions') : '', weekNational ? 'Portugal-wide' : ''].filter(Boolean).join(' and ')}` : ''}`],
-  [weekRefs.length, `references behind this week's stories, from ${plural(weekPubs.size, 'publisher', 'publishers')}`],
+  [homeSet.length, `${homeLatest ? 'latest ' : ''}Portuguese ${homeSet.length === 1 ? 'story' : 'stories'}${homeLatest ? `, ${R.dateSpan(homeSet)}` : ' this week'}${weekRegions.length || weekNational ? `: ${[weekRegions.length ? plural(weekRegions.length, 'region', 'regions') : '', weekNational ? 'Portugal-wide' : ''].filter(Boolean).join(' and ')}` : ''}`],
+  ...(weekRefs.length ? [[weekRefs.length, `references behind ${homeLatest ? 'these' : "this week's"} stories, from ${plural(weekPubs.size, 'publisher', 'publishers')}`]] : []),
   ...(thisWeek.atc.length ? [[thisWeek.atc.length, `from outside Portugal, in AI, Tech and Cyber`]] : []),
   [ready.length, `stories published in all, over ${plural(weekList.length, 'week', 'weeks')}`],
 ];
@@ -214,10 +218,14 @@ const homeFronts = [
   ...places.region_order.map((name) => { const r = regions.get(name); const list = r ? r.stories : []; return { key: name, name, slug: R.slug(name), page: !!r, colour: places.region_colours[name], n: list.length, top: [...list].sort(byNews).slice(0, 3) }; }),
   (() => { const list = ready.filter((s) => s.town === 'national'); return { key: 'national', name: 'Portugal-wide', slug: '', page: false, colour: 'var(--ink2)', n: list.length, top: [...list].sort(byNews).slice(0, 3) }; })(),
 ];
-const homeSections = [['./', 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About']];
-write('index.html', R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
+const homeSections = [['./', homeLatest ? 'Latest' : 'This week'], ...places.region_order.filter((n) => regions.has(n)).map((n) => [`regions/${R.slug(n)}/`, n]), ...(intl.length ? [[`topics/${R.TOPIC.slug}/`, R.TOPIC.name]] : []), ['weeks/', 'Weeks'], ['sources/', 'Sources'], ['about/', 'About']];
+const homeHtml = R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Local news from across Portugal, written by PrompTugal from official sources.', script: R.VIDEO_SCRIPT,
   mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, sections: homeSections }),
-  body: R.home({ builtOn: today, data, publishers: publishersCited, how: !!robotsLine, thisWeek, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: [...portuguese].sort(byNews).slice(0, 8), numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) }));
+  body: R.home({ builtOn: today, data, publishers: publishersCited, how: !!robotsLine, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, second: homeSecond, also: homeRest.slice(4), recent: homeRecent, numbers: homeNumbers, fronts: homeFronts, earlierWeeks, panel, map: mapSvg({ places, towns, counts, ready }), caption: MAP_CAPTION, poster }) });
+// The never-empty guard: no "No stories yet", no empty lead, no 0 in the data band or the numbers box.
+const homeBad = R.homeProblems(homeHtml);
+if (homeBad.length) throw new Error(`the home would be empty or show a 0:\n${homeBad.join('\n')}`);
+write('index.html', homeHtml);
 html('weeks/index.html', 1, 'Every week | PrompTugal.news', R.weeksIndex(weekList, thisWeekId), '', 'weeks');
 for (const s of ready) html(`stories/${s.id}/index.html`, 2, `${s.headline} | PrompTugal.news`, R.story(s, connectedTo(s), moreFrom(s)), s.standfirst);
 for (const t of townList) html(`towns/${t.id}/index.html`, 2, `${R.townName(t.id)} | PrompTugal.news`, R.town(t, locSvg({ places, towns, counts, here: [t.id], label: R.townName(t.id) })));
@@ -336,7 +344,7 @@ write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
 
 const manifest = {
   built_at: new Date().toISOString(), duration_ms: Date.now() - t0, out: out.slice(root.length + 1), base,
-  today, this_week: thisWeekId, home_lead: homeLead && homeLead.id, pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
+  today, this_week: thisWeekId, home_front: homeLatest ? 'latest' : 'this_week', home_lead: homeLead && homeLead.id, pins: lock, reads, ready: ready.map((s) => s.id), lead: lead && lead.id,
   held: held.map((s) => ({ id: s.id, headline: s.headline })), international: intl.map((s) => s.id), legacy: [...legacyFiles], files,
 };
 mkdirSync(join(root, '.build'), { recursive: true });
