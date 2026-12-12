@@ -92,6 +92,19 @@ for (const h of m.held) {
   }
 }
 for (const id of m.ready) if (!text.has(`stories/${id}/index.html`)) fail.push(`ready story ${id} has no page`);
+// Independently of the build's split (cl-6.website, 12 Dec): every story in the pinned articles.json without publish ===
+// true must be held, never ready, so a story marked ready with publish false can never reach a page, feed or count.
+{
+  const sp = m.pins.stories, sf = sp && join(root, '.build', 'content', `${sp.sha256}.json`);
+  if (sp && sp.shape === 'articles' && existsSync(sf)) {
+    const arts = JSON.parse(readFileSync(sf, 'utf8')).articles || [];
+    for (const a of arts) if (a.publish !== true) {
+      if (m.ready.includes(a.id)) fail.push(`story ${a.id} has publish ${JSON.stringify(a.publish)} but is ready`);
+      if (!m.held.some((h) => h.id === a.id)) fail.push(`story ${a.id} has publish ${JSON.stringify(a.publish)} but is not held`);
+    }
+    if (m.ready.length !== arts.filter((a) => a.publish === true).length) fail.push(`ready count ${m.ready.length} is not the ${arts.filter((a) => a.publish === true).length} stories with publish true`);
+  } else if (sp && sp.shape === 'articles') fail.push('no kept copy of the pinned articles.json to check publish against');
+}
 
 for (const [f, t] of text) if (/PRIVATE KEY|BEGIN OPENSSH|ghp_|github_pat_/.test(t)) fail.push(`${f} carries key or token material`);
 // Session ids and session URLs never reach a published page (cl-6.security, 5 Dec; verification refs are commit,

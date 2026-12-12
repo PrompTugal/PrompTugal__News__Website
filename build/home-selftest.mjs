@@ -121,6 +121,14 @@ try {
   const gateOnPage = (p, html, orig) => { writeFileSync(p, html); try { return gateOn(e.home); } finally { writeFileSync(p, orig); } };
   ok(/stories\/s33\/index.html: Eurostat data labelled CC BY/.test(gateOnPage(s33p, s33.replace('rel="license noopener">Eurostat, reuse authorised, source acknowledged</a>', 'rel="license noopener">CC BY 4.0</a>'), s33)), 'the gate refuses a story reference labelling Eurostat CC BY');
   ok(/stories\/s33\/index.html: Eurostat data labelled CC BY/.test(gateOnPage(s33p, s33.replace('<p class="credit">Source: Eurostat;', '<p class="credit">Source: Eurostat (CC BY 4.0);'), s33)), 'the gate refuses a credit line labelling Eurostat CC BY');
+  // A story without publish true never renders (cl-6.website, 12 Dec): the gate reads the pinned articles.json itself.
+  const mfp = join(root, '.build', 'manifest.json'), mOrig = readFileSync(mfp, 'utf8'), mBad = JSON.parse(mOrig);
+  mBad.ready.push('s36'); mBad.held = mBad.held.filter((h) => h.id !== 's36');
+  writeFileSync(mfp, JSON.stringify(mBad));
+  const pubGate = gateOn(e.home);
+  writeFileSync(mfp, mOrig);
+  ok(/story s36 has publish false but is ready/.test(pubGate) && /ready count 31 is not the 30 stories with publish true/.test(pubGate), 'the gate refuses a publish:false story marked ready');
+  ok(e.m.held.some((h) => h.id === 's36') && e.m.held.some((h) => h.id === 's37') && !e.m.ready.includes('s36') && !e.m.ready.includes('s37'), 's36 and s37 (publish false) are held');
   const c = run('2026-12-12');
   ok(/^gate: OK/.test(c.gate), `12 Dec build passes the gate: ${c.gate.slice(0, 400)}`);
   ok(c.m.data_stale === false && !/<p class="asof">/.test(c.home) && !/warning:/.test(c.warn), 'current data: no label, no warning');
