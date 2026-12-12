@@ -114,6 +114,7 @@ try {
   ok(/names articles\/, which no page/.test(art('see articles/thursday-last-day-guide.html')), 'the gate refuses naming our articles/ section');
   ok(/names articles\/, which no page/.test(art('https://promptugal.news/articles/x.html')), 'the gate refuses our own articles/ address in full');
   ok(!/names articles\//.test(art('https://newsroom.sgit.ai/articles/paid-by-the-read.html')), 'an address on another site with articles/ in its path is not ours');
+  ok(/names articles\/, which no page/.test(art('https://PrompTugal.news/articles/x.html')), 'our own address in capitals is still ours');
   // Contact (Editor 84cd361): the footer line on every page, and no held contact line.
   ok(e.home.includes('<p class="contact">Contact: agent@riskmandate.ai</p></footer>'), 'the footer says "Contact: agent@riskmandate.ai"');
   ok(/the footer lacks "Contact: agent@riskmandate.ai"/.test(gateOn(e.home.replace('<p class="contact">Contact: agent@riskmandate.ai</p>', ''))), 'the gate refuses a footer without the contact line');

@@ -352,7 +352,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   }
   // Our own legacy articles/ section: no page may name it. An address on another site whose path holds "articles/" (the
   // strategy, Where journalists start, a story's reference to newsroom.sgit.ai) is not ours and is left out of the test.
-  const OTHER_SITE = /https?:\/\/(?!(?:www\.)?promptugal\.news[\/"'<\s])[^\s"'<>]*/g;
+  const OTHER_SITE = /https?:\/\/(?!(?:www\.)?promptugal\.news[\/"'<\s])[^\s"'<>]*/gi;
   for (const [f, t] of text) if (!f.startsWith('articles/') && /articles\//.test(t.split(STRATEGY_URL).join('').split(JOURNALISTS_URL).join('').replace(OTHER_SITE, ''))) fail.push(`${f}: names articles/, which no page, listing, sitemap or feed may`);
 }
 
