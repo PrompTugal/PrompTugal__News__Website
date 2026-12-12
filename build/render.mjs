@@ -433,7 +433,15 @@ const dataStrip = (d, { builtOn, asOf, newest }) => {
 const nightsShort = (n) => (n.prevN > 0 ? (() => { const pct = ((n.n - n.prevN) / n.prevN) * 100; return `${Math.abs(pct).toFixed(1)}% ${pct < 0 ? 'below' : 'above'} ${esc(n.prevYear)}`; })() : `in ${esc(n.year)}`);
 const verChip = (s) => (s.verification ? `<span class="verify">${verLabel(s.verification)}</span>` : '');
 const v3Card = (s) => `<li${cvar(s)}><p class="meta kick">${whereLabel(s)}${betaTag(s)}</p><h4><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h4><p class="meta">${verChip(s)}${cardDate(s)}${fromNames(s) ? ` · from ${fromNames(s)}` : ''} · ${refCount(s)}</p></li>`;
-export function homeV3({ builtOn, data, asOf = null, thisWeek, latest = false, front, lead, rest, newest, explored = null, how = false }) {
+// "From the editor" (Editor cc4f0b0, home-v3 words section 4): directly below the lead story, a piece by Dinis Cruz he
+// signed off in that exact text: the heading, the kicker, headline, standfirst, the story's own byline line, its date
+// line and "Signed off by <name>". Hidden unless the Editor names one in home.editor and it qualifies (editorSignOff).
+export const editorSlot = (s, signed) => `<section class="fromed" aria-labelledby="fe-h"><h2 class="sec" id="fe-h">From the editor</h2><article class="fe"${cvar(s)}><p class="meta kick">${whereLabel(s)}${betaTag(s)}</p>
+<h3><a href="${storyLink(s, '')}">${esc(s.headline)}</a></h3>
+${s.standfirst ? `<p class="sf">${esc(s.standfirst)}</p>\n` : ''}${bylineHtml(s.byline, '')}
+<p class="meta">${rerunDate(s) || cardDate(s)}</p>
+<p class="meta ver">Signed off by ${esc(signed.by)}</p></article></section>`;
+export function homeV3({ builtOn, data, asOf = null, thisWeek, latest = false, front, lead, rest, newest, explored = null, how = false, editor = null }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
   const weekLine = !front.length ? '' : latest
     ? `<p class="meta wkline">Nothing yet in ${span}; these are our latest stories, with their own dates.</p>`
@@ -444,7 +452,7 @@ ${dataStrip(data, { builtOn, asOf, newest })}
 <div class="stories">
 <div class="v3lead">${lead ? `<article class="hlead${lead.key_figure ? ' hasfig' : ''}"${cvar(lead)}><div class="lt"><p class="meta kick">${whereLabel(lead)}${betaTag(lead)}</p>
 <h3><a href="${storyLink(lead, '')}">${esc(lead.headline)}</a></h3>
-${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}<p class="meta">${verChip(lead)}${cardDate(lead)}${fromNames(lead) ? ` · from ${fromNames(lead)}` : ''} · ${refCount(lead)}</p></div>${keyFigure(lead)}</article>` : '<p class="nostories">No stories.</p>'}</div>
+${lead.standfirst ? `<p class="sf">${esc(lead.standfirst)}</p>` : ''}<p class="meta">${verChip(lead)}${cardDate(lead)}${fromNames(lead) ? ` · from ${fromNames(lead)}` : ''} · ${refCount(lead)}</p></div>${keyFigure(lead)}</article>` : '<p class="nostories">No stories.</p>'}${editor ? `\n${editorSlot(editor.story, editor.signed)}` : ''}</div>
 <div><ul class="latest" aria-label="More recent stories">${rest.map(v3Card).join('')}</ul><p class="meta"><a href="weeks/">Every week, newest first →</a></p></div>
 </div></section>
 <section class="whatwedo" aria-labelledby="wd-h"><h2 class="sec" id="wd-h">What we do</h2><ul class="tiles">${V3.tiles.map(([h, p, href, go], i) => `<li><h3>${esc(h)}${i === 3 ? '<span class="badge">A proposal</span>' : ''}</h3><p>${esc(p)}</p><a class="ev" href="${href}">${esc(go)}</a></li>`).join('')}</ul></section>
@@ -667,11 +675,15 @@ export const authorPage = (a, pieces) => `<article class="prose author"><h1>${es
 ${a.role ? `<p class="meta">${esc(a.role)}</p>\n` : ''}<p>${esc(a.description)}</p>
 <h2 class="sec" id="pieces">Pieces by ${esc(a.name)}</h2>
 <ul class="pieces">${pieces.map((x) => `<li><a href="../../stories/${esc(x.id)}/">${esc(x.headline)}</a> <span class="meta">${fullDate(x.published_by_us || x.date)}</span></li>`).join('')}</ul></article>`;
-// "Who writes here" on /about/ (Editor, 12 Dec 09:26Z): one line per author with a page, "<name>, <role>" (or "<name>"),
+// The line under the list, in English and Portuguese (Editor 09:27Z, passed by cl-6.rights 09:26Z).
+export const WHO_OTHERS_EN = 'Other pieces are written by our AI agents from the sources each one names.';
+export const WHO_OTHERS_PT = 'As outras peças são escritas pelos nossos agentes de IA, a partir das fontes que cada uma indica.';
+// "Who writes here" on /about/ (Editor, 12 Dec 09:27Z): one line per author with a page, "<name>, <role>" (or "<name>"),
 // the name linked to the page; then the line on everything else. Shown only when at least one author page exists.
 export const whoWrites = (list, up) => (list.length ? `<section class="who"><h2 class="sec" id="writers">Who writes here</h2>
 <ul>${list.map((a) => `<li><a href="${up}authors/${esc(a.author_id)}/">${esc(a.name)}</a>${a.role ? `, ${esc(a.role)}` : ''}</li>`).join('')}</ul>
-<p>Other pieces are written by PrompTugal.news from the sources each one names.</p></section>` : '');
+<p>${esc(WHO_OTHERS_EN)}</p>
+<p lang="pt-PT">${esc(WHO_OTHERS_PT)}</p></section>` : '');
 export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 export const aboutReader = () => `<article class="prose"><h1>About our reader</h1>
 <p class="standfirst">The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>

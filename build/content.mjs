@@ -81,6 +81,16 @@ export const isLicenceUrl = (u) => typeof u === 'string' && (CC_URL.test(u) || u
 // A correction (Editor b7655a4): [{at, text}], the Editor's own words, plain text only, dated in its first words.
 const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const correctionLead = (at) => `Correction, ${Number(at.slice(8, 10))} ${LONG_MONTHS[Number(at.slice(5, 7)) - 1]} ${at.slice(0, 4)}: `;
+// The "From the editor" slot (Editor cc4f0b0, passed by cl-6.security with its ref rule, 09:30Z): only for a ready story
+// with a byline entry dinis-cruz and a person's "signed" step by Dinis Cruz whose ref is a record token (a commit or
+// record id, optionally after a repository name), never empty or a name. Returns that step, or null.
+export const EDITOR_ID = 'dinis-cruz', EDITOR_NAME = 'Dinis Cruz';
+export const SIGN_REF = /^(?:[A-Za-z0-9._-]+\/)?[0-9a-f]{7,40}$/;
+export const editorSignOff = (s) => {
+  if (!s || !(s.status === 'ready' || s.publish === true) || !Array.isArray(s.byline) || !s.byline.some((b) => b && b.author_id === EDITOR_ID)) return null;
+  const steps = (s.verification && Array.isArray(s.verification.steps)) ? s.verification.steps : [];
+  return steps.find((t) => t && t.step === 'signed' && t.kind === 'person' && t.by === EDITOR_NAME && SIGN_REF.test(t.ref || '')) || null;
+};
 // An author's id (Editor, 12 Dec 09:24Z): lower-case words joined by single hyphens; it names /authors/<id>/.
 export const AUTHOR_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const DATE_LABELS = {
@@ -97,6 +107,8 @@ export function fromArticles(doc) {
     // The Editor's lead.id leads; home.order orders every list.
     lead: doc.lead && doc.lead.id ? { id: doc.lead.id } : null,
     order: doc.home && Array.isArray(doc.home.order) ? doc.home.order : null,
+    // home.editor (Editor cc4f0b0): one story id for the "From the editor" slot; the build and the gate check it.
+    editor: doc.home && typeof doc.home.editor === 'string' ? doc.home.editor : null,
     stories: doc.articles.map((a) => ({
       id: a.id, headline: a.headline, standfirst: a.standfirst, body: a.body, region: a.region, town: a.town,
       regions: Array.isArray(a.regions) ? a.regions : [a.region], // every region the story covers; the first is its own

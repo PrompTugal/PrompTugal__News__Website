@@ -1,8 +1,8 @@
 // Self-test for bylines, the analysis and report kinds, re-run dates and author pages (Editor, 12 Dec 09:24Z), with
 // local fixtures only. Run by hand: node build/authors-selftest.mjs.
 import { authorProblems, authorPieces } from './authors.mjs';
-import { bylineHtml, bylineNames, authorPage, whereLabel, whoWrites } from './render.mjs';
-import { checkStories, AUTHOR_ID } from './content.mjs';
+import { bylineHtml, bylineNames, authorPage, whereLabel, whoWrites, editorSlot } from './render.mjs';
+import { checkStories, AUTHOR_ID, editorSignOff } from './content.mjs';
 
 let failed = 0;
 const ok = (cond, what) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}`); if (!cond) failed++; };
@@ -52,8 +52,21 @@ const offline = { name: 'Photographs', url: null, date: '2026-11-17', date_kind:
 ok(!has(story({ sources: [...story({}).sources, { ...offline, note: 'Card details not shown' }] }), /no url and no plain note|date_kind/), 'a reference not online passes with a note; date_kind "published" is known');
 ok(has(story({ sources: [...story({}).sources, offline] }), /has no url and no plain note/), 'a reference with no url and no note is refused');
 // "Who writes here" on /about/.
-ok(whoWrites([dinis], '../') === '<section class="who"><h2 class="sec" id="writers">Who writes here</h2>\n<ul><li><a href="../authors/dinis-cruz/">Dinis Cruz</a>, UK correspondent</li></ul>\n<p>Other pieces are written by PrompTugal.news from the sources each one names.</p></section>', '/about/: "Who writes here", "Dinis Cruz, UK correspondent" linked, and the line on other pieces');
+ok(whoWrites([dinis], '../') === '<section class="who"><h2 class="sec" id="writers">Who writes here</h2>\n<ul><li><a href="../authors/dinis-cruz/">Dinis Cruz</a>, UK correspondent</li></ul>\n<p>Other pieces are written by our AI agents from the sources each one names.</p>\n<p lang="pt-PT">As outras peças são escritas pelos nossos agentes de IA, a partir das fontes que cada uma indica.</p></section>', '/about/: "Who writes here", "Dinis Cruz, UK correspondent" linked, and the Editor\'s line on other pieces, in English and Portuguese');
 ok(whoWrites([], '../') === '', '/about/: no section when no author has a page');
+
+// "From the editor" (Editor cc4f0b0; cl-6.security 09:30Z): a published piece bylined dinis-cruz with a person's signed
+// step by Dinis Cruz whose ref is a record token qualifies; anything less does not.
+const edRec = (over) => ({ publish: true, byline: [{ name: 'Dinis Cruz', role: 'UK correspondent', author_id: 'dinis-cruz' }], verification: steps([writtenStep, signedStep]), ...over });
+ok(editorSignOff(edRec({})) && editorSignOff(edRec({})).ref === '29c9a00', 'the slot: s37\'s shape qualifies, its sign-off ref 29c9a00');
+ok(!editorSignOff(edRec({ publish: false })), 'the slot: an unpublished piece does not qualify');
+ok(!editorSignOff(edRec({ byline: [{ name: 'Someone', author_id: 'someone' }] })), 'the slot: a piece not bylined dinis-cruz does not qualify');
+ok(!editorSignOff(edRec({ verification: steps([writtenStep]) })), 'the slot: a piece without a signed step does not qualify');
+ok(!editorSignOff(edRec({ verification: steps([{ ...signedStep, ref: 'Dinis Cruz' }]) })) && !editorSignOff(edRec({ verification: steps([{ ...signedStep, ref: '' }]) })), 'the slot: a sign-off ref that is a name or empty does not qualify');
+ok(!editorSignOff(edRec({ verification: steps([{ ...signedStep, by: 'Someone Else' }]) })), 'the slot: a sign-off by anyone but Dinis Cruz does not qualify');
+ok(editorSignOff(edRec({ verification: steps([{ ...signedStep, ref: 'Agent__Rights/74dc65b' }]) })), 'the slot: a repository/commit sign-off ref qualifies');
+const slot = editorSlot({ ...story({ id: 's37', kind: 'analysis', standfirst: 'sf', first_published: '2026-11-17' }), byline: edRec({}).byline }, signedStep);
+ok(slot.startsWith('<section class="fromed" aria-labelledby="fe-h"><h2 class="sec" id="fe-h">From the editor</h2>') && slot.includes('<p class="meta kick">Analysis · Dinis Cruz</p>') && slot.includes('<p class="by">By <a href="authors/dinis-cruz/">Dinis Cruz</a>, UK correspondent</p>') && slot.includes('First published <time datetime="2026-11-17">17 November 2026</time> · Re-run <time datetime="2026-12-12">12 December 2026</time>') && slot.endsWith('<p class="meta ver">Signed off by Dinis Cruz</p></article></section>'), 'the slot card: heading, kicker, byline, date line and "Signed off by Dinis Cruz", in the Editor\'s order');
 
 // An author's pieces: published bylined stories only, newest first; none means no page.
 const r = [story({ id: 's1', byline: [{ name: 'Dinis Cruz', author_id: 'dinis-cruz' }], published_by_us: '2026-12-01' }), story({ id: 's2', byline: [{ name: 'Dinis Cruz', author_id: 'dinis-cruz' }], published_by_us: '2026-12-12' }), story({ id: 's3' })];

@@ -98,7 +98,7 @@ try {
   ok(/the feeds block names IPMA, which is held/.test(gateOn(e.home.replace('<ul class="feeds" aria-label="Feeds">', '<ul class="feeds" aria-label="Feeds"><li>IPMA warnings</li>'))), 'the gate refuses a held source in the feeds block');
   ok(/the feeds block lists .*not exactly the four ruled feeds/.test(gateOn(e.home.replace('<b><a href="feed.json">Our stories</a></b>', '<b>Our stories</b>'))), 'the gate refuses a changed feeds list');
   ok(/outbound link outside References: https:\/\/example\.org\//.test(gateOn(e.home.replace('<a class="btn" href="https://newsroom.sgit.ai/articles/where-journalists-start.html">', '<a class="btn" href="https://example.org/">'))), 'the gate refuses another outbound link on the home');
-  ok(/a "From the editor" slot without a signed note/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses an unsigned "From the editor" slot');
+  ok(/a "From the editor" slot without a story that qualifies/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses an unsigned "From the editor" slot');
   // Never-charged pages (cl-6.rights 90240c9, 0e1a00a): the flag needs its line once, and refuses any meter, price, advert or sponsor.
   const nev = '<article class="story" data-charge="never"><p class="charge">This page is free and always will be.</p></article>';
   ok(!/never-charged|free for ever/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<h2 class="sec" id="wd-h">`))), 'a never-charged block with its line passes, the pinned beacon allowed there (cl-6.security, 03:07Z)');

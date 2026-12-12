@@ -19,6 +19,7 @@ import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems } from './admin.mjs
 import { VIEWS, viewsProblems } from './views.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
 import { bylineHtml, authorPage, whoWrites } from './render.mjs';
+import { editorSignOff } from './content.mjs';
 import { EARLIER, earlierProblems } from './earlier.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -622,8 +623,30 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     const ow = orgs.replace(/<[^>]*>/g, ' ');
     const HELD_FEEDS = /IPMA|weather feed|MeteoAlarm|Open-Meteo|\bTfL\b|Tavira|Teatro|CISA|\bNVD\b|GitHub Advisory|policiajudiciaria|CNCS/i;
     if (HELD_FEEDS.test(ow)) fail.push(`index.html: the feeds block names ${HELD_FEEDS.exec(ow)[0]}, which is held`);
-    // "From the editor" shows only a note Dinis has signed; there is no such field yet, so the slot is absent.
-    if (/From the editor/i.test(words)) fail.push('index.html: a "From the editor" slot without a signed note');
+    // "From the editor" (Editor cc4f0b0; cl-6.security's ref rule, 09:30Z): only the story the pinned articles.json names
+    // in home.editor, and only if it is published, bylined dinis-cruz and signed off by Dinis Cruz with a record ref.
+    // Then exactly once, directly after the lead, with its headline link, its own byline line and the sign-off line.
+    {
+      const sp = m.pins.stories, sf = sp && `${root}/.build/content/${sp.sha256}.json`;
+      const doc = sp && existsSync(sf) ? JSON.parse(readFileSync(sf, 'utf8')) : {};
+      const edId = doc.home && typeof doc.home.editor === 'string' ? doc.home.editor : null;
+      const rec = edId ? (doc.articles || []).find((a) => a.id === edId) : null;
+      const signed = rec ? editorSignOff(rec) : null;
+      const slots = home.split('<section class="fromed"').length - 1;
+      const mentions = (words.match(/From the editor/gi) || []).length;
+      if (!signed || rec.id === m.home_lead) { if (slots || mentions) fail.push('index.html: a "From the editor" slot without a story that qualifies (home.editor, published, bylined dinis-cruz, signed off by Dinis Cruz with a record ref)'); }
+      else {
+        const sec = (/<section class="fromed"[\s\S]*?<\/section>/.exec(home) || [''])[0];
+        if (slots !== 1 || mentions !== 1) fail.push('index.html: the "From the editor" slot is not there exactly once');
+        else {
+          if (!sec.includes('<h2 class="sec" id="fe-h">From the editor</h2>')) fail.push('index.html: the "From the editor" heading is not the Editor\'s');
+          if (!sec.includes(`<a href="stories/${rec.id}/">`)) fail.push(`index.html: the "From the editor" slot does not link ${rec.id}`);
+          if (!sec.includes(bylineHtml(rec.byline, ''))) fail.push('index.html: the "From the editor" slot lacks its story\'s own byline line');
+          if (!sec.includes(`<p class="meta ver">Signed off by ${escH(signed.by)}</p>`)) fail.push('index.html: the "From the editor" slot lacks "Signed off by Dinis Cruz"');
+          if (!/<article class="hlead[\s\S]*?<\/article>\n<section class="fromed"/.test(home)) fail.push('index.html: the "From the editor" slot is not directly below the lead');
+        }
+      }
+    }
   }
 }
 

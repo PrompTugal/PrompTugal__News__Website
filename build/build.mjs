@@ -11,6 +11,7 @@ import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './
 import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
+import { editorSignOff } from './content.mjs';
 import { VIEWS, checkViews, viewsPage, sitePaths, viewsDay } from './views.mjs';
 import { EARLIER, EARLIER_DIR, EARLIER_HEADING, earlierFileProblems, earlierIndex, earlierDay, earlierDayLinks } from './earlier.mjs';
 import { DESIGN_PROMPT, PROMPT_PAGE, promptText, promptPage } from './admin.mjs';
@@ -221,7 +222,13 @@ const homeLead = homeSet.find((s) => lead && s.id === lead.id) || [...homeSet].s
 const homeRest = [...homeSet].filter((s) => s !== homeLead);
 // Home v3's three cards beside the lead: the rest of the front, then, when this week has fewer, the newest Portuguese
 // stories before it, each with its own date, so the column is never empty while stories exist (cl-6.website.dev, 12 Dec).
-const homeMore = [...homeRest, ...homeRecent.filter((s) => s !== homeLead && !homeRest.includes(s))].slice(0, 3);
+// "From the editor" (Editor cc4f0b0): the story home.editor names, shown below the lead only if it qualifies; never also
+// in the list beside it.
+const edStory = doc.editor ? ready.find((s) => s.id === doc.editor) : null;
+const edSigned = edStory ? editorSignOff(edStory) : null;
+if (doc.editor && !edSigned) console.warn(`note: home.editor ${doc.editor} does not qualify for "From the editor" (ready, bylined dinis-cruz, a signed step with a record ref); the slot is hidden`);
+const homeEditor = edSigned && edStory !== homeLead ? { story: edStory, signed: edSigned } : null;
+const homeMore = [...homeRest, ...homeRecent.filter((s) => s !== homeLead && !homeRest.includes(s))].filter((s) => !homeEditor || s !== homeEditor.story).slice(0, 3);
 const homeSecond = homeRest.slice(0, 4).map((s) => ({ s, th: thumbSvg({ places, towns, here: s.towns || [s.town], label: (s.towns || [s.town]).filter((t) => towns[t] && towns[t].name && !NOT_TOWNS.has(t)).map(R.townName).join(', ') }) }));
 // This week in numbers: counts made here from the pinned stories only. Figures from inside stories and from the Data
 // repository wait for pinned, structured sources (cl-6.website, 5 Dec 01:41Z: leave out rather than hard-code).
@@ -256,7 +263,7 @@ if (dataStale) console.warn(`warning: the data cards are more than 36 hours old 
 const mastDate = dataStale ? dataAsOf.slice(0, 10) : today;
 const homeHtml = R.page({ title: 'PrompTugal.news', depth: 0, css, desc: 'Portuguese public data, with every source credited, turned into feeds, and the stories we write on top of it.',
   mainClass: 'home', section: 'home', mast: R.homeMast({ builtOn: today, mastDate, sections: homeSections }),
-  body: R.homeV3({ builtOn: today, data, asOf: dataStale ? dataAsOf : null, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, rest: homeMore, newest: homeRecent.length ? newsKey(homeRecent[0]) : '', how: !!robotsLine, explored: R.EXPLORE ? { stories: ready.length, newest: newsKey([...ready].sort(byNews)[0]), weeks: weekList.length, newestWeek: weekList[0].id, regions: regionList.length, towns: townList.length, intl: intl.length, intlNewest: intl.length ? newsKey([...intl].sort(byNews)[0]) : '', publishers: publishersCited } : null }) });
+  body: R.homeV3({ builtOn: today, data, asOf: dataStale ? dataAsOf : null, thisWeek, latest: homeLatest, front: homeSet, lead: homeLead, rest: homeMore, editor: homeEditor, newest: homeRecent.length ? newsKey(homeRecent[0]) : '', how: !!robotsLine, explored: R.EXPLORE ? { stories: ready.length, newest: newsKey([...ready].sort(byNews)[0]), weeks: weekList.length, newestWeek: weekList[0].id, regions: regionList.length, towns: townList.length, intl: intl.length, intlNewest: intl.length ? newsKey([...intl].sort(byNews)[0]) : '', publishers: publishersCited } : null }) });
 // The never-empty guard: no "No stories yet", no empty lead, no 0 in the data band or the numbers box.
 const homeBad = R.homeProblems(homeHtml, { stories: portuguese.length });
 if (homeBad.length) throw new Error(`the home would be empty or show a 0:\n${homeBad.join('\n')}`);
