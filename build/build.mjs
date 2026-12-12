@@ -12,7 +12,7 @@ import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblem
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
 import { editorSignOff } from './content.mjs';
-import { VIEWS, checkViews, viewsPage, sitePaths, viewsDay } from './views.mjs';
+import { VIEWS, checkViews, viewsPage, sitePaths, viewsDay, viewsDayLinks, viewsListProblems } from './views.mjs';
 import { EARLIER, EARLIER_DIR, EARLIER_HEADING, earlierFileProblems, earlierIndex, earlierDay, earlierDayLinks } from './earlier.mjs';
 import { DESIGN_PROMPT, PROMPT_PAGE, promptText, promptPage } from './admin.mjs';
 import { ADMIN, readVault, checkManifest, checkImageBytes, decisionView, DECISION_ID, adminIndex, decisionPage, imagePage } from './admin.mjs';
@@ -276,7 +276,9 @@ weekList.forEach((w, i) => html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | P
 html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList, places.region_order, locSvg({ places, towns, counts, up: '../', here: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all), label: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all).map(R.townName).join(', ') }), townList.filter((tt) => !tt.stories.length).map((tt) => tt.id)), '', 'regions');
 // /observability/ (build/views.mjs), only with the switch on: linked from /about/; the page itself is built last, once
 // every page of this edition is written, so only those are listed by name.
-const viewsLink = VIEWS ? '<p class="obsline"><a href="../observability/">Page views by day →</a></p>' : '';
+// Each day is linked here too, by its date alone, so every day page is two clicks from the home.
+const viewDays = VIEWS ? (Array.isArray(lock.views) ? lock.views : lock.views ? [lock.views] : []).map((p) => (/(\d{4}-\d{2}-\d{2})\.json$/.exec(p.path || '') || [])[1]).filter(Boolean) : [];
+const viewsLink = VIEWS ? `<p class="obsline"><a href="../observability/">Page views by day →</a></p>${viewDays.length ? `\n${viewsDayLinks(viewDays, '../observability/')}` : ''}` : '';
 // The earlier edition's counts (build/earlier.mjs), only with their own switch on, linked from /about/ by their heading.
 // Each day is linked here too, by its date alone, so every day page is two clicks from the home.
 const earlierLink = EARLIER ? `<p class="obsline"><a href="../${EARLIER_DIR}">${R.esc(EARLIER_HEADING)} →</a></p>\n${earlierDayLinks(`../${EARLIER_DIR}`)}` : '';
@@ -403,15 +405,22 @@ if (DESIGN_PROMPT) {
   write(PROMPT_PAGE, R.page({ title: 'Design prompt | PrompTugal.news', depth: 2, body: promptPage(promptText(md), pp, R.esc), css, noindex: 'noindex, nofollow' }));
 }
 if (ADMIN || DESIGN_PROMPT) write('robots.txt', 'User-agent: *\nDisallow: /admin/\n');
-// /observability/: one day's signed readers count from cl-6.observability, verified here and again by the gate. Paths
-// that are not a page of this edition (the earlier edition's, and the legacy articles/ addresses) are counted in one line.
+// /observability/: the days' signed readers counts from cl-6.observability, each verified here and again by the gate.
+// Every day has its page at observability/<day>/, and observability/ is the newest day's; the days are linked by date.
+// Paths that are not a page of this edition (the earlier edition's, the legacy articles/ addresses) are counted in one line.
 if (VIEWS) {
-  const vp = lock.views, kp = lock.views_key;
-  if (!vp || !kp || !/^sha256:[0-9a-f]{16}$/.test(kp.fingerprint || '')) throw new Error('views: content.lock.json needs views and views_key (with its fingerprint)');
-  const vdoc = await loadPinned(vp, { root, contentDir }), vkey = await loadPinned(kp, { root, contentDir });
-  const vbad = checkViews(vdoc, vkey, kp.fingerprint);
+  const vps = Array.isArray(lock.views) ? lock.views : lock.views ? [lock.views] : [], kp = lock.views_key;
+  if (!vps.length || !kp || !/^sha256:[0-9a-f]{16}$/.test(kp.fingerprint || '')) throw new Error('views: content.lock.json needs views (day pins) and views_key (with its fingerprint)');
+  const vkey = await loadPinned(kp, { root, contentDir });
+  const vdocs = [];
+  for (const vp of vps) vdocs.push(await loadPinned(vp, { root, contentDir }));
+  const vbad = [...vdocs.flatMap((d) => checkViews(d, vkey, kp.fingerprint)), ...viewsListProblems(vdocs)];
   if (vbad.length) throw new Error(`views:\n  ${vbad.join('\n  ')}`);
-  html('observability/index.html', 1, `Page views, ${viewsDay(vdoc.day)} | PrompTugal.news`, viewsPage(vdoc, vp, R.esc, sitePaths(files.filter((f) => !legacyFiles.has(f)))), '', 'about');
+  const ours = sitePaths(files.filter((f) => !legacyFiles.has(f)));
+  const days = vdocs.map((d) => d.day);
+  const newest = vdocs[vdocs.length - 1];
+  html('observability/index.html', 1, `Page views, ${viewsDay(newest.day)} | PrompTugal.news`, viewsPage(newest, vps[vps.length - 1], R.esc, ours) + (days.length > 1 ? `\n${viewsDayLinks(days, '')}` : ''), '', 'about');
+  vdocs.forEach((d, i) => html(`observability/${d.day}/index.html`, 2, `Page views, ${viewsDay(d.day)} | PrompTugal.news`, viewsPage(d, vps[i], R.esc, ours) + (days.length > 1 ? `\n${viewsDayLinks(days, '../')}` : ''), '', 'about'));
 }
 // /observability/earlier-edition/: the earlier edition's 29 signed daily files, each verified here and again by the gate.
 if (EARLIER) {

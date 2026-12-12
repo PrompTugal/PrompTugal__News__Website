@@ -73,8 +73,9 @@ const xss = structuredClone(base()); xss.views.by_path[1].path = '/a<b>/';
 ok(has(V.checkViews(signed(xss), keyDoc, fp), /not a plain path/), 'markup in a path never reaches the page');
 
 // The gate.
-const files = ['index.html', 'about/index.html', 'observability/index.html'];
-const tree = (about, obs) => new Map([['index.html', '<p>home</p>'], ['about/index.html', about], ...(obs ? [['observability/index.html', obs]] : [])]);
+// Each pinned day has its own page as well (cl-6.website, 10:59Z); with one day, observability/ and its day page are the same.
+const files = ['index.html', 'about/index.html', 'observability/index.html', 'observability/2026-12-13/index.html'];
+const tree = (about, obs) => new Map([['index.html', '<p>home</p>'], ['about/index.html', about], ...(obs ? [['observability/index.html', obs], ['observability/2026-12-13/index.html', obs]] : [])]);
 ok(V.viewsProblems({ on: false, files: files.slice(0, 2), text: tree('<p>about</p>') }).length === 0, 'off: nothing built and no link passes');
 ok(has(V.viewsProblems({ on: false, files, text: tree('<p>about</p>', page) }), /switch is off but observability\/index.html was built/), 'off: a built page is refused');
 ok(has(V.viewsProblems({ on: false, files: files.slice(0, 2), text: tree('<a href="../observability/">x</a>') }), /links \/observability\/ while the switch is off/), 'off: a link to it is refused');
@@ -89,6 +90,23 @@ ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('</articl
 for (const [s, what] of [['sid 3fa9c21e', 'a tab id'], ['pt-PT 40', 'a browser language'], ['desktop 30', 'a screen size class'], ['?via=dinis 5', 'a link tag']]) ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('</article>', `<p>${s}</p></article>`)), kept, wantFp: fp }), new RegExp(`shows ${what}`)), `on: ${what} on the page is refused`);
 ok(V.viewsProblems({ on: true, files, text: tree('x', `${page}<script src="../assets/obs/obs.js" defer></script>`), kept, wantFp: fp }).length === 0, 'on: the pinned beacon tag is not a refused script');
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', page), kept: null, wantFp: fp }), /no kept copy/), 'on: no kept copy fails');
+
+// Several days (cl-6.website, 12 Dec 10:59Z): every pinned day has its page, observability/ is the newest, the days are
+// distinct and oldest first, and no page is there for a day not pinned.
+const dayDoc = (day, total) => { const d = base(); d.day = day; d.generated = `${day}T23:59Z`; d.classes.readers = total; d.views.total = total; d.views.by_path = [{ path: '/', views: total - 30 }]; d.views.other.path_views = 30; return signed(d); };
+const d13 = dayDoc('2026-12-13', 120), d14 = dayDoc('2026-12-14', 90);
+ok(V.checkViews(d14, keyDoc, fp).length === 0, 'a second day file passes');
+const p13 = V.viewsPage(d13, pin, esc, ours), p14 = V.viewsPage(d14, pin, esc, ours);
+const many = (over = {}) => { const m = new Map([['index.html', '<p>home</p>'], ['about/index.html', '<a href="../observability/">x</a>'], ['observability/index.html', p14], ['observability/2026-12-13/index.html', p13], ['observability/2026-12-14/index.html', p14]]); for (const [k, v] of Object.entries(over)) { if (v === null) m.delete(k); else m.set(k, v); } return m; };
+const keptMany = { docs: [d13, d14], key: keyDoc };
+const gateMany = (t) => V.viewsProblems({ on: true, files: [...t.keys()], text: t, kept: keptMany, wantFp: fp });
+ok(gateMany(many()).length === 0, `days: two days, each with its page, the newest at observability/, pass (${gateMany(many()).join('; ')})`);
+ok(has(gateMany(many({ 'observability/index.html': p13 })), /observability\/index.html: shows 120 readers, not the file's 90/), 'days: observability/ must show the newest day');
+ok(has(gateMany(many({ 'observability/2026-12-13/index.html': null })), /2026-12-13\/index.html: missing/), 'days: a pinned day without its page is refused');
+ok(has(gateMany(many({ 'observability/2026-12-15/index.html': p14 })), /2026-12-15\/index.html: not a page of a pinned day/), 'days: a page for a day not pinned is refused');
+ok(has(V.viewsProblems({ on: true, files: [...many().keys()], text: many(), kept: { docs: [d14, d13], key: keyDoc }, wantFp: fp }), /not distinct and oldest first/), 'days: pins out of order are refused');
+ok(has(V.viewsProblems({ on: true, files: [...many().keys()], text: many(), kept: { docs: [d13, d13], key: keyDoc }, wantFp: fp }), /not distinct and oldest first/), 'days: the same day twice is refused');
+ok(V.viewsDayLinks(['2026-12-13', '2026-12-14'], '../observability/') === '<p class="meta obsdays"><a href="../observability/2026-12-13/"><time datetime="2026-12-13">13 Dec</time></a> · <a href="../observability/2026-12-14/"><time datetime="2026-12-14">14 Dec</time></a></p>', 'days: linked by date alone');
 
 console.log(failed ? `views-selftest: ${failed} failed` : 'views-selftest: all passed');
 process.exit(failed ? 1 : 0);

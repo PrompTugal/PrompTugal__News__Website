@@ -2,7 +2,8 @@
 // 2026, at Dinis's word through cl-6.website: the data is public, so the page is public, script-free, and linked from
 // /about/. views.total is readers only; crawlers, synthetic and team counts are shown separately, never added in.
 //
-// The file is pinned in content.lock.json as views (repo, commit, path, sha256) with its signer's key as views_key.
+// The files are pinned in content.lock.json as views, a list of day pins (repo, commit, path, sha256), oldest first, with
+// their signer's key as views_key.
 // The build and the gate each verify the ECDSA P-256 SHA-256 signature over the canonical JSON of the file without
 // "sig" (sorted keys, compact, UTF-8), with the key whose SPKI DER sha256 starts with the fingerprint the lock names.
 //
@@ -124,8 +125,41 @@ ${table(v.by_referrer_host, 'host', 'Site', `No site reached ${fmt(doc.min_count
 <p class="meta">Counted by our observability agent, cl-6.observability, and signed with its key <code>${esc(doc.sig.key)}</code>. This page shows the figures only if that signature checks out. The file is <code>${esc(pin.path)}</code> in <code>${esc(pin.repo)}</code> at commit <code>${esc(pin.commit.slice(0, 7))}</code>, made at ${esc(madeAt(doc.generated))} UTC.</p></article>`;
 }
 
-// The gate. Off: nothing under observability/ and no link to it. On: the page is there, its kept file and key verify
-// again, and the readers figure on the page is the file's views.total.
+// Days (cl-6.website, 12 Dec 10:59Z): the lock's views is a list of day pins, oldest first, each a distinct day. Every day
+// has its own page at observability/<day>/; observability/ is the newest day's page. The other days are linked by date
+// alone, under the page and on /about/, so each is two clicks from the home. No words beyond the dates.
+const DAY_SHORT = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+export const viewsDayHref = (day) => `${day}/`;
+export const viewsDayLinks = (days, up) => `<p class="meta obsdays">${days.map((d) => `<a href="${up}${viewsDayHref(d)}"><time datetime="${d}">${DAY_SHORT(d)}</time></a>`).join(' · ')}</p>`;
+// The list's own problems: at least one, each a distinct day, in order.
+export function viewsListProblems(docs) {
+  const days = docs.map((d) => d && d.day);
+  if (!days.length) return ['views: the switch is on but no day is pinned'];
+  for (let i = 1; i < days.length; i++) if (!(days[i] > days[i - 1])) return [`views: the pinned days are not distinct and oldest first (${days[i - 1]}, ${days[i]})`];
+  return [];
+}
+
+// One page's checks: no script but the pinned beacon; in its own text, no time-zone name or never-shown field; and the
+// readers figure is the file's views.total.
+function pageProblems(f, page, doc) {
+  const out = [];
+  if (/<script\b/i.test(page.replace(/<script src="(?:\.\.\/)*assets\/obs\/obs\.js" defer><\/script>\n?/g, ''))) out.push(`${f}: has a script`);
+  // Country only: never a time-zone name or a browser language (cl-6.rights and cl-6.website, 03:07Z).
+  // Read in the page's own text and links (its article), not its markup: the page's lang attribute is not a reader's language.
+  const shownText = ((/<article class="prose obs">[\s\S]*?<\/article>/.exec(page) || [''])[0]).replace(/<[^>]+>/g, ' ');
+  if (TZ_NAME.test(shownText)) out.push(`${f}: shows a time-zone name (${TZ_NAME.exec(shownText)[0]})`);
+  // Nor any other field the beacon sends but we never publish (cl-6.rights, 03:12Z): a tab id, a browser language, a screen
+  // size class, a ?via= link tag.
+  for (const [re, what] of NEVER_SHOWN) if (re.test(shownText)) out.push(`${f}: shows ${what} (${re.exec(shownText)[0]})`);
+  if (doc) {
+    const shown = (/<p class="standfirst">promptugal\.news had ([\d,]+) page views? that we count as reader views on /.exec(page) || [])[1];
+    if (!shown || Number(shown.replace(/,/g, '')) !== doc.views.total) out.push(`${f}: shows ${shown || 'no'} readers, not the file's ${doc.views.total}`);
+  }
+  return out;
+}
+
+// The gate. Off: nothing under observability/ and no link to it. On: every kept file and the key verify again; each day
+// has its page showing its file's figure; observability/ shows the newest day's; no other page is there.
 export function viewsProblems({ on, files, text, kept, wantFp }) {
   const out = [];
   // The earlier edition's counts have their own folder and switch (build/earlier.mjs).
@@ -137,17 +171,17 @@ export function viewsProblems({ on, files, text, kept, wantFp }) {
   }
   const page = text.get(`${VIEWS_DIR}index.html`);
   if (!page) return ['views: the switch is on but observability/index.html is missing'];
-  if (/<script\b/i.test(page.replace(/<script src="(?:\.\.\/)*assets\/obs\/obs\.js" defer><\/script>\n?/g, ''))) out.push('observability/index.html: has a script');
-  // Country only: never a time-zone name or a browser language (cl-6.rights and cl-6.website, 03:07Z).
-  // Read in the page's own text and links (its article), not its markup: the page's lang attribute is not a reader's language.
-  const shownText = ((/<article class="prose obs">[\s\S]*?<\/article>/.exec(page) || [''])[0]).replace(/<[^>]+>/g, ' ');
-  if (TZ_NAME.test(shownText)) out.push(`observability/index.html: shows a time-zone name (${TZ_NAME.exec(shownText)[0]})`);
-  // Nor any other field the beacon sends but we never publish (cl-6.rights, 03:12Z): a tab id, a browser language, a screen
-  // size class, a ?via= link tag.
-  for (const [re, what] of NEVER_SHOWN) if (re.test(shownText)) out.push(`observability/index.html: shows ${what} (${re.exec(shownText)[0]})`);
-  if (!kept || !kept.doc || !kept.key) return [...out, 'views: no kept copy of the pinned file and key to check against'];
-  for (const p of checkViews(kept.doc, kept.key, wantFp)) out.push(`gate: ${p}`);
-  const shown = (/<p class="standfirst">promptugal\.news had ([\d,]+) page views? that we count as reader views on /.exec(page) || [])[1];
-  if (!shown || Number(shown.replace(/,/g, '')) !== kept.doc.views.total) out.push(`observability/index.html: shows ${shown || 'no'} readers, not the file's ${kept.doc.views.total}`);
+  const docs = kept && (Array.isArray(kept.docs) ? kept.docs : kept.doc ? [kept.doc] : null);
+  if (!docs || !docs.length || docs.some((d) => !d) || !kept.key) return [...pageProblems(`${VIEWS_DIR}index.html`, page, null), 'views: no kept copy of the pinned files and key to check against'];
+  for (const d of docs) for (const p of checkViews(d, kept.key, wantFp)) out.push(`gate: ${p}`);
+  for (const p of viewsListProblems(docs)) out.push(`gate: ${p}`);
+  out.push(...pageProblems(`${VIEWS_DIR}index.html`, page, docs[docs.length - 1]));
+  const want = new Set([`${VIEWS_DIR}index.html`, ...docs.map((d) => `${VIEWS_DIR}${d.day}/index.html`)]);
+  for (const d of docs) {
+    const f = `${VIEWS_DIR}${d.day}/index.html`, t = text.get(f);
+    if (!t) out.push(`${f}: missing`);
+    else out.push(...pageProblems(f, t, d));
+  }
+  for (const f of here) if (f.endsWith('.html') && !want.has(f)) out.push(`${f}: not a page of a pinned day`);
   return out;
 }
