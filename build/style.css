@@ -204,6 +204,16 @@ svg .n{font-weight:400;fill:var(--ink2)}
 .ver a{text-decoration-thickness:1px}.trail{margin:0;padding-left:1.4em;font:15px/1.5 var(--sans)}.trail li{margin:0 0 6px}.trail code{font-size:.9em}
 /* home v2: the six-card data band at the top (design/home/v4/v4.css), two-up on a phone, three-up from 640px */
 .strip{margin:32px 0 0;border-top:2px solid var(--ink);padding-top:10px;font-family:var(--sans)}
+/* licence chips (design/strategy/strategy.css, designer fcccfbd, part 2) */
+:root{--ours:#1b6b3a;--oursbg:#e3f3e8;--chipbg:#efece4}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ours:#7fd39a;--oursbg:#12301d;--chipbg:#22252b}}
+:root[data-theme=dark]{--ours:#7fd39a;--oursbg:#12301d;--chipbg:#22252b}
+.lic{margin:8px 0 0}
+.chip{display:inline-block;font:600 12px/1.4 var(--sans);padding:3px 9px;border-radius:12px;text-decoration:none;color:var(--ink);background:var(--chipbg);border:1px solid var(--hair)}
+.chip:hover{text-decoration:underline}
+.chip.ours{background:var(--oursbg);color:var(--ours);border-color:var(--ours)}
+.chip.facts{background:transparent;border-style:dashed;border-color:var(--ink2)}
+.dbox.ours{border-top-color:var(--ours)}
 .strip .asof{margin:0;font:600 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--hair);border-radius:3px;padding:2px 8px}
 .strip .sh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}.strip .sh a{font-size:13px;color:var(--ink2)}
 .strip ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:1fr}

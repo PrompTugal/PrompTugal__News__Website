@@ -29,6 +29,12 @@ export const scanProblems = (text) => {
 };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$/;
 const int = (v) => Number.isInteger(v) && v >= 0;
+// The licence chips' links (Dinis's strategy, 11 Dec: a licence link on every value, never relicensed; designer
+// fcccfbd): Portal BASE's own dataset page on dados.gov.pt, which states its licence, and the Lagos council agenda
+// page we read, for a facts-only source. Taken from the pinned bytes, and only in these exact shapes, else the build
+// fails. The gate recomputes both from the same bytes.
+export const BASE_TERMS = /^https:\/\/dados\.gov\.pt\/pt\/datasets\/[0-9a-f]{24}\/$/;
+export const LAGOS_PAGE = /^https:\/\/www\.cm-lagos\.pt\/municipio\/eventos$/;
 // The figures, from the fields named here only. Each throws on a missing or mistyped field rather than guessing.
 export function dataFigures({ contracts, tourism, events }) {
   const fail = (m) => { throw new Error(`News__Data: ${m}`); };
@@ -40,9 +46,12 @@ export function dataFigures({ contracts, tourism, events }) {
   if (!last || !prev || !ISO.test(tourism.read_at || '')) fail('eurostat-tourism Algarve rows or read_at');
   const lagos = ((events.counts || {}).by_source || {})['www.cm-lagos.pt'];
   if (!int(lagos) || !ISO.test(events.read_at || '')) fail('events-pt Lagos count or read_at');
+  const baseTerms = (contracts.provenance || {}).terms_page, lagosPage = (events.provenance || {}).page;
+  if (!BASE_TERMS.test(baseTerms || '') || contracts.dataset.licence !== 'other-pd') fail('base-gov-pt terms_page or licence');
+  if (!LAGOS_PAGE.test(lagosPage || '')) fail('events-pt provenance page');
   return {
-    contracts: { n: c.contracts, places: c.places, days: c.window_days, readAt: contracts.read_at },
+    contracts: { n: c.contracts, places: c.places, days: c.window_days, readAt: contracts.read_at, terms: baseTerms },
     nights: { year: last.time, n: last.nights, prevYear: prev.time, prevN: prev.nights, dataset: 'tour_occ_nin2', readAt: tourism.read_at },
-    lagos: { n: lagos, readAt: events.read_at },
+    lagos: { n: lagos, readAt: events.read_at, page: lagosPage },
   };
 }

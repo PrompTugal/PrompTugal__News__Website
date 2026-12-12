@@ -281,19 +281,35 @@ export function homeProblems(html, { stories = 1 } = {}) {
   if (nums && !/<li><b>/.test(nums)) p.push('the numbers box is empty');
   return p;
 }
-const card = ({ sk, big, attr = '', unit, lab, when, href, go }) => `<li class="dbox"><p class="sk">${sk}</p><p class="big"><b${attr}>${big}</b> <span class="u">${unit}</span></p><p class="lab">${lab}</p><p class="src">${when}</p><a class="go" href="${href}">${go}</a></li>`;
+// Licence chips (designer fcccfbd, part 2): every figure carries the licence its source gave it, linked, never
+// relicensed. Ours is green; others neutral, named as the source names them; a facts-only source gets a dashed chip
+// linking to the source itself. The gate allows exactly these chips, from the pinned bytes, and no others.
+export const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/';
+// Eurostat's statistical data are not CC BY 4.0 (that covers its website's editorial content): reuse is authorised
+// provided the source is acknowledged, under the Commission Decision of 12 December 2011 (cl-6.rights, Agent__Rights
+// eb74836, register/front-page-wording.md, correction section).
+export const EUROSTAT_NOTICE = 'https://ec.europa.eu/eurostat/en/help/copyright-notice';
+export const chipFor = (kind, d) => ({
+  contracts: { cls: 'other', rel: 'license noopener', href: d && d.contracts.terms, text: 'Public domain · IMPIC, via dados.gov.pt' },
+  nights: { cls: 'other', rel: 'license noopener', href: EUROSTAT_NOTICE, text: 'Eurostat · reuse authorised, source acknowledged' },
+  lagos: { cls: 'facts', rel: 'noopener', href: d && d.lagos.page, text: 'Facts only, in our words · the source' },
+  stories: { cls: 'ours', rel: 'license noopener', href: CC_BY_4, text: 'CC BY 4.0 · ours' },
+  publishers: { cls: 'ours', rel: 'license noopener', href: CC_BY_4, text: 'CC BY 4.0 · ours' },
+})[kind];
+export const chipHtml = (c) => `<p class="lic"><a class="chip ${c.cls}" rel="${c.rel}" href="${esc(c.href)}">${esc(c.text)}</a></p>`;
+const card = ({ sk, big, attr = '', unit, lab, when, href, go, chip = null }) => `<li class="dbox${chip && chip.cls === 'ours' ? ' ours' : ''}"><p class="sk">${sk}</p><p class="big"><b${attr}>${big}</b> <span class="u">${unit}</span></p><p class="lab">${lab}</p><p class="src">${when}</p>${chip ? chipHtml(chip) : ''}<a class="go" href="${href}">${go}</a></li>`;
 const dataBand = (d, { weekN, weekId, latest, span, publishers, builtOn, asOf }) => {
   if (!d) return '';
   const read = (src, at) => `${src} · ${readWord(at, builtOn)} ${utcShort(at)}`;
   const counted = `PrompTugal.news, our own count · counted ${timeShort(builtOn)}`;
   return `<section class="strip data top" aria-labelledby="ds-h"><div class="sh"><h2 id="ds-h" class="bh">What the data says</h2>${asOf ? `<p class="asof"><b>Data as of</b> ${utcShort(asOf)}</p>` : ''}<a href="${DATA_SITE}">All data on data.promptugal.news</a></div><ul>${[
-    d.contracts.n > 0 && card({ sk: 'Council contracts', big: fmtInt(d.contracts.n), attr: ' data-fig="contracts"', unit: `in ${d.contracts.days} days`, lab: `Published by ${d.contracts.places} councils in Lisbon and the Algarve; the counts are ours.`, when: read('Portal BASE (IMPIC), via dados.gov.pt, public domain', d.contracts.readAt), href: `${DATA_SITE}sources/base-gov-pt/`, go: 'The data' }),
-    d.nights.n > 0 && card({ sk: 'Tourist nights', big: millions(d.nights.n), attr: ' data-fig="nights"', unit: `Algarve, ${esc(d.nights.year)}`, lab: nightsChange(d.nights), when: read(`Source: Eurostat (${esc(d.nights.dataset)})`, d.nights.readAt), href: `${DATA_SITE}sources/eurostat-tourism/`, go: 'The data' }),
-    d.lagos.n > 0 && card({ sk: 'What’s on in Lagos', big: fmtInt(d.lagos.n), attr: ' data-fig="lagos"', unit: 'listings', lab: 'Dated events from Lagos council’s own agenda; facts and links only.', when: read('Câmara Municipal de Lagos', d.lagos.readAt), href: `${DATA_SITE}sources/events-pt/`, go: 'The data' }),
+    d.contracts.n > 0 && card({ sk: 'Council contracts', big: fmtInt(d.contracts.n), attr: ' data-fig="contracts"', unit: `in ${d.contracts.days} days`, lab: `Published by ${d.contracts.places} councils in Lisbon and the Algarve; the counts are ours.`, when: read('Portal BASE (IMPIC), via dados.gov.pt, public domain', d.contracts.readAt), href: `${DATA_SITE}sources/base-gov-pt/`, go: 'The data', chip: chipFor('contracts', d) }),
+    d.nights.n > 0 && card({ sk: 'Tourist nights', big: millions(d.nights.n), attr: ' data-fig="nights"', unit: `Algarve, ${esc(d.nights.year)}`, lab: nightsChange(d.nights), when: read(`Source: Eurostat (${esc(d.nights.dataset)})`, d.nights.readAt), href: `${DATA_SITE}sources/eurostat-tourism/`, go: 'The data', chip: chipFor('nights', d) }),
+    d.lagos.n > 0 && card({ sk: 'What’s on in Lagos', big: fmtInt(d.lagos.n), attr: ' data-fig="lagos"', unit: 'listings', lab: 'Dated events from Lagos council’s own agenda; facts and links only.', when: read('Câmara Municipal de Lagos', d.lagos.readAt), href: `${DATA_SITE}sources/events-pt/`, go: 'The data', chip: chipFor('lagos', d) }),
     latest
-      ? card({ sk: 'Latest stories', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: `None yet this week; our latest Portuguese stories, dated ${esc(span)}, each with its sources and how far it has been checked.`, when: counted, href: '#latest', go: 'The stories' })
-      : card({ sk: 'Stories this week', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: 'Portuguese stories with a news date this week, each with its sources and how far it has been checked.', when: counted, href: `weeks/${esc(weekId)}/`, go: 'The stories' }),
-    card({ sk: 'Publishers cited', big: fmtInt(publishers), attr: ' data-own="publishers"', unit: publishers === 1 ? 'publisher' : 'publishers', lab: 'Every publisher our stories cite, with how we may use each one.', when: counted, href: 'sources/', go: 'The sources' }),
+      ? card({ sk: 'Latest stories', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: `None yet this week; our latest Portuguese stories, dated ${esc(span)}, each with its sources and how far it has been checked.`, when: counted, href: '#latest', go: 'The stories', chip: chipFor('stories') })
+      : card({ sk: 'Stories this week', big: fmtInt(weekN), attr: ' data-own="stories"', unit: weekN === 1 ? 'story' : 'stories', lab: 'Portuguese stories with a news date this week, each with its sources and how far it has been checked.', when: counted, href: `weeks/${esc(weekId)}/`, go: 'The stories', chip: chipFor('stories') }),
+    card({ sk: 'Publishers cited', big: fmtInt(publishers), attr: ' data-own="publishers"', unit: publishers === 1 ? 'publisher' : 'publishers', lab: 'Every publisher our stories cite, with how we may use each one.', when: counted, href: 'sources/', go: 'The sources', chip: chipFor('publishers') }),
     `<li class="dbox wx"><p class="sk">Across Portugal</p><p class="big"><b>Weather</b> <span class="u">on its own site</span></p><p class="lab">The weather has a site of its own in the PrompTugal.news family.</p><p class="src">PrompTugal.news Weather</p><a class="go" href="${WEATHER_SITE}">The weather</a></li>`,
   ].filter(Boolean).join('')}</ul></section>`;
 };
@@ -319,7 +335,7 @@ export function explore({ own, data, builtOn }) {
     ]],
     ['Portugal', data ? [
       { href: ds('base-gov-pt'), name: 'Public contracts', what: `every contract of ${fmtInt(data.contracts.places)} Lisbon and Algarve councils, last ${fmtInt(data.contracts.days)} days; Portal BASE (IMPIC), public domain`, n: fmtInt(data.contracts.n), when: read(data.contracts.readAt) },
-      { href: ds('eurostat-tourism'), name: 'Tourist nights', what: 'the Algarve, Lisbon and Portugal by where guests live; Eurostat, CC BY 4.0', n: millions(data.nights.n), when: `Algarve, ${esc(data.nights.year)}` },
+      { href: ds('eurostat-tourism'), name: 'Tourist nights', what: 'the Algarve, Lisbon and Portugal by where guests live; Source: Eurostat, reuse authorised with the source acknowledged', n: millions(data.nights.n), when: `Algarve, ${esc(data.nights.year)}` },
       { href: ds('events-pt'), name: 'What’s on in Lagos', what: 'dated listings from Lagos council’s own agenda; facts and links only', n: fmtInt(data.lagos.n), when: read(data.lagos.readAt) },
     ] : []],
     ['London', [

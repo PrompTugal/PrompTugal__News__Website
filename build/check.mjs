@@ -12,10 +12,14 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
-import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD } from './render.mjs';
+import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml } from './render.mjs';
+import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
 import { ADMIN, adminProblems } from './admin.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// The licence chips allowed on the home (designer fcccfbd, part 2), rebuilt here from the pinned bytes: each data card
+// and each own-count card carries exactly its chip, and these chips are the only links in <p class="lic">.
+const HOME_CHIPS = /<p class="lic"><a class="chip (?:ours|other|facts)" rel="(?:license noopener|noopener)" href="[^"]*">[^<]*<\/a><\/p>/g;
 const mf = join(root, '.build', 'manifest.json');
 if (!existsSync(mf)) { console.error('gate: no .build/manifest.json; run node build/build.mjs first'); process.exit(1); }
 const m = JSON.parse(readFileSync(mf, 'utf8'));
@@ -143,7 +147,8 @@ for (const f of htmlFiles) {
     const ext = [...bar.matchAll(/<a\b[^>]*?\bhref="([^"]*)"/gi)].map(([, h]) => h).filter(isExternal);
     if (JSON.stringify(ext) !== JSON.stringify(SITES_LINKS)) fail.push(`${f}: the sites bar links ${ext.join(', ') || 'nowhere'}, not exactly the four PrompTugal.news sites`);
   }
-  const outside = t.replace(SITES_BAR, '').replace(/<section class="references"[\s\S]*?<\/section>/g, '');
+  // The home's licence chips are checked exactly with the data band below; nothing else in <p class="lic"> is exempt.
+  const outside = t.replace(SITES_BAR, '').replace(/<section class="references"[\s\S]*?<\/section>/g, '').replace(f === 'index.html' ? HOME_CHIPS : /$^/, '');
   for (const [, h] of outside.matchAll(/<a\b[^>]*?\bhref="([^"]*)"/gi)) {
     const href = h.replace(/&amp;/g, '&');
     if (f === 'index.html' && href === SHOWREEL_LINK) continue;
@@ -278,7 +283,7 @@ for (const [f, t] of text) for (const [span] of t.matchAll(/<span class="(?:lice
 // exactly <slug>.html and <slug>/index.html for each slug (articles/index.html for "index"), nothing else. Each is
 // noindex, has the notice title, links only to the home inside <main>, and has no outbound link but the sites bar.
 // No other page links into articles/, and neither the sitemap nor the feed names it.
-const dataWant = {}, dataReads = {};
+const dataWant = {}, dataReads = {}, dataLinks = {};
 const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</title>';
 {
   const L = JSON.parse(readFileSync(join(root, 'build', 'legacy', 'websummit-articles.json'), 'utf8'));
@@ -404,6 +409,8 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     }
     if (J.data_events) want.lagos = J.data_events.counts.by_source['www.cm-lagos.pt'].toLocaleString('en-GB');
     for (const [k, f] of [['contracts', 'data_contracts'], ['nights', 'data_tourism'], ['lagos', 'data_events']]) if (J[f] && k in want) dataReads[k] = J[f].read_at;
+    dataLinks.terms = (J.data_contracts && J.data_contracts.provenance || {}).terms_page;
+    dataLinks.page = (J.data_events && J.data_events.provenance || {}).page;
     const shown = [...home.matchAll(/<b data-fig="([a-z]+)">([^<]*)<\/b>/g)];
     for (const [, k, v] of shown) if (!(k in want)) fail.push(`index.html: a data figure ${k} with no cleared, pinned source`); else if (v !== want[k]) fail.push(`index.html: data figure ${k} shows ${v}, the pinned bytes give ${want[k]}`);
   } else if (/data-fig=/.test(home)) fail.push('index.html: data figures with no News__Data pin');
@@ -416,6 +423,24 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   const band = (/<section class="strip data top"[\s\S]*?<\/section>/.exec(home) || [''])[0];
   if (keys.length) {
     if ((home.match(/<section class="strip data/g) || []).length !== 1) fail.push('index.html: the data band is not there exactly once');
+    // Licence chips: the expected chip per card, its links rebuilt from the pinned bytes in the shapes data.mjs allows.
+    const pinTerms = dataLinks.terms, pinPage = dataLinks.page;
+    if (!BASE_TERMS.test(pinTerms || '')) fail.push(`data_contracts: terms_page ${pinTerms} is not a dados.gov.pt dataset page`);
+    if (!LAGOS_PAGE.test(pinPage || '')) fail.push(`data_events: provenance page ${pinPage} is not the Lagos agenda`);
+    const d = { contracts: { terms: pinTerms }, lagos: { page: pinPage } };
+    const cards = [...band.matchAll(/<li class="dbox[^"]*">[\s\S]*?<\/li>/g)].map(([c]) => c);
+    for (const c of cards) {
+      const k = (/<b data-(?:fig|own)="([a-z]+)">/.exec(c) || [])[1];
+      const chips = c.match(/<p class="lic">[\s\S]*?<\/p>/g) || [];
+      if (!k) { if (chips.length) fail.push('index.html: a licence chip on a card with no value'); continue; }
+      const want = chipFor(k, d);
+      if (!want) { fail.push(`index.html: no licence chip is defined for the ${k} card`); continue; }
+      if (chips.length !== 1 || chips[0] !== chipHtml(want)) fail.push(`index.html: the ${k} card's licence chip is not exactly ${want.text} linking ${want.href}`);
+      if (want.cls === 'ours' && !/^<li class="dbox ours">/.test(c)) fail.push(`index.html: the ${k} card is ours but not marked so`);
+    }
+    if ((home.match(/<p class="lic">/g) || []).length !== cards.filter((c) => /<b data-(?:fig|own)=/.test(c)).length) fail.push('index.html: a licence chip outside the data cards');
+    // Eurostat's data are never labelled CC BY 4.0 (cl-6.rights, Agent__Rights eb74836), on its card or in Explore.
+    for (const c of [...cards, ...(home.match(/<li><a href="https:\/\/data\.promptugal\.news\/sources\/eurostat-tourism\/">[\s\S]*?<\/li>/g) || [])]) if (/Eurostat|data-fig="nights"/.test(c) && /CC BY/.test(c)) fail.push('index.html: Eurostat data labelled CC BY');
     // Six cards, less any data card whose pinned figure is 0 (Security 502b426: left out, never a build failure).
     const zero = Object.values(dataWant).filter((v) => !/[1-9]/.test(v)).length;
     if ((band.match(/<li class="dbox/g) || []).length !== 6 - zero) fail.push(`index.html: the data band does not have ${6 - zero} cards`);

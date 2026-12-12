@@ -101,6 +101,18 @@ try {
   ok(/<div class="dl"><time datetime="2026-12-11">Friday 11 December 2026<\/time>/.test(e.home), 'stale data: the masthead shows the data\'s date');
   ok(/the data is over 36 hours old .* but the band says data as of undefined/.test(gateOn(e.home.replace(/<p class="asof">[\s\S]*?<\/p>/, ''))), 'the gate refuses stale data without the label');
   ok(/the masthead shows 2027-06-14, not the data's date/.test(gateOn(e.home.replace('<time datetime="2026-12-11">Friday 11 December 2026</time>', '<time datetime="2027-06-14">Monday 14 June 2027</time>'))), 'the gate refuses a build-date masthead over stale data');
+  // Licence chips (designer fcccfbd, part 2): one per valued card, links from the pinned bytes, and the gate refuses
+  // any other link, a missing chip or a stray one.
+  ok(e.home.includes('<p class="lic"><a class="chip other" rel="license noopener" href="https://dados.gov.pt/pt/datasets/66d72d488ca4b7cb2de28712/">Public domain · IMPIC, via dados.gov.pt</a></p>'), 'chips: Portal BASE links its dados.gov.pt dataset page');
+  ok(e.home.includes('<p class="lic"><a class="chip other" rel="license noopener" href="https://ec.europa.eu/eurostat/en/help/copyright-notice">Eurostat · reuse authorised, source acknowledged</a></p>'), 'chips: Eurostat reuse authorised, linking its copyright notice (rights eb74836)');
+  ok(!/Eurostat, CC BY|CC BY 4.0 · Eurostat/.test(e.home), 'Eurostat data are never labelled CC BY');
+  ok(/Eurostat data labelled CC BY/.test(gateOn(e.home.replace('Source: Eurostat, reuse authorised with the source acknowledged', 'Eurostat, CC BY 4.0'))), 'the gate refuses CC BY on the Eurostat Explore row');
+  ok(e.home.includes('<p class="lic"><a class="chip facts" rel="noopener" href="https://www.cm-lagos.pt/municipio/eventos">Facts only, in our words · the source</a></p>'), 'chips: Lagos facts only, linked to the agenda');
+  ok((e.home.match(/<a class="chip ours" rel="license noopener" href="https:\/\/creativecommons.org\/licenses\/by\/4.0\/">CC BY 4.0 · ours<\/a>/g) || []).length === 2, 'chips: our two own counts are CC BY 4.0 · ours');
+  ok((e.home.match(/<p class="lic">/g) || []).length === 5 && !/<li class="dbox wx">[^]*?<p class="lic">[^]*?<\/li>/.test(e.home.match(/<li class="dbox wx">[\s\S]*?<\/li>/)[0]), 'chips: five, none on the weather card');
+  ok(/the lagos card's licence chip is not exactly/.test(gateOn(e.home.replace('href="https://www.cm-lagos.pt/municipio/eventos"', 'href="https://example.com/"'))), 'the gate refuses a chip linking elsewhere');
+  ok(/the nights card's licence chip is not exactly/.test(gateOn(e.home.replace('<p class="lic"><a class="chip other" rel="license noopener" href="https://ec.europa.eu/eurostat/en/help/copyright-notice">Eurostat · reuse authorised, source acknowledged</a></p>', ''))), 'the gate refuses a missing chip');
+  ok(/a licence chip on a card with no value/.test(gateOn(e.home.replace('<p class="sk">Across Portugal</p>', '<p class="sk">Across Portugal</p><p class="lic"><a class="chip ours" rel="license noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 · ours</a></p>'))), 'the gate refuses a chip on the weather card');
   const c = run('2026-12-12');
   ok(/^gate: OK/.test(c.gate), `12 Dec build passes the gate: ${c.gate.slice(0, 400)}`);
   ok(c.m.data_stale === false && !/<p class="asof">/.test(c.home) && !/warning:/.test(c.warn), 'current data: no label, no warning');
