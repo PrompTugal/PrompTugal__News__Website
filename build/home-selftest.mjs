@@ -76,7 +76,9 @@ try {
   ok(e.m.home_lead && e.m.ready.includes(e.m.home_lead), 'empty week: the lead is a ready story');
   // The front: the lead and the next three, all from the latest set (the newest Portuguese stories), never a held one.
   const storyIdsIn = (h) => [...h.matchAll(/href="stories\/([a-z0-9-]+)\/"/g)].map((x) => x[1]);
-  const stIds = storyIdsIn((/<section id="stories" class="v3stories"[\s\S]*?<\/section>/.exec(e.home) || [''])[0]);
+  // The "From the editor" slot sits inside the Stories section (Editor cc4f0b0); it is checked on its own below.
+  const stIds = storyIdsIn((/<section id="stories" class="v3stories"[\s\S]*?<\/section>/.exec(e.home.replace(/<section class="fromed"[\s\S]*?<\/section>/, '')) || [''])[0]);
+  ok((e.home.match(/<section class="fromed"/g) || []).length === 1 && /<section class="fromed"[\s\S]*?href="stories\/s37\/"[\s\S]*?<p class="meta ver">Signed off by Dinis Cruz<\/p><\/article><\/section>/.test(e.home), 'From the editor: s37, once, signed off by Dinis Cruz (Editor d7d5328)');
   ok(stIds.length === 4 && new Set(stIds).size === 4 && stIds.every((id) => e.m.ready.includes(id)), `empty week: a lead and three more, all ready (${stIds.join(', ')})`);
   ok(stIds.includes(e.m.home_lead), 'empty week: the lead is in the Stories section');
   ok(!/<section class="how"/.test(e.home) && (e.home.match(/<script\b/g) || []).length === 1 && e.home.includes('<script src="assets/obs/obs.js" defer></script>'), 'Home v3: no full "How we made this" block, and no script but the passed beacon');
@@ -98,7 +100,7 @@ try {
   ok(/the feeds block names IPMA, which is held/.test(gateOn(e.home.replace('<ul class="feeds" aria-label="Feeds">', '<ul class="feeds" aria-label="Feeds"><li>IPMA warnings</li>'))), 'the gate refuses a held source in the feeds block');
   ok(/the feeds block lists .*not exactly the four ruled feeds/.test(gateOn(e.home.replace('<b><a href="feed.json">Our stories</a></b>', '<b>Our stories</b>'))), 'the gate refuses a changed feeds list');
   ok(/outbound link outside References: https:\/\/example\.org\//.test(gateOn(e.home.replace('<a class="btn" href="https://newsroom.sgit.ai/articles/where-journalists-start.html">', '<a class="btn" href="https://example.org/">'))), 'the gate refuses another outbound link on the home');
-  ok(/a "From the editor" slot without a story that qualifies/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses an unsigned "From the editor" slot');
+  ok(/a "From the editor" slot without a story that qualifies|the "From the editor" slot is not there exactly once/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses a "From the editor" slot the record does not give');
   // Never-charged pages (cl-6.rights 90240c9, 0e1a00a): the flag needs its line once, and refuses any meter, price, advert or sponsor.
   const nev = '<article class="story" data-charge="never"><p class="charge">This page is free and always will be.</p></article>';
   ok(!/never-charged|free for ever/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<h2 class="sec" id="wd-h">`))), 'a never-charged block with its line passes, the pinned beacon allowed there (cl-6.security, 03:07Z)');
@@ -159,7 +161,7 @@ try {
   const pubGate = gateOn(e.home);
   writeFileSync(mfp, mOrig);
   ok(/story s36 has publish false but is ready/.test(pubGate) && new RegExp(`ready count ${mBad.ready.length} is not the ${mBad.ready.length - 1} stories with publish true`).test(pubGate), 'the gate refuses a publish:false story marked ready');
-  ok(e.m.held.some((h) => h.id === 's36') && e.m.held.some((h) => h.id === 's37') && !e.m.ready.includes('s36') && !e.m.ready.includes('s37'), 's36 and s37 (publish false) are held');
+  ok(e.m.held.some((h) => h.id === 's36') && !e.m.ready.includes('s36') && e.m.ready.includes('s37') && !e.m.held.some((h) => h.id === 's37'), 's36 (publish false) is held; s37 (released at Editor d7d5328) is ready');
   // The feed carries its licence line (cl-6.website, 12 Dec), and the gate refuses a feed without it.
   const fp = join(root, outRel, 'feed.json'), fOrig = readFileSync(fp, 'utf8'), fj = JSON.parse(fOrig);
   ok(/^PrompTugal\.news stories\. Our text is CC BY 4\.0 \(https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/\); quotes, figures and images keep their sources' licences, linked in each story\.$/.test(fj.description) && fj.authors[0].url === 'https://promptugal.news/about/reader/' && fj._promptugal.licence === 'CC-BY-4.0', 'feed: licence line, authors and extension');
