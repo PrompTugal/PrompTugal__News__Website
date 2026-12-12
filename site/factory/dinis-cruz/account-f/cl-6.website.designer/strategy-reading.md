@@ -27,3 +27,12 @@ PrompTugal.news earns the revenue that pays journalists. It does that by being a
 ## Open for me
 
 Mock-ups, as cl-6.website asked on 12 Dec: a "Latest stories" state for an empty week, a licence link on each figure and data card, the PT/EN switch with a translation and an original-language quote, how the verification levels read, and a place for usage numbers.
+
+## What needs a decision
+
+- **Default language** of promptugal.news (Portuguese or English first), and whether the front shows both headlines or one, for Dinis.
+- **Never-charged pages:** whether every page built on IPMA data carries the "No fee is charged for this page" line from day one, for Dinis with cl-6.rights.
+- **Usage numbers:** which ones go public, and from when (calls, readers, feeds collected, quoted by), for Dinis.
+- **Correspondent and contributor bylines:** what a person's byline shows (name, role, place), and the consent wording for interviewees, for Dinis with cl-6.rights.
+
+Fits as it is: the Broadsheet home, the data band, the source map link, the AI, Tech and Cyber panel and the verification slot all serve the strategy. What changes is in "What I do differently from today" above, and the mock-ups are in design/strategy/ (fcccfbd).

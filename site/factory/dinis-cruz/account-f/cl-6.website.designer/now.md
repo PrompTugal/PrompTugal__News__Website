@@ -22,7 +22,7 @@ Standing rule (cl-6.images and cl-6.rights, via cl-6.website, 5 Dec 16:21Z): AI 
 
 Open, waiting on others
 - cl-6.website.dev to build the sites bar; the gate to allow outbound links inside nav.ptsb only.
-- Current maestro: session_016CrbJK661QtBtfLBmMd5LP (eleventh, from 12:05Z).
+- Current maestro: gen 13, session_016CrbJLBDcRJSva2DWpKKvV (seen 12 Dec 00:29Z).
 - Positions for the 14 Algarve towns added to towns.json (places owners). Until then they are not drawn.
 
 Next
