@@ -657,6 +657,9 @@ if (text.has('feed.json')) {
   const want = feedMeta(m.base);
   for (const k of Object.keys(want)) if (!feed || JSON.stringify(feed[k]) !== JSON.stringify(want[k])) fail.push(`feed.json: ${k} is not ${JSON.stringify(want[k])}`);
   if (!text.has('about/reader/index.html')) fail.push('feed.json: its authors link, about/reader/, has no page');
+  // Newest first (cl-6.website, 12 Dec): date_published never rises down the list.
+  const pubs = ((feed && feed.items) || []).map((it) => it.date_published);
+  for (let i = 1; i < pubs.length; i++) if (String(pubs[i]) > String(pubs[i - 1])) { fail.push(`feed.json: items are not newest first (${pubs[i - 1]} then ${pubs[i]})`); break; }
   for (const it of (feed && feed.items) || []) {
     for (const k of ['id', 'url', 'title', 'content_text', 'date_published']) if (typeof it[k] !== 'string' || !it[k] || /^(null|undefined|NaN)$/.test(it[k])) fail.push(`feed.json: item ${it.id} has an empty ${k}`);
     for (const tag of it.tags || []) if (typeof tag !== 'string' || !tag.trim() || /^(null|undefined|NaN)$/.test(tag)) fail.push(`feed.json: item ${it.id} has an empty tag (${JSON.stringify(tag)})`);

@@ -165,6 +165,11 @@ try {
   ok(/^PrompTugal\.news stories\. Our text is CC BY 4\.0 \(https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/\); quotes, figures and images keep their sources' licences, linked in each story\.$/.test(fj.description) && fj.authors[0].url === 'https://promptugal.news/about/reader/' && fj._promptugal.licence === 'CC-BY-4.0', 'feed: licence line, authors and extension');
   delete fj.description;
   ok(/feed\.json: description is not/.test(gateOnPage(fp, JSON.stringify(fj), fOrig)), 'the gate refuses a feed without its licence line');
+  // Newest first (cl-6.website, 12 Dec): the build's feed is in non-increasing date order, and the gate refuses one that is not.
+  const fd = JSON.parse(fOrig).items.map((it) => it.date_published);
+  ok(fd.length > 1 && fd.every((d, i) => i === 0 || d <= fd[i - 1]), 'feed: items newest first');
+  const rev = JSON.parse(fOrig); rev.items.reverse();
+  ok(/feed\.json: items are not newest first/.test(gateOnPage(fp, JSON.stringify(rev), fOrig)), 'the gate refuses a feed that is not newest first');
   const c = run('2026-12-12');
   ok(/^gate: OK/.test(c.gate), `12 Dec build passes the gate: ${c.gate.slice(0, 400)}`);
   ok(c.m.data_stale === false && !/<p class="asof">/.test(c.home) && !/warning:/.test(c.warn), 'current data: no label, no warning');

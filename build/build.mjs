@@ -312,9 +312,13 @@ for (const sl of legacy.slugs) {
 }
 write('404.html', R.page({ title: 'Page not found | PrompTugal.news', depth: 0, body: R.notFound(base), css, base }));
 
+// The feed, newest first (cl-6.website, 12 Dec, from cl-6.homepage): by date_published, then the news date, then the
+// story id, highest first; the gate checks the order.
+const feedPub = (s) => `${s.published_by_us || s.date}T00:00:00Z`;
+const byFeed = (a, b) => (feedPub(a) < feedPub(b) ? 1 : feedPub(a) > feedPub(b) ? -1 : newsKey(a) < newsKey(b) ? 1 : newsKey(a) > newsKey(b) ? -1 : b.id.localeCompare(a.id, 'en', { numeric: true }));
 write('feed.json', JSON.stringify({
   version: 'https://jsonfeed.org/version/1.1', title: 'PrompTugal.news', home_page_url: base, feed_url: base + 'feed.json', language: 'en-GB', ...R.feedMeta(base),
-  items: ready.map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: `${s.published_by_us || s.date}T00:00:00Z`, tags: [...(s.regions || [s.region]), ...(s.towns || [s.town]).filter((t) => towns[t] && towns[t].name).map((t) => R.townName(t))] })),
+  items: [...ready].sort(byFeed).map((s) => ({ id: base + `stories/${s.id}/`, url: base + `stories/${s.id}/`, title: s.headline, summary: s.standfirst || undefined, content_text: s.body, date_published: feedPub(s), tags: [...(s.regions || [s.region]), ...(s.towns || [s.town]).filter((t) => towns[t] && towns[t].name).map((t) => R.townName(t))] })),
 }, null, 1) + '\n');
 // The public key list (build/keys.mjs), only with the switch on: each pinned home's key files, read at the pinned
 // commit, checked against the home's history, then served as keys/index.json and keys/index.html. Off, nothing.
