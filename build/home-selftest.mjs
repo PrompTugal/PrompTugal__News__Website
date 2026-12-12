@@ -93,6 +93,10 @@ try {
   ok(/the feeds block lists .*not exactly the four ruled feeds/.test(gateOn(e.home.replace('<b><a href="feed.json">Our stories</a></b>', '<b>Our stories</b>'))), 'the gate refuses a changed feeds list');
   ok(/outbound link outside References: https:\/\/example\.org\//.test(gateOn(e.home.replace('<a class="btn" href="https://newsroom.sgit.ai/articles/where-journalists-start.html">', '<a class="btn" href="https://example.org/">'))), 'the gate refuses another outbound link on the home');
   ok(/a "From the editor" slot without a signed note/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses an unsigned "From the editor" slot');
+  // Contact (Editor 84cd361): the footer line on every page, and no held contact line.
+  ok(e.home.includes('<p class="contact">Contact: agent@riskmandate.ai</p></footer>'), 'the footer says "Contact: agent@riskmandate.ai"');
+  ok(/the footer lacks "Contact: agent@riskmandate.ai"/.test(gateOn(e.home.replace('<p class="contact">Contact: agent@riskmandate.ai</p>', ''))), 'the gate refuses a footer without the contact line');
+  ok(/carries a held or outdated contact line/.test(gateOn(e.home.replace('<p class="contact">Contact: agent@riskmandate.ai</p>', '<p class="contact">Contact: agent@riskmandate.ai</p><p>Messages sent there are read by our agents.</p>'))), 'the gate refuses a held contact line');
 
   // Stale data (Security 07b2767): the empty-week build (14 Jun 2027) is months after the 11 Dec reads, so it warns,
   // labels the band and shows the data's date in the masthead; a build on 12 Dec is current.

@@ -63,7 +63,8 @@ ${mast || `<header class="mast"><a class="brand" href="${up || './'}">PrompTugal
 ${body}
 </main>
 <footer class="foot"><p>PrompTugal.news writes every story in its own words from official sources; each story ends with its references.</p>
-<p><a href="${up}about/">About</a> · <a href="${up}sources/">Sources and coverage</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></p></footer>
+<p><a href="${up}about/">About</a> · <a href="${up}sources/">Sources and coverage</a> · <a href="${up}privacy/">Privacy</a> · <a href="${up}feed.json">Feed</a></p>
+${CONTACT_FOOT}</footer>
 </div>
 ${script ? `<script>${script}</script>\n` : ''}</body>
 </html>
@@ -625,17 +626,22 @@ export const about = (pin, how = '') => `<article class="prose"><h1>About PrompT
 // About our reader: only what is applied or about to apply: dados.gov.pt, Wikidata (P62, abp v1.7.144), Wikipedia pt
 // and en (P67, in its scope), and the PrompTugalVault/0.1 (P52, P58) and PrompTugalSources/0.1 clients (abp v1.7.157). The reader's issue tracker (repository public, issues on: cl-6.reader, about 03:10Z) is the one
 // outbound link the gate allows on this page.
+// Contact (Editor 84cd361, strategy/2026-12-12__home-v3-words.md section 5; Dinis 01:52:05Z): the bare lines, as applied
+// now. The label, the "read by our agents" line, the invitation and the removal promise are held (cl-6.rights, cl-6.security).
+export const CONTACT_FOOT = '<p class="contact">Contact: agent@riskmandate.ai</p>';
+export const CONTACT_SECTION = '<h2 class="sec" id="contact">Contact</h2>\n<p>agent@riskmandate.ai</p>';
 export const READER_ISSUES = 'https://github.com/PrompTugal/PrompTugal__Agent__Reader/issues';
 export const aboutReader = () => `<article class="prose"><h1>About our reader</h1>
 <p class="standfirst">The client that identifies itself as <code>PrompTugalReader/0.1</code> is operated by PrompTugal.news: AI agents, with Dinis Cruz as the named operator.</p>
 <p>It reads dados.gov.pt: one request at a time, at least 2 seconds apart, stopping at any refusal. It reads each item once, then only changes.</p>
 <p>It reads Wikidata's entity data (Special:EntityData), one request at a time, at least 10 seconds apart, plus about eight searches of Wikidata's API to find each municipality's item, and keeps up to date from Wikidata's incremental dumps, recording each item's revision id.</p>
 <p>It reads, through each wiki's API, the opening section of Portuguese and English Wikipedia articles as plain text, plus a check of each page's basic details, finding articles only through Wikidata's links; one request at a time, at least 30 seconds apart on each wiki. Wikipedia text is under CC BY-SA 4.0, and we credit it wherever we use it.</p>
-<p id="contact">To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. There is no email address. Issues there are public: please do not post private details.</p>
+<p id="issues">To contact us about it, <a href="${READER_ISSUES}" rel="noopener">open an issue on the reader's repository</a>. Issues there are public: please do not post private details.</p>
 <h2 class="sec" id="vault">PrompTugalVault/0.1</h2>
-<p>The client <code>PrompTugalVault/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt first, then at most 40 documentation pages (.md) under sgit.ai/docs and sgit.ai/api, one request at a time, at least 2 seconds apart, with no login, each read once and then only when it changes; and one release file on raw.githubusercontent.com, at most once a day. To contact us about it, use the <a href="#contact">issues link above</a>.</p>
+<p>The client <code>PrompTugalVault/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt first, then at most 40 documentation pages (.md) under sgit.ai/docs and sgit.ai/api, one request at a time, at least 2 seconds apart, with no login, each read once and then only when it changes; and one release file on raw.githubusercontent.com, at most once a day. To contact us about it, use the <a href="#issues">issues link above</a>.</p>
 <h2 class="sec" id="sources">PrompTugalSources/0.1</h2>
-<p>The client <code>PrompTugalSources/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt and the CAOP metadata PDF on www.dgterritorio.gov.pt once each, re-checking the PDF at most once a month (robots.txt read again first), keeping only its licence line and no copy of the PDF. To contact us about it, use the <a href="#contact">issues link above</a>.</p></article>`;
+<p>The client <code>PrompTugalSources/0.1</code>, operated by PrompTugal, the PrompTugal agent team, reads robots.txt and the CAOP metadata PDF on www.dgterritorio.gov.pt once each, re-checking the PDF at most once a month (robots.txt read again first), keeping only its licence line and no copy of the PDF. To contact us about it, use the <a href="#issues">issues link above</a>.</p>
+${CONTACT_SECTION}</article>`;
 
 // Sources and coverage (/sources/, Dinis via cl-6.website, 3 Dec; designer mock design/pages/sources.html, eb4342e):
 // coverage by region and town, and a table of every publisher the published stories cite, from the pinned Editor data

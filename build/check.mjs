@@ -572,6 +572,11 @@ for (const f of htmlFiles) {
   const visible = text.get(f).replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
   if (/\b(null|undefined|NaN)\b|\[object Object\]/.test(visible)) fail.push(`${f}: shows an empty value (null, undefined, NaN or an object)`);
 }
+// Contact (Editor 84cd361, home-v3-words section 5): every page footer carries "Contact: agent@riskmandate.ai", and
+// /about/reader/#contact the bare section. The held lines (label, "read by our agents", invitation, removal promise) stay off.
+for (const [f, t] of text) if (f.endsWith('.html') && /<footer class="foot">/.test(t) && !t.includes(`<p class="contact">Contact: ${CONTACT_EMAIL}</p></footer>`)) fail.push(`${f}: the footer lacks "Contact: ${CONTACT_EMAIL}"`);
+if (!(text.get('about/reader/index.html') || '').includes(`<h2 class="sec" id="contact">Contact</h2>\n<p>${CONTACT_EMAIL}</p>`)) fail.push('about/reader/index.html: no Contact section with the one address');
+for (const [f, t] of text) if (f.endsWith('.html') && /answered by our agents|Messages sent there are read|remove your name|There is no email address/i.test(t)) fail.push(`${f}: carries a held or outdated contact line`);
 // Every e-mail contact on our pages is agent@riskmandate.ai (Dinis, 01:52:05Z 12 Dec), and no other address appears:
 // a mailto must be exactly that one, and any address shown must be it, or one of our own agent ids (@PrompTugal.dinis).
 for (const [f, t] of text) if (f.endsWith('.html')) {
