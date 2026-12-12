@@ -295,6 +295,43 @@ const dataBand = (d, { weekN, weekId, latest, span, publishers, builtOn }) => {
   ].join('')}</ul></section>`;
 };
 
+// Explore (cl-6.website, 12 Dec 00:22Z, at Dinis's word): every collection we hold and the Data pages cleared for
+// display, as listed by the Editor (30b5f6a, section 6, on cl-6.rights d5d6135). Not here until ruled: IPMA, MeteoAlarm,
+// ENISA, NVD, CISA, TfL, Open-Meteo, Tavira and Teatro das Figuras listings, the Storm Charles archive, flights,
+// cameras, social signals, predictions and the source map. The gate allows Data links to EXPLORE_DATA only.
+export const EXPLORE = true;
+export const EXPLORE_DATA = ['base-gov-pt', 'eurostat-tourism', 'events-pt', 'ea-flood', 'ea-thames-tide', 'contracts-finder', 'carbon-intensity-london', 'youtube-replays'];
+export const EXPLORE_HELD = /IPMA|MeteoAlarm|ENISA|EUVD|\bNVD\b|NIST|CISA|\bTfL\b|Transport for London|Open-Meteo|Tavira|Teatro|Storm Charles|Faro airport|ADS-B|JamCams|cameras|social signals|predictions|source map/i;
+export function explore({ own, data, builtOn }) {
+  const row = ({ href, name, what, n = '', when = '' }) => `<li><a href="${href}"><b>${esc(name)}</b></a><span class="xd">${what}</span><span class="xn">${n}</span><small>${when}</small></li>`;
+  const ds = (id) => `${DATA_SITE}sources/${id}/`;
+  const read = (at) => `${readWord(at, builtOn)} ${utcShort(at)}`;
+  const groups = [
+    ['PrompTugal.news', [
+      { href: 'weeks/', name: 'Stories', what: 'every published story, with its sources and how far it has been checked', n: fmtInt(own.stories), when: `newest ${dayMonth(own.newest)}` },
+      { href: 'weeks/', name: 'Weeks', what: 'each week’s Portuguese stories, by news date', n: fmtInt(own.weeks), when: `newest ${esc(own.newestWeek.replace(/^\d{4}-W0?/, 'week '))}` },
+      { href: 'regions/', name: 'Regions and towns', what: 'every region page and every town page', n: `${fmtInt(own.regions)} regions`, when: `${fmtInt(own.towns)} towns` },
+      ...(own.intl ? [{ href: `topics/${TOPIC.slug}/`, name: TOPIC.name, what: 'stories from outside Portugal, read for what they mean here', n: fmtInt(own.intl), when: `newest ${dayMonth(own.intlNewest)}` }] : []),
+      { href: 'sources/', name: 'Sources and coverage', what: 'every publisher our stories cite, with how we may use each one', n: fmtInt(own.publishers), when: 'publishers' },
+    ]],
+    ['Portugal', data ? [
+      { href: ds('base-gov-pt'), name: 'Public contracts', what: `every contract of ${fmtInt(data.contracts.places)} Lisbon and Algarve councils, last ${fmtInt(data.contracts.days)} days; Portal BASE (IMPIC), public domain`, n: fmtInt(data.contracts.n), when: read(data.contracts.readAt) },
+      { href: ds('eurostat-tourism'), name: 'Tourist nights', what: 'the Algarve, Lisbon and Portugal by where guests live; Eurostat, CC BY 4.0', n: millions(data.nights.n), when: `Algarve, ${esc(data.nights.year)}` },
+      { href: ds('events-pt'), name: 'What’s on in Lagos', what: 'dated listings from Lagos council’s own agenda; facts and links only', n: fmtInt(data.lagos.n), when: read(data.lagos.readAt) },
+    ] : []],
+    ['London', [
+      { href: ds('ea-flood'), name: 'Flood warnings', what: 'London flood warnings and Thames levels; Environment Agency, Open Government Licence', when: 'on Data' },
+      { href: ds('ea-thames-tide'), name: 'The tidal Thames', what: 'tide gauges through London; Environment Agency, Open Government Licence', when: 'on Data' },
+      { href: ds('contracts-finder'), name: 'Public contracts', what: 'London notices from Contracts Finder; Open Government Licence v3.0', when: 'on Data' },
+      { href: ds('carbon-intensity-london'), name: 'Electricity carbon intensity', what: 'London’s grid, from NESO; CC BY 4.0', when: 'on Data' },
+    ]],
+    ['Archives', [
+      { href: ds('youtube-replays'), name: 'Web Summit 2026 replays', what: 'the talks, by link to YouTube', when: 'on Data' },
+    ]],
+  ].filter(([, rows]) => rows.length);
+  return `<section class="explore" aria-labelledby="ex-h"><h2 id="ex-h" class="sec">Explore everything we hold</h2><p class="xi">Every collection on this site, and the datasets on Data that are cleared for display, each with its source and licence. Counts are ours; Data times are UTC.</p><div class="xgrid">${groups.map(([h, rows]) => `<section class="xg"><h3>${esc(h)}</h3><ul>${rows.map(row).join('')}</ul></section>`).join('')}</div></section>`;
+}
+
 // The strap and "How we made this" (Editor c2bcdd0, section 7, unchanged at c0efb78; passed by cl-6.rights and
 // cl-6.security), exactly as written. The block goes only with the /sources/ line naming the robots exceptions.
 export const STRAP = 'Sourced by AI agents · written by AI agents and people · Dinis Cruz, editor · every story shows how far it has been checked';
@@ -310,7 +347,7 @@ export function homeMast({ builtOn, sections }) {
 </header>`;
 }
 
-export function home({ builtOn, data, publishers = 0, how = false, thisWeek, latest = false, front = thisWeek.stories, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
+export function home({ builtOn, data, publishers = 0, how = false, explored = null, thisWeek, latest = false, front = thisWeek.stories, lead, second, also, recent, numbers, fronts, earlierWeeks, panel, map, caption, poster }) {
   const span = `Week ${Number(thisWeek.id.slice(-2))} · ${weekSpan(thisWeek.id)}`;
   const newest = recent.length ? newsKey(recent[0]) : '';
   const leadFrom = lead ? firstPublisher(lead) : '';
@@ -329,6 +366,7 @@ ${second.length ? `<div class="f-two">${second.map(({ s, th }) => { const t = th
 <div class="f-three">${also.length ? `<section aria-labelledby="t3-h"><h2 id="t3-h" class="bh">${latest ? 'Also recent' : 'Also this week'}</h2><ul class="dense">${also.map((s) => `<li>${storyLi(s)}${s.standfirst ? `<p class="one">${esc(s.standfirst)}</p>` : ''}</li>`).join('')}</ul></section>` : '<div></div>'}<section class="box nums" aria-labelledby="nm-h"><h2 id="nm-h" class="bh">${latest ? 'The latest in numbers' : 'This week in numbers'}</h2><ul>${numbers.map(([n, text]) => `<li><b>${n}</b><span>${text}</span></li>`).join('')}${front.filter((s) => s.key_figure && s !== lead).slice(0, 3).map((s) => `<li><b>${fmtFig(s.key_figure.value)}</b><span><a href="${storyLink(s, '')}">${s.key_figure.unit ? `${esc(s.key_figure.unit)} ` : ''}${esc(s.key_figure.label)}</a></span></li>`).join('')}</ul></section></div>
 ${atcPanel(thisWeek.atc, '', thisWeek.id)}
 <section class="fronts" aria-labelledby="fr-h"><h2 id="fr-h" class="sec">The country, region by region</h2><div class="frg">${fronts.map((f) => `<section class="fr" style="--c:${f.colour}" data-front="${esc(f.key)}" data-n="${f.n}"><h3>${f.page ? `<a href="regions/${f.slug}/">${esc(f.name)}</a>` : esc(f.name)} <span class="n">${nStories(f.n)}</span></h3><ol>${f.top.length ? f.top.map((s) => `<li><a href="${storyLink(s, '')}">${esc(s.headline)}</a> ${timeDM(newsKey(s))}</li>`).join('') : `<li class="none">No stories from ${esc(f.name)} yet.</li>`}</ol></section>`).join('')}</div></section>
+${explored ? explore({ own: explored, data, builtOn }) : ''}
 ${how ? howBlock() : ''}
 ${earlierWeeks.length ? `<section class="earlier" aria-labelledby="ew-h"><h2 id="ew-h" class="sec">Earlier weeks</h2>${earlierWeeks.map((w) => `<h3 class="wkh"><a href="weeks/${w.id}/">Week ${Number(w.id.slice(-2))}</a> <span class="n">${weekSpan(w.id)} · ${nStories(w.stories.length)}</span></h3><ul class="dense">${w.stories.map((s) => `<li>${storyLi(s)}</li>`).join('')}</ul>${atcPanel(w.atc, '', w.id)}`).join('')}
 <p class="meta"><a href="weeks/">Every week</a></p></section>` : ''}

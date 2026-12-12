@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
-import { esc, homeProblems } from './render.mjs';
+import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD } from './render.mjs';
 import { ADMIN, adminProblems } from './admin.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -404,7 +404,9 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     const shown = [...home.matchAll(/<b data-fig="([a-z]+)">([^<]*)<\/b>/g)];
     for (const [, k, v] of shown) if (!(k in want)) fail.push(`index.html: a data figure ${k} with no cleared, pinned source`); else if (v !== want[k]) fail.push(`index.html: data figure ${k} shows ${v}, the pinned bytes give ${want[k]}`);
   } else if (/data-fig=/.test(home)) fail.push('index.html: data figures with no News__Data pin');
-  const CLEARED = new Set(['base-gov-pt', 'eurostat-tourism', 'events-pt', 'map']);
+  // The Data pages cleared for display: the three pinned sources and the source map, plus Explore's London and archive
+  // pages from the Editor's cleared list (30b5f6a, section 6; cl-6.website 12 Dec 00:22Z).
+  const CLEARED = new Set([...EXPLORE_DATA, 'map']);
   for (const [f, t] of text) for (const [, id] of t.matchAll(/href="https:\/\/data\.promptugal\.news\/sources\/([^/"]+)\//g)) if (!CLEARED.has(id)) fail.push(`${f}: links data.promptugal.news's page for ${id}, a source not cleared for display`);
   // The six-card band (5 Dec, at Dinis's word): six cards once, the weather card a bare link with no values and no
   // source named, and our own counts equal to what the pages they link to show.
@@ -433,6 +435,20 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   if (m.home_front === 'latest' && !/<h2 class="sec wk" id="latest">Latest stories · /.test(home)) fail.push('index.html: the front shows the latest stories without saying so');
   if (m.home_front === 'this_week' && /Latest stories · /.test(home)) fail.push('index.html: the front has this week\'s stories but says latest');
   if (m.home_front !== 'latest' && m.home_front !== 'this_week') fail.push(`manifest: home_front is ${m.home_front}`);
+  // Explore: cleared rows only (Editor 30b5f6a section 6; cl-6.website 12 Dec 00:22Z). Data links go only to the
+  // cleared source pages, and nothing held (IPMA, ENISA, NVD, CISA, TfL, Open-Meteo, Tavira, Teatro...) is named.
+  const ex = home.match(/<section class="explore"[\s\S]*?<\/div><\/section>/g) || [];
+  if (EXPLORE && ex.length !== 1) fail.push(`index.html: Explore is there ${ex.length} times, not once`);
+  if (!EXPLORE && ex.length) fail.push('index.html: Explore is there while it is off');
+  for (const x of ex) {
+    for (const [, href] of x.matchAll(/href="([^"]*)"/g)) {
+      const d = /^https:\/\/data\.promptugal\.news\/sources\/([a-z0-9-]+)\/$/.exec(href);
+      if (d ? !EXPLORE_DATA.includes(d[1]) : !/^(weeks|regions|sources|topics\/[a-z0-9-]+)\/$/.test(href)) fail.push(`index.html: Explore links ${href}, not a cleared page`);
+    }
+    const words = x.replace(/<[^>]*>/g, ' ');
+    if (EXPLORE_HELD.test(words)) fail.push(`index.html: Explore names a source not cleared: ${EXPLORE_HELD.exec(words)[0]}`);
+    if ((x.match(/<li>/g) || []).length < 5) fail.push('index.html: Explore has fewer than five rows');
+  }
   for (const k of Object.keys(own)) if (k !== 'stories' && k !== 'publishers') fail.push(`index.html: an own count ${k} the gate does not know`);
 }
 

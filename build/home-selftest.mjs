@@ -1,5 +1,5 @@
 // Self-test for the never-empty home (cl-6.website, 12 Dec 2026 00:22Z): `node build/home-selftest.mjs`.
-// Unit cases for homeProblems, then two real builds from the pinned content: one dated in a week with stories
+// Unit cases for homeProblems, then two real builds (and the gate on tampered copies of the empty-week home) from the pinned content: one dated in a week with stories
 // (2026-W49) and one in a week with none (2027-W24), each through the gate. The real .build manifests are kept and
 // put back afterwards; the test builds go to .build/home-selftest/.
 import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
@@ -72,6 +72,18 @@ try {
   const frontLinks = new Set(links((/<div class="front">[\s\S]*?<aside/.exec(e.home) || [''])[0]).concat(links((/<div class="f-two">[\s\S]*?<\/div>\n<\/div>/.exec(e.home) || [''])[0])).concat(links((/<section aria-labelledby="t3-h">[\s\S]*?<\/section>/.exec(e.home) || [''])[0])));
   const recentLinks = new Set(links((/<section class="box recent"[\s\S]*?<\/ol>/.exec(e.home) || [''])[0]));
   ok(frontLinks.size === recentLinks.size && [...frontLinks].every((l) => recentLinks.has(l)), `empty week: the front is the Most recent set (${frontLinks.size} vs ${recentLinks.size})`);
+
+  // Explore (Editor 30b5f6a section 6): cleared rows only, and the gate refuses a held source.
+  const ex = (/<section class="explore"[\s\S]*?<\/div><\/section>/.exec(e.home) || [''])[0];
+  ok(ex && (e.home.match(/<section class="explore"/g) || []).length === 1, 'Explore is on the home once');
+  for (const id of ['base-gov-pt', 'eurostat-tourism', 'events-pt', 'ea-flood', 'ea-thames-tide', 'contracts-finder', 'carbon-intensity-london', 'youtube-replays']) ok(ex.includes(`https://data.promptugal.news/sources/${id}/`), `Explore links ${id}`);
+  ok(!/IPMA|ENISA|NVD|CISA|TfL|Open-Meteo|Tavira|Teatro|Storm Charles/.test(ex), 'Explore names nothing held');
+  const gateOn = (html) => { writeFileSync(join(root, outRel, 'index.html'), html); try { return execFileSync(process.execPath, [join(root, 'build', 'check.mjs')], { cwd: root, stdio: 'pipe' }).toString(); } catch (x) { return `FAIL ${x.stdout}${x.stderr}`; } };
+  ok(/Explore links https:\/\/data\.promptugal\.news\/sources\/ipma-warnings\/, not a cleared page/.test(gateOn(e.home.replace('sources/ea-flood/', 'sources/ipma-warnings/'))), 'the gate refuses an Explore link to IPMA');
+  ok(/Explore names a source not cleared: TfL/.test(gateOn(e.home.replace('London notices from Contracts Finder', 'TfL line status'))), 'the gate refuses a held name in Explore');
+  ok(/Explore is there 0 times/.test(gateOn(e.home.replace(ex, ''))), 'the gate refuses a home without Explore');
+  ok(/the home says "No stories yet"/.test(gateOn(e.home.replace('<div class="front">', '<div class="front"><p>No stories yet this week.</p>'))), 'the gate refuses "No stories yet"');
+  ok(/the data band shows 0 for stories/.test(gateOn(e.home.replace(/<b data-own="stories">\d+<\/b>/, '<b data-own="stories">0</b>'))), 'the gate refuses a 0 stories card');
 } finally {
   for (const [f, b] of keep) writeFileSync(f, b);
   rmSync(join(root, outRel), { recursive: true, force: true });
