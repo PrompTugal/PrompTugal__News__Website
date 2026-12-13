@@ -61,6 +61,9 @@ const ours = new Set(['/', '/stories/s38/']);
 const page = V.viewsPage(good, pin, esc, ours);
 ok(page.includes('<p class="standfirst">promptugal.news had 120 page views that we count as reader views on <time datetime="2026-12-13">13 December 2026</time>, midnight to midnight UTC.</p>') && page.includes('<h1>Page views, 13 December 2026</h1>'), 'the page leads with the site, the count and the day, in the Editor\'s words (1b12d01)');
 ok(page.includes('<p class="meta">Not in that figure, and shown here apart: 59 from crawlers, 14 from our own automated checks.</p>') && !/\b196\b/.test(page), 'the other classes are shown apart, never added in, and a team figure under 5 is left out (rights)');
+// A count of 1 reads in the singular (Editor 32d8d6e): "1 page view that we count as a reader view".
+const one = structuredClone(good); one.views.total = 1;
+ok(V.viewsPage(one, pin, esc, ours).includes('<p class="standfirst">promptugal.news had 1 page view that we count as a reader view on <time datetime="2026-12-13">') && V.asReaders(2) === 'reader views' && V.asReaders(0) === 'reader views', 'a count of 1 is singular, every other count plural');
 const team5 = structuredClone(good); team5.classes.team = 5;
 ok(V.viewsPage(team5, pin, esc, ours).includes('59 from crawlers, 14 from our own automated checks, 5 from our own team.</p>'), 'a team figure of 5 or more is shown');
 ok(page.includes('made at 14 December 2026, 00:10 UTC.</p>') && page.includes('<h2 class="sec" id="referrers">Views by the site people came from</h2>'), 'the source line and heads are the Editor\'s');
