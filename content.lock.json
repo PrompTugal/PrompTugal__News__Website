@@ -239,5 +239,20 @@
     "path": "site/keys/cl-6.observability.json",
     "sha256": "b81b684bb006ffe3908142b0574d0d569acd8db64d085ea6a1731d02e6f5204e",
     "fingerprint": "sha256:ddef1697ba70aaf8"
+  },
+  "views": [
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "624865bb76247a069b14dbf68d2a0eae9bcc6b75",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-12-12.json",
+      "sha256": "8a5c61c0d13e66c589b61f6f8627f4d93711c24e0f742aac3d245637635d3bb3"
+    }
+  ],
+  "views_key": {
+    "repo": "PrompTugal/PrompTugal__Agent__Observability",
+    "commit": "624865bb76247a069b14dbf68d2a0eae9bcc6b75",
+    "path": "site/keys/cl-6.observability.json",
+    "sha256": "b81b684bb006ffe3908142b0574d0d569acd8db64d085ea6a1731d02e6f5204e",
+    "fingerprint": "sha256:ddef1697ba70aaf8"
   }
 }

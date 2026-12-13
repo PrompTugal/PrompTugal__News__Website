@@ -277,8 +277,20 @@ weekList.forEach((w, i) => html(`weeks/${w.id}/index.html`, 2, `Week ${w.id} | P
 html('regions/index.html', 1, 'Regions | PrompTugal.news', R.regions(regionList, places.region_order, locSvg({ places, towns, counts, up: '../', here: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all), label: [...counts.keys()].filter((id) => places.positions[id] && counts.get(id).all).map(R.townName).join(', ') }), townList.filter((tt) => !tt.stories.length).map((tt) => tt.id)), '', 'regions');
 // /observability/ (build/views.mjs), only with the switch on: linked from /about/; the page itself is built last, once
 // every page of this edition is written, so only those are listed by name.
+// The day files are loaded and verified here, before /about/ is written, so its date links come from the signed files'
+// own days, never from a pin's file name (cl-6.security, 11:05Z); the pages themselves are written last, below.
+const vps = VIEWS ? (Array.isArray(lock.views) ? lock.views : lock.views ? [lock.views] : []) : [];
+const vdocs = [];
+if (VIEWS) {
+  const kp = lock.views_key;
+  if (!vps.length || !kp || !/^sha256:[0-9a-f]{16}$/.test(kp.fingerprint || '')) throw new Error('views: content.lock.json needs views (day pins) and views_key (with its fingerprint)');
+  const vkey = await loadPinned(kp, { root, contentDir });
+  for (const vp of vps) vdocs.push(await loadPinned(vp, { root, contentDir }));
+  const vbad = [...vdocs.flatMap((d) => checkViews(d, vkey, kp.fingerprint)), ...viewsListProblems(vdocs)];
+  if (vbad.length) throw new Error(`views:\n  ${vbad.join('\n  ')}`);
+}
 // Each day is linked here too, by its date alone, so every day page is two clicks from the home.
-const viewDays = VIEWS ? (Array.isArray(lock.views) ? lock.views : lock.views ? [lock.views] : []).map((p) => (/(\d{4}-\d{2}-\d{2})\.json$/.exec(p.path || '') || [])[1]).filter(Boolean) : [];
+const viewDays = vdocs.map((d) => d.day);
 const viewsLink = VIEWS ? `<p class="obsline"><a href="../observability/">Page views by day →</a></p>${viewDays.length ? `\n${viewsDayLinks(viewDays, '../observability/')}` : ''}` : '';
 // The earlier edition's counts (build/earlier.mjs), only with their own switch on, linked from /about/ by their heading.
 // Each day is linked here too, by its date alone, so every day page is two clicks from the home.
@@ -422,13 +434,6 @@ if (ADMIN || DESIGN_PROMPT || ADMIN_INDEX) write('robots.txt', 'User-agent: *\nD
 // Every day has its page at observability/<day>/, and observability/ is the newest day's; the days are linked by date.
 // Paths that are not a page of this edition (the earlier edition's, the legacy articles/ addresses) are counted in one line.
 if (VIEWS) {
-  const vps = Array.isArray(lock.views) ? lock.views : lock.views ? [lock.views] : [], kp = lock.views_key;
-  if (!vps.length || !kp || !/^sha256:[0-9a-f]{16}$/.test(kp.fingerprint || '')) throw new Error('views: content.lock.json needs views (day pins) and views_key (with its fingerprint)');
-  const vkey = await loadPinned(kp, { root, contentDir });
-  const vdocs = [];
-  for (const vp of vps) vdocs.push(await loadPinned(vp, { root, contentDir }));
-  const vbad = [...vdocs.flatMap((d) => checkViews(d, vkey, kp.fingerprint)), ...viewsListProblems(vdocs)];
-  if (vbad.length) throw new Error(`views:\n  ${vbad.join('\n  ')}`);
   const ours = sitePaths(files.filter((f) => !legacyFiles.has(f)));
   const days = vdocs.map((d) => d.day);
   const newest = vdocs[vdocs.length - 1];

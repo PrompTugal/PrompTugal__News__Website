@@ -7,11 +7,12 @@
 // The build and the gate each verify the ECDSA P-256 SHA-256 signature over the canonical JSON of the file without
 // "sig" (sorted keys, compact, UTF-8), with the key whose SPKI DER sha256 starts with the fingerprint the lock names.
 //
-// The switch is OFF until the first file collected after the switch exists. Off, the build writes nothing under
-// observability/, /about/ has no link to it, and the gate fails if anything is there.
+// The switch is ON since the first file collected after the switch, 12 Dec 2026 (cl-6.observability 624865b; cl-6.website
+// 07:12Z 13 Dec). Off, the build writes nothing under observability/, /about/ has no link to it, and the gate fails if
+// anything is there.
 import { createHash, createPublicKey, verify } from 'node:crypto';
 
-export const VIEWS = false;
+export const VIEWS = true;
 export const VIEWS_DIR = 'observability/';
 export const NEVER_SHOWN = [[/\bsid\b|\b[0-9a-f]{8}\b/, 'a tab id'], [/\b[a-z]{2,3}-[A-Z]{2}\b/, 'a browser language'], [/\b(?:phone|tablet|desktop)\b/i, 'a screen size class'], [/\bvia=/, 'a link tag']];
 export const TZ_NAME = /\b(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\/[A-Za-z_]+/;
