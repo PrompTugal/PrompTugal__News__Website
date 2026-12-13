@@ -216,6 +216,7 @@ svg .n{font-weight:400;fill:var(--ink2)}
 .chip.ours{background:var(--oursbg);color:var(--ours);border-color:var(--ours)}
 .chip.facts{background:transparent;border-style:dashed;border-color:var(--ink2)}
 .dbox.ours{border-top-color:var(--ours)}
+.strip .casof{margin:6px 0 0;font:600 12px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--hair);border-radius:3px;padding:2px 8px;align-self:flex-start}
 .strip .asof{margin:0;font:600 13px var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--hair);border-radius:3px;padding:2px 8px}
 .strip .sh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}.strip .sh a{font-size:13px;color:var(--ink2)}
 .strip ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:1fr}

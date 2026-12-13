@@ -35,6 +35,25 @@ const int = (v) => Number.isInteger(v) && v >= 0;
 // fails. The gate recomputes both from the same bytes.
 export const BASE_TERMS = /^https:\/\/dados\.gov\.pt\/pt\/datasets\/[0-9a-f]{24}\/$/;
 export const LAGOS_PAGE = /^https:\/\/www\.cm-lagos\.pt\/municipio\/eventos$/;
+// The date of the newest IMPIC file behind the contracts card (dataset.files[].resource_modified), to the second, UTC.
+// A read can be fresh while the file is not (IMPIC's 13 Dec file came back empty, News__Data 3a5a2cf, so the 6 Dec file
+// was kept); the card says "Data as of" the file's date when it is over 36 hours older than the build (cl-6.website,
+// 18:15Z 13 Dec). Null if no file carries a date.
+export function contractsFileAt(contracts) {
+  const ms = ((contracts.dataset || {}).files || []).map((x) => Date.parse(x && x.resource_modified)).filter((t) => Number.isFinite(t));
+  return ms.length ? new Date(Math.max(...ms)).toISOString().slice(0, 19) + 'Z' : null;
+}
+// The Eurostat card's figure comes from tour_occ_nin2 alone (dataFigures below), so its date is that dataset's own
+// "updated" (cl-6.data, 18:19Z 13 Dec: datasets[].updated); a newer dataset the card does not use cannot make it look fresher.
+// The events card has no file date (cl-6.data): it keeps its read time and never carries a file-date label.
+export const NIGHTS_DATASETS = ['tour_occ_nin2'];
+export function nightsFileAt(tourism) {
+  const ms = (tourism.datasets || []).filter((x) => x && NIGHTS_DATASETS.includes(x.dataset)).map((x) => Date.parse(x.updated)).filter((t) => Number.isFinite(t));
+  return ms.length ? new Date(Math.max(...ms)).toISOString().slice(0, 19) + 'Z' : null;
+}
+// Each card's source-file date, from the pinned bytes; null where the source gives none.
+export const cardFileAt = { contracts: (j) => contractsFileAt(j), nights: (j) => nightsFileAt(j) };
+export const FILE_OLD_MS = 36 * 3600e3;
 // The figures, from the fields named here only. Each throws on a missing or mistyped field rather than guessing.
 export function dataFigures({ contracts, tourism, events }) {
   const fail = (m) => { throw new Error(`News__Data: ${m}`); };
@@ -49,9 +68,12 @@ export function dataFigures({ contracts, tourism, events }) {
   const baseTerms = (contracts.provenance || {}).terms_page, lagosPage = (events.provenance || {}).page;
   if (!BASE_TERMS.test(baseTerms || '') || contracts.dataset.licence !== 'other-pd') fail('base-gov-pt terms_page or licence');
   if (!LAGOS_PAGE.test(lagosPage || '')) fail('events-pt provenance page');
+  const fileAt = contractsFileAt(contracts), nightsAt = nightsFileAt(tourism);
+  if (!fileAt) fail('base-gov-pt dataset files resource_modified');
+  if (!nightsAt) fail('eurostat-tourism tour_occ_nin2 updated');
   return {
-    contracts: { n: c.contracts, places: c.places, days: c.window_days, readAt: contracts.read_at, terms: baseTerms },
-    nights: { year: last.time, n: last.nights, prevYear: prev.time, prevN: prev.nights, dataset: 'tour_occ_nin2', readAt: tourism.read_at },
+    contracts: { n: c.contracts, places: c.places, days: c.window_days, readAt: contracts.read_at, fileAt, terms: baseTerms },
+    nights: { year: last.time, n: last.nights, prevYear: prev.time, prevN: prev.nights, dataset: 'tour_occ_nin2', readAt: tourism.read_at, fileAt: nightsAt },
     lagos: { n: lagos, readAt: events.read_at, page: lagosPage },
   };
 }

@@ -452,13 +452,15 @@ const CALC = '<svg class="calc" aria-hidden="true" width="100%" height="18" pres
 // The compact data strip (Newsroom dba5dab / b339e6c): one cell per valued source, its licence chip under the source
 // line, and the weather as a link with no values. Same classes as the band it replaces, so the gate's figure, chip,
 // stale-data and weather rules apply unchanged.
-const stripCell = ({ k, sk, href, big, unit, src, chip }) => `<li class="dbox"><span class="icw">${ico(ICON[k], 24)}</span><p class="sk"><a href="${href}">${sk}</a></p><p class="big"><b data-fig="${k}">${big}</b> <span class="u">${unit}</span></p><p class="src">${src}</p>${chipHtml(chip)}</li>`;
+const stripCell = ({ k, sk, href, big, unit, src, chip, fileAsOf = null }) => `<li class="dbox"><span class="icw">${ico(ICON[k], 24)}</span><p class="sk"><a href="${href}">${sk}</a></p><p class="big"><b data-fig="${k}">${big}</b> <span class="u">${unit}</span></p><p class="src">${src}</p>${fileAsOf ? `<p class="casof"><b>Data as of</b> ${utcShort(fileAsOf)}</p>` : ''}${chipHtml(chip)}</li>`;
+// A card whose source file is over 36 hours older than the build says so on that card alone (cl-6.website, 18:15Z 13 Dec);
+// the band-wide "Data as of" and the masthead date stay keyed on the reads.
 const dataStrip = (d, { builtOn, asOf, newest }) => {
   if (!d) return '';
   const read = (at) => `${readWord(at, builtOn)} ${utcShort(at)}`;
   return `<section class="strip data top" aria-labelledby="ds-h"><div class="sh"><h2 id="ds-h" class="bh">What the data says</h2>${asOf ? `<p class="asof"><b>Data as of</b> ${utcShort(asOf)}</p>` : ''}<p class="upd">Updated ${timeShort(builtOn)}${newest ? ` · nothing new since ${timeDM(newest)}` : ''}</p><a href="${DATA_SITE}">All data on data.promptugal.news</a></div><ul>${[
-    d.contracts.n > 0 && stripCell({ k: 'contracts', sk: 'Council contracts', href: `${DATA_SITE}sources/base-gov-pt/`, big: fmtInt(d.contracts.n), unit: `in ${d.contracts.days} days`, src: `${d.contracts.places} councils, Lisbon and the Algarve · Portal BASE (IMPIC), via dados.gov.pt · ${read(d.contracts.readAt)}`, chip: chipFor('contracts', d) }),
-    d.nights.n > 0 && stripCell({ k: 'nights', sk: `Tourist nights, Algarve ${esc(d.nights.year)}`, href: `${DATA_SITE}sources/eurostat-tourism/`, big: millions(d.nights.n), unit: nightsShort(d.nights), src: `Source: Eurostat (${esc(d.nights.dataset)}) · ${read(d.nights.readAt)}`, chip: chipFor('nights', d) }),
+    d.contracts.n > 0 && stripCell({ k: 'contracts', sk: 'Council contracts', href: `${DATA_SITE}sources/base-gov-pt/`, big: fmtInt(d.contracts.n), unit: `in ${d.contracts.days} days`, src: `${d.contracts.places} councils, Lisbon and the Algarve · Portal BASE (IMPIC), via dados.gov.pt · ${read(d.contracts.readAt)}`, chip: chipFor('contracts', d), fileAsOf: d.contracts.fileOld ? d.contracts.fileAt : null }),
+    d.nights.n > 0 && stripCell({ k: 'nights', sk: `Tourist nights, Algarve ${esc(d.nights.year)}`, href: `${DATA_SITE}sources/eurostat-tourism/`, big: millions(d.nights.n), unit: nightsShort(d.nights), src: `Source: Eurostat (${esc(d.nights.dataset)}) · ${read(d.nights.readAt)}`, chip: chipFor('nights', d), fileAsOf: d.nights.fileOld ? d.nights.fileAt : null }),
     d.lagos.n > 0 && stripCell({ k: 'lagos', sk: 'What’s on in Lagos', href: `${DATA_SITE}sources/events-pt/`, big: fmtInt(d.lagos.n), unit: 'listings', src: `Câmara Municipal de Lagos · ${read(d.lagos.readAt)}`, chip: chipFor('lagos', d) }),
     `<li class="dbox wx"><span class="icw">${ico(ICON.weather, 24)}</span><p class="sk">Weather</p><p class="big wxv"><a class="go" href="${WEATHER_SITE}">On its own site →</a></p><p class="src">PrompTugal.news Weather</p></li>`,
   ].filter(Boolean).join('')}</ul></section>`;

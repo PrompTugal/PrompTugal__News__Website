@@ -186,6 +186,16 @@ try {
   ok(/^gate: OK/.test(c.gate), `12 Dec build passes the gate: ${c.gate.slice(0, 400)}`);
   ok(c.m.data_stale === false && !/<p class="asof">/.test(c.home) && !/warning:/.test(c.warn), 'current data: no label, no warning');
   ok(/<div class="dl"><time datetime="2026-12-12">Saturday 12 December 2026<\/time>/.test(c.home), 'current data: the masthead shows the build date');
+  // The contracts card's own label (cl-6.website, 18:15Z 13 Dec): the reads are current, but the IMPIC file behind the card
+  // is the 6 Dec one, over 36 hours older than the build, so that card alone says "Data as of" the file's date.
+  const cCard = (/<li class="dbox"><span class="icw">[\s\S]*?<b data-fig="contracts">[\s\S]*?<\/li>/.exec(c.home) || [''])[0];
+  const nCard = (/<li class="dbox"><span class="icw">(?:(?!<li )[\s\S])*?<b data-fig="nights">[\s\S]*?<\/li>/.exec(c.home) || [''])[0];
+  const lCard = (/<li class="dbox"><span class="icw">(?:(?!<li )[\s\S])*?<b data-fig="lagos">[\s\S]*?<\/li>/.exec(c.home) || [''])[0];
+  ok(/<p class="casof"><b>Data as of<\/b> <time datetime="2026-12-06T10:06:33Z">6 Dec 10:06 UTC<\/time><\/p>/.test(cCard) && /<p class="casof"><b>Data as of<\/b> <time datetime="2026-10-20T21:00:00Z">20 Oct 21:00 UTC<\/time><\/p>/.test(nCard) && lCard && !/casof/.test(lCard), 'old source files: the contracts and Eurostat cards say "Data as of" their files\' dates; the events card, with no file date, says nothing');
+  const noCard = c.home.replace(/<p class="casof">[\s\S]*?<\/p>/, '');
+  ok(/the contracts card's source file is over 36 hours old/.test(gateOn(noCard)), 'the gate refuses an old IMPIC file shown without its label');
+  const onLagos = c.home.replace(/(<b data-fig="lagos">[\s\S]*?<p class="src">[\s\S]*?<\/p>)/, '$1<p class="casof"><b>Data as of</b> <time datetime="2026-12-06T10:06:33Z">6 Dec 10:06 UTC</time></p>');
+  ok(/a "Data as of" label on the lagos card, whose source file is current or has no date/.test(gateOn(onLagos)), 'the gate refuses the card label on the events card, which has no file date');
 } finally {
   for (const [f, b] of keep) writeFileSync(f, b);
   rmSync(join(root, outRel), { recursive: true, force: true });

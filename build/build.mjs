@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { loadPinned, checkStories, fromArticles, isoWeek, reads, NOT_TOWNS } from './content.mjs';
 import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
-import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures } from './data.mjs';
+import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures, FILE_OLD_MS } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
 import { editorSignOff } from './content.mjs';
@@ -259,6 +259,7 @@ const homeSections = [['./', homeLatest ? 'Latest' : 'This week'], ...places.reg
 const buildAt = args.today ? `${today}T12:00:00Z` : new Date().toISOString();
 const cardReads = data ? [data.contracts.n > 0 && data.contracts.readAt, data.nights.n > 0 && data.nights.readAt, data.lagos.n > 0 && data.lagos.readAt].filter(Boolean).sort() : [];
 const dataAsOf = cardReads[0] || null;
+if (data) for (const k of ['contracts', 'nights']) data[k].fileOld = Date.parse(buildAt) - Date.parse(data[k].fileAt) > FILE_OLD_MS;
 const dataStale = !!dataAsOf && Date.parse(buildAt) - Date.parse(dataAsOf) > 36 * 3600e3;
 if (dataStale) console.warn(`warning: the data cards are more than 36 hours old (oldest read ${dataAsOf}, build ${buildAt}); the home says "Data as of" and its masthead shows the data's date`);
 const mastDate = dataStale ? dataAsOf.slice(0, 10) : today;

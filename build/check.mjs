@@ -14,7 +14,7 @@ import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
 import { OBS_READER_EN, OBS_READER_PT } from './render.mjs';
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
-import { BASE_TERMS, LAGOS_PAGE } from './data.mjs';
+import { BASE_TERMS, LAGOS_PAGE, cardFileAt, FILE_OLD_MS } from './data.mjs';
 import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems, ADMIN_INDEX, ADMIN_INDEX_PAGE, ADMIN_INDEX_LINKS, adminIndexProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
@@ -518,6 +518,8 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     if (J.data_events) want.lagos = J.data_events.counts.by_source['www.cm-lagos.pt'].toLocaleString('en-GB');
     for (const [k, f] of [['contracts', 'data_contracts'], ['nights', 'data_tourism'], ['lagos', 'data_events']]) if (J[f] && k in want) dataReads[k] = J[f].read_at;
     dataLinks.terms = (J.data_contracts && J.data_contracts.provenance || {}).terms_page;
+    dataLinks.fileAt = {};
+    for (const [k, f] of [['contracts', 'data_contracts'], ['nights', 'data_tourism']]) if (J[f] && k in want) dataLinks.fileAt[k] = cardFileAt[k](J[f]);
     dataLinks.page = (J.data_events && J.data_events.provenance || {}).page;
     const shown = [...home.matchAll(/<b data-fig="([a-z]+)">([^<]*)<\/b>/g)];
     for (const [, k, v] of shown) if (!(k in want)) fail.push(`index.html: a data figure ${k} with no cleared, pinned source`); else if (v !== want[k]) fail.push(`index.html: data figure ${k} shows ${v}, the pinned bytes give ${want[k]}`);
@@ -584,6 +586,22 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   if (stale && asof !== reads[0]) fail.push(`index.html: the data is over 36 hours old (${reads[0]}) but the band says data as of ${asof}`);
   if (stale && mast !== reads[0].slice(0, 10)) fail.push(`index.html: the data is over 36 hours old but the masthead shows ${mast}, not the data's date`);
   if (!stale && asof) fail.push('index.html: a "Data as of" label on current data');
+  // Each card's own label (cl-6.website, 18:15Z and 18:18Z 13 Dec): from the pinned bytes, the card's source-file date
+  // (contracts: the newest IMPIC file; nights: tour_occ_nin2's "updated"; the events card has none). Over 36 hours before
+  // the build, that card says "Data as of" that date; otherwise, and on any card without a file date, no card label.
+  {
+    const cards = [...home.matchAll(/<li class="dbox[^"]*">[\s\S]*?<\/li>/g)].map(([c]) => c);
+    const fileAt = dataLinks.fileAt || {};
+    if ((home.match(/<p class="casof">/g) || []).length !== cards.filter((c) => /<p class="casof">/.test(c)).length) fail.push('index.html: a card "Data as of" label outside the data cards');
+    for (const c of cards) {
+      const k = (/<b data-fig="([a-z]+)">/.exec(c) || [])[1];
+      const at = k && fileAt[k];
+      const old = !!at && Date.parse(m.build_at) - Date.parse(at) > FILE_OLD_MS;
+      const labels = c.match(/<p class="casof">/g) || [];
+      if (old && (labels.length !== 1 || !c.includes(`<p class="casof"><b>Data as of</b> <time datetime="${at}">`))) fail.push(`index.html: the ${k} card's source file is over 36 hours old (${at}) but the card does not say "Data as of" it`);
+      if (!old && labels.length) fail.push(`index.html: a "Data as of" label on the ${k || 'weather'} card, whose source file is current or has no date`);
+    }
+  }
   if (!stale && mast !== m.today) fail.push(`index.html: the masthead shows ${mast}, not the build date ${m.today}`);
   if (m.home_front === 'latest' && /This week so far|Stories this week|Also this week|This week in numbers|aria-current="page">This week</.test(home)) fail.push('index.html: the front shows the latest stories but calls them this week');
   if (m.home_front === 'latest' && !/<h2 class="sec wk" id="latest">Latest stories · /.test(home) && !/<p class="meta wkline">Nothing yet in Week \d+ · [^<]*; these are our latest stories, with their own dates\.<\/p>/.test(home)) fail.push('index.html: the front shows the latest stories without saying so');
