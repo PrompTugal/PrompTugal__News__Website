@@ -64,6 +64,10 @@ ok(page.includes('<p class="meta">Not in that figure, and shown here apart: 59 f
 // A count of 1 reads in the singular (Editor 32d8d6e): "1 page view that we count as a reader view".
 const one = structuredClone(good); one.views.total = 1;
 ok(V.viewsPage(one, pin, esc, ours).includes('<p class="standfirst">promptugal.news had 1 page view that we count as a reader view on <time datetime="2026-12-13">') && V.asReaders(2) === 'reader views' && V.asReaders(0) === 'reader views', 'a count of 1 is singular, every other count plural');
+// A day with 0 (zero-count files, cl-6.website 10:55Z 14 Dec): the Editor's line under the standfirst (79aaaad), and only then.
+const zero = structuredClone(good); zero.views.total = 0; zero.views.by_path = []; zero.views.by_referrer_host = []; zero.views.other = { path_views: 0, paths: 0, referrer_views: 0, referrers: 0 }; zero.classes = { crawlers: 0, readers: 0, synthetic: 0, team: 0 };
+const zpage = V.viewsPage(zero, pin, esc, ours);
+ok(zpage.includes('midnight to midnight UTC.</p>\n<p class="meta zero">0 means our counter recorded no reader views on this day. It is not a count of everyone who visited the site.</p>') && zpage.includes('had 0 page views that we count as reader views') && !page.includes('class="meta zero"') && !V.viewsPage(one, pin, esc, ours).includes('class="meta zero"'), 'a day with 0 carries the Editor\'s line; a day with views never does');
 const team5 = structuredClone(good); team5.classes.team = 5;
 ok(V.viewsPage(team5, pin, esc, ours).includes('59 from crawlers, 14 from our own automated checks, 5 from our own team.</p>'), 'a team figure of 5 or more is shown');
 ok(page.includes('made at 14 December 2026, 00:10 UTC.</p>') && page.includes('<h2 class="sec" id="referrers">Views by the site people came from</h2>'), 'the source line and heads are the Editor\'s');
@@ -93,6 +97,13 @@ ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('</articl
 for (const [s, what] of [['sid 3fa9c21e', 'a tab id'], ['pt-PT 40', 'a browser language'], ['desktop 30', 'a screen size class'], ['?via=dinis 5', 'a link tag']]) ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('</article>', `<p>${s}</p></article>`)), kept, wantFp: fp }), new RegExp(`shows ${what}`)), `on: ${what} on the page is refused`);
 ok(V.viewsProblems({ on: true, files, text: tree('x', `${page}<script src="../assets/obs/obs.js" defer></script>`), kept, wantFp: fp }).length === 0, 'on: the pinned beacon tag is not a refused script');
 ok(has(V.viewsProblems({ on: true, files, text: tree('x', page), kept: null, wantFp: fp }), /no kept copy/), 'on: no kept copy fails');
+// A zero-count day file (cl-6.website 10:55Z 14 Dec): it verifies, and the gate requires the Editor's line on its page and
+// refuses it on a day with views.
+const z0 = (() => { const d = base(); d.classes = { crawlers: 0, readers: 0, synthetic: 0, team: 0 }; d.views.total = 0; d.views.by_path = []; d.views.by_referrer_host = []; d.views.other = { path_views: 0, paths: 0, referrer_views: 0, referrers: 0 }; return signed(d); })();
+const zp = V.viewsPage(z0, pin, esc, ours);
+ok(V.checkViews(z0, keyDoc, fp).length === 0 && V.viewsProblems({ on: true, files, text: tree('<a href="../observability/">x</a>', zp), kept: { doc: z0, key: keyDoc }, wantFp: fp }).length === 0, 'zero day: the signed file verifies and its page, with the line, passes');
+ok(has(V.viewsProblems({ on: true, files, text: tree('x', zp.replace(/<p class="meta zero">[^<]*<\/p>\n/, '')), kept: { doc: z0, key: keyDoc }, wantFp: fp }), /a day with 0 without the Editor's line/), 'zero day: the page without the line is refused');
+ok(has(V.viewsProblems({ on: true, files, text: tree('x', page.replace('midnight to midnight UTC.</p>', 'midnight to midnight UTC.</p>\n<p class="meta zero">' + V.ZERO_LINE + '</p>')), kept, wantFp: fp }), /the zero-day line on a day with 120/), 'zero day: the line on a day with views is refused');
 
 // Several days (cl-6.website, 12 Dec 10:59Z): every pinned day has its page, observability/ is the newest, the days are
 // distinct and oldest first, and no page is there for a day not pinned.

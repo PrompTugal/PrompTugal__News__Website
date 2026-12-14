@@ -99,6 +99,9 @@ const fmt = (n) => n.toLocaleString('en-GB');
 export const nOf = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 // "that we count as reader views", singular for a count of 1 (Editor 32d8d6e, observability-words.md, last section).
 export const asReaders = (n) => (n === 1 ? 'a reader view' : 'reader views');
+// The line for a day with 0, under the standfirst and only then (Editor 79aaaad, observability-words.md, last section).
+export const ZERO_LINE = '0 means our counter recorded no reader views on this day. It is not a count of everyone who visited the site.';
+const zeroHtml = `<p class="meta zero">${ZERO_LINE}</p>`;
 const DAY_FMT = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 // The page, in the Editor's words (Editor 1b12d01, strategy/2026-12-12__observability-words.md, passed by cl-6.rights and
@@ -117,7 +120,7 @@ export function viewsPage(doc, pin, esc, ours = new Set()) {
   const apart = [`${fmt(c.crawlers)} from crawlers`, `${fmt(c.synthetic)} from our own automated checks`, ...(c.team >= TEAM_FLOOR ? [`${fmt(c.team)} from our own team`] : [])].join(', ');
   return `<article class="prose obs"><h1>Page views, ${day}</h1>
 <p class="standfirst">${SITE} had ${nOf(v.total, 'page view', 'page views')} that we count as ${asReaders(v.total)} on <time datetime="${esc(doc.day)}">${day}</time>, midnight to midnight UTC.</p>
-<p class="meta">Not in that figure, and shown here apart: ${apart}.</p>
+${v.total === 0 ? `${zeroHtml}\n` : ''}<p class="meta">Not in that figure, and shown here apart: ${apart}.</p>
 <h2 class="sec" id="paths">Views by page</h2>
 ${table(v.by_path, 'path', 'Page', `No page reached ${fmt(doc.min_count)} views.`)}${earlier.length ? `\n<p class="meta" id="earlier">Other addresses, including our earlier edition&#39;s pages: ${nOf(earlier.reduce((n, r) => n + r.views, 0), 'view', 'views')} across ${nOf(earlier.length, 'address', 'addresses')}.</p>` : ''}
 <p class="meta">We do not list pages with fewer than ${fmt(doc.min_count)} views. Together they had ${nOf(v.other.path_views, 'view', 'views')} across ${nOf(v.other.paths, 'page', 'pages')}.</p>
@@ -159,6 +162,10 @@ function pageProblems(f, page, doc) {
     const shown = m[1];
     if (!shown || Number(shown.replace(/,/g, '')) !== doc.views.total) out.push(`${f}: shows ${shown || 'no'} readers, not the file's ${doc.views.total}`);
     else if (m[2] !== (doc.views.total === 1 ? 'page view' : 'page views') || m[3] !== asReaders(doc.views.total)) out.push(`${f}: "${m[2]} that we count as ${m[3]}" does not agree with ${shown}`);
+    // A day with 0 carries the Editor's line, once and right under the standfirst; any other day never does.
+    const zeros = page.split(zeroHtml).length - 1;
+    if (doc.views.total === 0 && (zeros !== 1 || !page.includes(`midnight to midnight UTC.</p>\n${zeroHtml}`))) out.push(`${f}: a day with 0 without the Editor's line under the standfirst`);
+    if (doc.views.total !== 0 && (zeros || /class="meta zero"/.test(page))) out.push(`${f}: the zero-day line on a day with ${doc.views.total}`);
   }
   return out;
 }
