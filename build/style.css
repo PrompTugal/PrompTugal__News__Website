@@ -357,3 +357,16 @@ svg .n{font-weight:400;fill:var(--ink2)}
 @media(max-width:64rem){.home .atc .pred{grid-template-columns:1fr}}
 @media(max-width:40rem){.bmast .secnav a.rchip{font-size:13px;padding:6px 11px 6px 8px}.strip .dbox{padding:12px}.strip .dbox:first-child{padding-left:12px}.strip .big{font-size:30px}.strip .dbox .u{display:block;margin:4px 0 0}
  .home .atc ul{grid-template-columns:1fr}.home .atc .pbig{font-size:56px}.home .sec{font-size:24px}.home .join{padding:22px}}
+/* claims and evidence (T-0006): markers in the body, the evidence list and the build-time graph */
+.cm{font:600 .62em/0 var(--sans);margin-left:1px}.cm a{text-decoration:none;color:var(--ink2);padding:0 1px}.cm a:hover{color:var(--ink);text-decoration:underline}
+.evidence .claims{padding-left:0;list-style:none;margin:0}.evidence .claims li{padding:8px 0;border-bottom:1px solid var(--hair);font-size:16px;line-height:1.4}
+.evidence .claims li:target,.evidence .evlist li:target{background:var(--land)}
+.evidence .role{font:600 11px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--hair);border-radius:3px;padding:2px 5px;margin-right:4px;color:var(--ink2)}
+.evidence .claims .meta{display:block;margin-top:4px}
+.evidence .evlist{list-style:none;padding:0;margin:14px 0 0;font:14px/1.5 var(--sans)}.evidence .evlist li{padding:8px 0}
+.evidence code{font-size:12px;overflow-wrap:anywhere;word-break:break-all}
+.cgraph{margin:16px 0 0}.cgsvg{overflow-x:auto;border:1px solid var(--hair);border-radius:4px;background:var(--panel);padding:8px}
+.cgsvg svg{display:block;width:100%;min-width:560px;height:auto;font:12px var(--sans)}
+.cgsvg text{fill:var(--ink);text-anchor:middle}.cg-h text{fill:var(--ink2);font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.cgsvg rect{fill:var(--bg);stroke:var(--ink2)}.cgsvg path{fill:none;stroke:var(--ink2);stroke-opacity:.6}
+.cgraph .chain{font:14px/1.5 var(--sans);padding-left:18px;margin:6px 0 0}

@@ -20,6 +20,7 @@ import { VIEWS, viewsProblems } from './views.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
 import { bylineHtml, authorPage, whoWrites } from './render.mjs';
 import { editorSignOff } from './content.mjs';
+import { claimsProblems, claimsPageProblems, MARKER_RE } from './claims.mjs';
 import { EARLIER, earlierProblems } from './earlier.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -690,8 +691,26 @@ for (const id of m.ready) {
       if (use === 'our_record' && !/>Our record<\/a>/.test(inner)) fail.push(`${f}: an our_record reference is not labelled "Our record"`);
     }
   }
-  const body = (/<div class="body">([\s\S]*?)<\/div>/.exec(t) || ['', ''])[1];
+  // Claim markers (T-0006) are the one in-page link allowed in a body; claimsPageProblems below checks each against the record.
+  const body = (/<div class="body">([\s\S]*?)<\/div>/.exec(t) || ['', ''])[1].replace(MARKER_RE, '');
   if (/<a\b/i.test(body) || /https?:\/\//.test(body)) fail.push(`${f}: a link inside the body text`);
+}
+// Claims and evidence (T-0006, cl-6.website 15 Dec): independently of the build, every published record's claims and
+// evidence pass the same rules (word for word, roles, evidence per fact and figure, url and read date against its
+// reference, record token, status 200, agent role id, sha256, no vault path or key), and its page shows them exactly:
+// a marker per fact and figure, none on a scenario or opinion, the evidence list and the script-free graph. A page
+// whose record has no claims carries none of these, and no other page carries a marker or evidence list.
+{
+  const sp = m.pins.stories, sf = sp && join(root, '.build', 'content', `${sp.sha256}.json`);
+  const arts = sp && sp.shape === 'articles' && existsSync(sf) ? (JSON.parse(readFileSync(sf, 'utf8')).articles || []) : [];
+  if (sp && sp.shape === 'articles' && !existsSync(sf)) fail.push('no kept copy of the pinned articles.json for the claims check');
+  const pub = new Set();
+  for (const a of arts) if (a.publish === true) {
+    pub.add(`stories/${a.id}/index.html`);
+    for (const q of claimsProblems(a, a.references || [])) fail.push(`story ${a.id}: ${q}`);
+    for (const q of claimsPageProblems(a, text.get(`stories/${a.id}/index.html`) || '')) fail.push(`stories/${a.id}/index.html: ${q}`);
+  }
+  for (const [f, t] of text) if (f.endsWith('.html') && !pub.has(f) && /class="cm"|<section class="evidence"|class="cgraph"/.test(t)) fail.push(`${f}: a claim marker, evidence list or graph off a story page`);
 }
 // No empty value may reach a reader: a null or undefined name (towns.json's "regional" has name null) fails.
 for (const f of htmlFiles) {

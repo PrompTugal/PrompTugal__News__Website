@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
+import { claimsProblems } from './claims.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -139,6 +140,8 @@ export function fromArticles(doc) {
       byline: a.byline ?? null, first_published: a.first_published ?? null,
       // How far the story has been checked (Editor 0aa26b2, section 7 of its front-page plan): level 1 to 4 and its steps.
       verification: a.verification ?? null,
+      // Claims and evidence (T-0006, Editor 5e0096d): absent on most stories; checked in claims.mjs when present.
+      claims: a.claims ?? null, evidence: a.evidence ?? null,
       sources: (a.references || []).map((r) => ({ name: r.name, url: r.url, date: r.published, date_kind: r.date_kind, date_read: r.date_read, rights: r.rights, use: r.use, licence: r.licence, licence_url: r.licence_url ?? null, rights_note: r.rights_note ?? null, source_updated: r.source_updated ?? null, via: r.via ?? null, note: r.note ?? null })),
     })),
   };
@@ -271,6 +274,7 @@ export function checkStories(doc, towns = null) {
     if (/https?:\/\/|www\.[a-z0-9-]+\.[a-z]/i.test(s.body || '') || /<a\b/i.test(s.body || '')) errors.push(`${where}: the body holds a link or a web address (links belong in References)`);
     if (Array.isArray(s.quotes) && s.quotes.length) errors.push(`${where}: has quotes; their shape is not agreed yet, so the site renders none (ask cl-6.website)`);
     if (sources.some((x) => x.use === 'credited') && !(typeof s.credit === 'string' && s.credit.trim())) errors.push(`${where}: a credited reference needs a credit line`);
+    for (const q of claimsProblems(s, sources)) errors.push(`${where}: ${q}`);
   }
   if (errors.length) throw new Error('stories contract:\n  ' + errors.join('\n  '));
   ready.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

@@ -2,6 +2,7 @@
 // under any base path (GitHub Pages' project address today, the domain later). The only JavaScript is VIDEO_SCRIPT.
 import { createHash } from 'node:crypto';
 import { DATE_LABELS } from './content.mjs';
+import { claimsBody, claimsEvidence } from './claims.mjs';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Town display names come only from the Editor's pinned lets/towns.json (the build fails on a town missing there).
@@ -620,7 +621,7 @@ export function story(s, connected, more) {
 ${s.standfirst ? `<p class="standfirst">${esc(s.standfirst)}</p>` : ''}${s.beta === true && s.beta_note ? `\n<p class="betanote">${esc(s.beta_note)}</p>` : ''}${opinionKicker(s) ? '\n<p class="meta">This is an opinion piece. It gives the author\'s view; the facts it relies on are sourced below.</p>' : ''}
 ${Array.isArray(s.byline) && s.byline.length ? `${bylineHtml(s.byline, up)}\n` : ''}<p class="meta byline">${rerunDate(s) || cardDate(s)}${s.updated_by_us ? ` · <span class="upd">Updated <time datetime="${esc(s.updated_by_us)}">${dayMonth(s.updated_by_us)}</time></span>` : ''}${s.week && s.weekPage !== false ? ` · <a href="${up}weeks/${s.week}/">Week ${Number(s.week.slice(-2))}</a>` : ''} · <a href="#refs">${refCount(s)}</a></p>${verLine(s) ? `\n${verLine(s)}` : ''}${s.charge === 'never' ? `\n${NEVER_LINE}` : ''}
 <div class="body">
-${paras(s.body)}
+${s.claims ? claimsBody(s) : paras(s.body)}
 </div>
 ${note ? `<div class="note">${note}</div>` : ''}
 ${s.credit ? `<p class="credit">${esc(s.credit)}</p>` : ''}${(s.corrections || []).map((c) => `<p class="corr" data-at="${esc(c.at)}">${esc(c.text)}</p>`).join('')}
@@ -633,7 +634,7 @@ ${refs.map((x) => `<li${x.use ? ` data-use="${esc(x.use)}"` : ''}>${x.url ? `<a 
 </ol>
 <p class="meta">Links lead to other websites, which have their own policies.</p>
 </section>
-${connected.length ? `<section aria-labelledby="conn"><h2 id="conn" class="sec">Connected stories</h2>
+${s.claims ? claimsEvidence(s) : ''}${connected.length ? `<section aria-labelledby="conn"><h2 id="conn" class="sec">Connected stories</h2>
 ${s.connects ? `<p class="meta">${esc(s.connects)}</p>` : ''}<div class="grid">${connected.map((c) => storyCard(c, up)).join('')}</div>
 </section>` : s.connects ? `<p class="meta">Connects: ${esc(s.connects)}</p>` : ''}
 ${more && more.stories.length ? `<section aria-labelledby="more"><h2 id="more" class="sec">More from ${esc(more.name)}</h2>
