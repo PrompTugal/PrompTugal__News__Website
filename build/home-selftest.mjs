@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 let lastWarn = '';
 import { homeProblems } from './render.mjs';
+import { staleness } from './data.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let n = 0; const bad = [];
@@ -193,9 +194,18 @@ try {
   const lCard = (/<li class="dbox"><span class="icw">(?:(?!<li )[\s\S])*?<b data-fig="lagos">[\s\S]*?<\/li>/.exec(c.home) || [''])[0];
   ok(/<p class="casof"><b>Data as of<\/b> <time datetime="2026-12-06T10:06:33Z">6 Dec 10:06 UTC<\/time><\/p>/.test(cCard) && /<p class="casof"><b>Data as of<\/b> <time datetime="2026-10-20T21:00:00Z">20 Oct 21:00 UTC<\/time><\/p>/.test(nCard) && lCard && !/casof/.test(lCard), 'old source files: the contracts and Eurostat cards say "Data as of" their files\' dates; the events card, with no file date, says nothing');
   const noCard = c.home.replace(/<p class="casof">[\s\S]*?<\/p>/, '');
-  ok(/the contracts card's source file is over 36 hours old/.test(gateOn(noCard)), 'the gate refuses an old IMPIC file shown without its label');
+  ok(/the contracts card's data is over 36 hours old/.test(gateOn(noCard)), 'the gate refuses an old IMPIC file shown without its label');
   const onLagos = c.home.replace(/(<b data-fig="lagos">[\s\S]*?<p class="src">[\s\S]*?<\/p>)/, '$1<p class="casof"><b>Data as of</b> <time datetime="2026-12-06T10:06:33Z">6 Dec 10:06 UTC</time></p>');
-  ok(/a "Data as of" label on the lagos card, whose source file is current or has no date/.test(gateOn(onLagos)), 'the gate refuses the card label on the events card, which has no file date');
+  ok(/a "Data as of" label on the lagos card, whose data is current/.test(gateOn(onLagos)), 'the gate refuses the card label on the events card while its read is current');
+  // The band and masthead rule (cl-6.website, 07:11Z 15 Dec), on the shared function: one stale card with its own label does
+  // not pull them back; every card stale does, to the oldest read; none stale, nothing.
+  const at = '2026-12-15T12:00:00Z';
+  const oneOld = staleness({ contracts: { readAt: '2026-12-13T07:03:37Z', fileAt: '2026-12-06T10:06:33Z' }, lagos: { readAt: '2026-12-15T07:04:00Z', fileAt: null } }, at);
+  ok(oneOld.per.contracts.old && oneOld.per.contracts.at === '2026-12-06T10:06:33Z' && !oneOld.per.lagos.old && !oneOld.bandStale, 'one stale card with its own label: the band and masthead stay current');
+  const allOld = staleness({ contracts: { readAt: '2026-12-13T07:03:37Z', fileAt: '2026-12-06T10:06:33Z' }, lagos: { readAt: '2026-12-13T07:04:00Z', fileAt: null } }, at);
+  ok(allOld.per.contracts.old && allOld.per.lagos.old && allOld.per.lagos.at === '2026-12-13T07:04:00Z' && allOld.bandStale && allOld.oldestRead === '2026-12-13T07:03:37Z', 'every card stale: each has its label and the band and masthead fall back to the oldest read');
+  const noneOld = staleness({ contracts: { readAt: '2026-12-15T07:03:00Z', fileAt: '2026-12-15T06:00:00Z' }, lagos: { readAt: '2026-12-15T07:04:00Z', fileAt: null } }, at);
+  ok(!noneOld.per.contracts.old && !noneOld.per.lagos.old && !noneOld.bandStale, 'no card stale: no card label, no band label');
 } finally {
   for (const [f, b] of keep) writeFileSync(f, b);
   rmSync(join(root, outRel), { recursive: true, force: true });

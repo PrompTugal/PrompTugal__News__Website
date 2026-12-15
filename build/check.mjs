@@ -14,7 +14,7 @@ import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
 import { OBS_READER_EN, OBS_READER_PT } from './render.mjs';
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
-import { BASE_TERMS, LAGOS_PAGE, cardFileAt, FILE_OLD_MS } from './data.mjs';
+import { BASE_TERMS, LAGOS_PAGE, cardFileAt, staleness } from './data.mjs';
 import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems, ADMIN_INDEX, ADMIN_INDEX_PAGE, ADMIN_INDEX_LINKS, adminIndexProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
@@ -576,30 +576,32 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   // The home is never empty (cl-6.website, 12 Dec 00:22Z), and a front filled from the latest stories never says "this week".
   for (const p of homeProblems(home, { stories: m.portuguese })) fail.push(`index.html: ${p}`);
   if ((m.home_front === 'none') !== (m.portuguese === 0)) fail.push(`manifest: home_front ${m.home_front} with ${m.portuguese} Portuguese stories`);
-  // Stale data (Security 07b2767): from the pinned bytes, the oldest read among the cards shown; over 36 hours before the
-  // build, the band says "Data as of" it and the masthead shows its date; otherwise the masthead shows the build date.
-  const reads = Object.entries(dataReads).filter(([k]) => /[1-9]/.test(dataWant[k])).map(([, v]) => v).sort();
-  const stale = !!reads[0] && Date.parse(m.build_at) - Date.parse(reads[0]) > 36 * 3600e3;
+  // Stale data (Security 07b2767; cl-6.website, 07:11Z 15 Dec), from the pinned bytes and the same rule as the build
+  // (data.mjs staleness): each card shown is dated by its source file, else its read; the band says "Data as of" the oldest
+  // read, and the masthead shows its date, only when every card shown is old and that read is over 36 hours old.
+  const shownKeys = Object.keys(dataReads).filter((k) => /[1-9]/.test(dataWant[k]));
+  const fresh = staleness(Object.fromEntries(shownKeys.map((k) => [k, { readAt: dataReads[k], fileAt: (dataLinks.fileAt || {})[k] || null }])), m.build_at);
+  const reads = [fresh.oldestRead];
+  const stale = fresh.bandStale;
   const mast = (/<div class="dl"><time datetime="([^"]*)">/.exec(home) || [])[1];
   const asof = (/<p class="asof"><b>Data as of<\/b> <time datetime="([^"]*)">/.exec(home) || [])[1];
   if (stale !== !!m.data_stale) fail.push(`manifest: data_stale is ${m.data_stale}, the pinned reads say ${stale}`);
   if (stale && asof !== reads[0]) fail.push(`index.html: the data is over 36 hours old (${reads[0]}) but the band says data as of ${asof}`);
   if (stale && mast !== reads[0].slice(0, 10)) fail.push(`index.html: the data is over 36 hours old but the masthead shows ${mast}, not the data's date`);
   if (!stale && asof) fail.push('index.html: a "Data as of" label on current data');
-  // Each card's own label (cl-6.website, 18:15Z and 18:18Z 13 Dec): from the pinned bytes, the card's source-file date
-  // (contracts: the newest IMPIC file; nights: tour_occ_nin2's "updated"; the events card has none). Over 36 hours before
-  // the build, that card says "Data as of" that date; otherwise, and on any card without a file date, no card label.
+  // Each card's own label (cl-6.website, 18:15Z and 18:18Z 13 Dec, 07:11Z 15 Dec): from the pinned bytes, the card's
+  // source-file date (contracts: the newest IMPIC file; nights: tour_occ_nin2's "updated"), else its read (events). Over 36
+  // hours before the build, that card says "Data as of" that date; otherwise no card label.
   {
     const cards = [...home.matchAll(/<li class="dbox[^"]*">[\s\S]*?<\/li>/g)].map(([c]) => c);
-    const fileAt = dataLinks.fileAt || {};
     if ((home.match(/<p class="casof">/g) || []).length !== cards.filter((c) => /<p class="casof">/.test(c)).length) fail.push('index.html: a card "Data as of" label outside the data cards');
     for (const c of cards) {
       const k = (/<b data-fig="([a-z]+)">/.exec(c) || [])[1];
-      const at = k && fileAt[k];
-      const old = !!at && Date.parse(m.build_at) - Date.parse(at) > FILE_OLD_MS;
+      const at = k && fresh.per[k] && fresh.per[k].at;
+      const old = !!at && fresh.per[k].old;
       const labels = c.match(/<p class="casof">/g) || [];
-      if (old && (labels.length !== 1 || !c.includes(`<p class="casof"><b>Data as of</b> <time datetime="${at}">`))) fail.push(`index.html: the ${k} card's source file is over 36 hours old (${at}) but the card does not say "Data as of" it`);
-      if (!old && labels.length) fail.push(`index.html: a "Data as of" label on the ${k || 'weather'} card, whose source file is current or has no date`);
+      if (old && (labels.length !== 1 || !c.includes(`<p class="casof"><b>Data as of</b> <time datetime="${at}">`))) fail.push(`index.html: the ${k} card's data is over 36 hours old (${at}) but the card does not say "Data as of" it`);
+      if (!old && labels.length) fail.push(`index.html: a "Data as of" label on the ${k || 'weather'} card, whose data is current`);
     }
   }
   if (!stale && mast !== m.today) fail.push(`index.html: the masthead shows ${mast}, not the build date ${m.today}`);

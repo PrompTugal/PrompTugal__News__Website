@@ -54,6 +54,18 @@ export function nightsFileAt(tourism) {
 // Each card's source-file date, from the pinned bytes; null where the source gives none.
 export const cardFileAt = { contracts: (j) => contractsFileAt(j), nights: (j) => nightsFileAt(j) };
 export const FILE_OLD_MS = 36 * 3600e3;
+// Which cards are old, and whether the band and the masthead fall back (cl-6.website, 07:11Z 15 Dec). Each card shown is
+// dated by its source file where the source gives one, else by its read; over 36 hours before the build it carries its own
+// "Data as of" that date. A card with its own label already tells the reader how old its figure is, so it does not pull the
+// band and the masthead back: they fall back to the oldest read (the rule of Security 07b2767) only when every card shown is
+// old and that read is itself over 36 hours old. cards: { key: { readAt, fileAt|null } } for the cards shown.
+export function staleness(cards, buildAt) {
+  const per = {};
+  for (const [k, c] of Object.entries(cards)) { const at = c.fileAt || c.readAt; per[k] = { at, old: Date.parse(buildAt) - Date.parse(at) > FILE_OLD_MS }; }
+  const keys = Object.keys(per), oldestRead = keys.map((k) => cards[k].readAt).sort()[0] || null;
+  const bandStale = keys.length > 0 && keys.every((k) => per[k].old) && Date.parse(buildAt) - Date.parse(oldestRead) > FILE_OLD_MS;
+  return { per, oldestRead, bandStale };
+}
 // The figures, from the fields named here only. Each throws on a missing or mistyped field rather than guessing.
 export function dataFigures({ contracts, tourism, events }) {
   const fail = (m) => { throw new Error(`News__Data: ${m}`); };
