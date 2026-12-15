@@ -17,6 +17,15 @@ export const DATA_SHAPES = {
   data_tourism: { about: 'string', country: 'string', counts: 'object', coverage: 'array', datasets: 'array', gaps: 'array', places: 'array', provenance: 'object', read_at: 'string', rows: 'array', source: 'string', title: 'string' },
   data_events: { about: 'string', counts: 'object', gaps: 'array', history: 'object', history_from: 'string', history_rolling_starts: 'object', places: 'object', provenance: 'object', read_at: 'string', source: 'string', title: 'string' },
 };
+// Top-level keys a file may carry or leave out, with their kind when present: base-gov-pt's latest_file_refused (cl-6.data
+// 9c1017e, passed by cl-6.security; 07:14Z 15 Dec), there only while IMPIC's newer file is refused. The site reads nothing
+// from it. Any other difference from DATA_SHAPES, or this key with another kind, still fails.
+export const DATA_OPTIONAL = { data_contracts: { latest_file_refused: 'object' } };
+export const shapeDiffers = (k, shape) => {
+  const opt = DATA_OPTIONAL[k] || {};
+  const rest = Object.fromEntries(Object.entries(shape).filter(([x, t]) => !(Object.hasOwn(opt, x) && opt[x] === t)));
+  return JSON.stringify(rest) !== JSON.stringify(DATA_SHAPES[k]);
+};
 // Part e: no session or trigger ids, no e-mail address (our own agent ids, name@PrompTugal.dinis, are not addresses),
 // no phone number, no script.
 export const scanProblems = (text) => {

@@ -10,7 +10,7 @@ import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { DATA_REPO, DATA_PINS, DATA_SHAPES } from './data.mjs';
+import { DATA_REPO, DATA_PINS, shapeDiffers } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
 import { OBS_READER_EN, OBS_READER_PT } from './render.mjs';
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
@@ -506,7 +506,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
       if (/<script|javascript:/i.test(b)) fail.push(`${k}: carries script`);
       J[k] = JSON.parse(b);
       const shape = Object.fromEntries(Object.keys(J[k]).sort().map((x) => [x, J[k][x] === null ? 'null' : Array.isArray(J[k][x]) ? 'array' : typeof J[k][x]]));
-      if (JSON.stringify(shape) !== JSON.stringify(DATA_SHAPES[k])) fail.push(`${k}: its shape differs from News__Data 3c2e4794`);
+      if (shapeDiffers(k, shape)) fail.push(`${k}: its shape differs from News__Data 3c2e4794 (and the optional keys data.mjs allows)`);
     }
     const want = dataWant;
     if (J.data_contracts) want.contracts = J.data_contracts.counts.contracts.toLocaleString('en-GB');

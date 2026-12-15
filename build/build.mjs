@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { loadPinned, checkStories, fromArticles, isoWeek, reads, NOT_TOWNS } from './content.mjs';
 import * as R from './render.mjs';
 import { townCounts, mapErrors, mapSvg, locSvg, thumbSvg, MAP_CAPTION } from './map.mjs';
-import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, DATA_SHAPES, shapeOf, scanProblems, dataFigures, staleness } from './data.mjs';
+import { DATA_REPO, DATA_PINS, DATA_MAX_BYTES, shapeOf, shapeDiffers, scanProblems, dataFigures, staleness } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, verifyHome, keysPage } from './keys.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
 import { editorSignOff } from './content.mjs';
@@ -63,7 +63,7 @@ if (dataKeys.length) {
     const j = await loadPinned(lock[k], { root, contentDir });
     const bytes = Buffer.byteLength(JSON.stringify(j));
     if (bytes > DATA_MAX_BYTES) throw new Error(`${lock[k].path}: over 10 MB`);
-    if (JSON.stringify(shapeOf(j)) !== JSON.stringify(DATA_SHAPES[k])) throw new Error(`${lock[k].path}: its shape differs from News__Data 3c2e4794`);
+    if (shapeDiffers(k, shapeOf(j))) throw new Error(`${lock[k].path}: its shape differs from News__Data 3c2e4794 (and the optional keys data.mjs allows)`);
     const scan = scanProblems(JSON.stringify(j));
     if (scan.length) throw new Error(`${lock[k].path}: carries ${scan.join(', ')}`);
     got[k] = j;

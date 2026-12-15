@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 let lastWarn = '';
 import { homeProblems } from './render.mjs';
-import { staleness } from './data.mjs';
+import { staleness, shapeOf, shapeDiffers } from './data.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let n = 0; const bad = [];
@@ -206,6 +206,12 @@ try {
   ok(allOld.per.contracts.old && allOld.per.lagos.old && allOld.per.lagos.at === '2026-12-13T07:04:00Z' && allOld.bandStale && allOld.oldestRead === '2026-12-13T07:03:37Z', 'every card stale: each has its label and the band and masthead fall back to the oldest read');
   const noneOld = staleness({ contracts: { readAt: '2026-12-15T07:03:00Z', fileAt: '2026-12-15T06:00:00Z' }, lagos: { readAt: '2026-12-15T07:04:00Z', fileAt: null } }, at);
   ok(!noneOld.per.contracts.old && !noneOld.per.lagos.old && !noneOld.bandStale, 'no card stale: no card label, no band label');
+  // The optional latest_file_refused key on base-gov-pt (cl-6.data 9c1017e; cl-6.security 07:14Z 15 Dec): allowed as an object,
+  // absent or present; with another kind, on another file, or any other new key, the shape still differs.
+  const contractsJson = JSON.parse(readFileSync(join(root, '.build', 'content', JSON.parse(readFileSync(join(root, 'content.lock.json'), 'utf8')).data_contracts.sha256 + '.json'), 'utf8'));
+  const withRefused = { ...contractsJson, latest_file_refused: { why: 'x' } };
+  ok(!shapeDiffers('data_contracts', shapeOf(contractsJson)) && !shapeDiffers('data_contracts', shapeOf(withRefused)), 'base-gov-pt: its shape passes with or without latest_file_refused');
+  ok(shapeDiffers('data_contracts', shapeOf({ ...contractsJson, latest_file_refused: 'x' })) && shapeDiffers('data_contracts', shapeOf({ ...contractsJson, other_key: {} })) && shapeDiffers('data_tourism', { ...shapeOf(contractsJson), latest_file_refused: 'object' }), 'the optional key with another kind, any other new key, or on another file still fails');
 } finally {
   for (const [f, b] of keep) writeFileSync(f, b);
   rmSync(join(root, outRel), { recursive: true, force: true });
