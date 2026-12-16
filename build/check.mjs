@@ -18,7 +18,7 @@ import { BASE_TERMS, LAGOS_PAGE, cardFileAt, staleness } from './data.mjs';
 import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems, ADMIN_INDEX, ADMIN_INDEX_PAGE, ADMIN_INDEX_LINKS, adminIndexProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
-import { bylineHtml, authorPage, whoWrites } from './render.mjs';
+import { bylineHtml, authorPage, whoWrites, NEVER_TEXT, NEVER_LINE, neverNoteProblems } from './render.mjs';
 import { editorSignOff } from './content.mjs';
 import { claimsProblems, claimsPageProblems, MARKER_RE } from './claims.mjs';
 import { EARLIER, earlierProblems } from './earlier.mjs';
@@ -722,12 +722,17 @@ for (const f of htmlFiles) {
 for (const [f, t] of text) if (f.endsWith('.html') && /<footer class="foot">/.test(t) && !t.includes(`<p class="contact">Contact: ${CONTACT_EMAIL}</p></footer>`)) fail.push(`${f}: the footer lacks "Contact: ${CONTACT_EMAIL}"`);
 if (!(text.get('about/reader/index.html') || '').includes(`<h2 class="sec" id="contact">Contact</h2>\n<p>${CONTACT_EMAIL}</p>`)) fail.push('about/reader/index.html: no Contact section with the one address');
 for (const [f, t] of text) if (f.endsWith('.html') && /answered by our agents|Messages sent there are read|remove your name|There is no email address/i.test(t)) fail.push(`${f}: carries a held or outdated contact line`);
-// Never-charged pages (cl-6.rights 90240c9 and 0e1a00a): a page flagged data-charge="never" carries "This page is free and
-// always will be." exactly once, and no meter, price, paywall, advert or sponsor: no such class, id or data attribute, no
-// label saying so, no script, no iframe. The line appears nowhere else.
+// Never-charged pages (cl-6.rights 90240c9 and 0e1a00a): a page flagged data-charge="never" carries the site's one line
+// (render.mjs NEVER_LINE) exactly once, and no meter, price, paywall, advert or sponsor: no such class, id or data attribute,
+// no label saying so, no script, no iframe. The line appears nowhere else. Every published record's never_charged_note is
+// exactly that line, and present exactly when its charge is "never" (cl-6.website, 16 Dec: one wording, one place).
+{
+  const sp = m.pins.stories, sf = sp && join(root, '.build', 'content', `${sp.sha256}.json`);
+  if (sp && sp.shape === 'articles' && existsSync(sf)) for (const q of neverNoteProblems(JSON.parse(readFileSync(sf, 'utf8')).articles)) fail.push(q);
+}
 for (const [f, t] of text) if (f.endsWith('.html')) {
-  const flagged = /data-charge="never"/.test(t), lines = t.split('<p class="charge">This page is free and always will be.</p>').length - 1;
-  if (!flagged && /This page is free and always will be/.test(t)) fail.push(`${f}: says it is free for ever without the never-charged flag`);
+  const flagged = /data-charge="never"/.test(t), lines = t.split(NEVER_LINE).length - 1;
+  if (!flagged && (t.includes(NEVER_TEXT) || t.includes(esc(NEVER_TEXT)))) fail.push(`${f}: says it is free for ever without the never-charged flag`);
   if (!flagged) continue;
   if (lines !== 1) fail.push(`${f}: a never-charged page shows its line ${lines} times, not once`);
   if (/<(script|iframe|ins)\b/i.test(t.replace(OBS_TAG, ''))) fail.push(`${f}: a never-charged page carries a script, iframe or ins element (only the pinned observability beacon tag is allowed there, security 03:07Z)`);

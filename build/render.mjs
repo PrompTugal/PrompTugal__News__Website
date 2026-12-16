@@ -609,7 +609,16 @@ const verTrail = (s) => {
 // The story page (design/pages/story-*.html): one 680 px reading column.
 // A never-charged page (cl-6.rights 90240c9 for IPMA, 0e1a00a for Predictions 2027): one flag and one line, the same for
 // every such page. The gate refuses any meter, price, paywall, advert or sponsor on it.
-export const NEVER_LINE = '<p class="charge">This page is free and always will be.</p>';
+// The wording lives here only (cl-6.website, 16 Dec): the gate and the self-tests import it, and the gate requires every
+// published record's never_charged_note to equal NEVER_TEXT exactly, and to be present exactly when charge is "never".
+export const NEVER_TEXT = 'This page is free and always will be.';
+export const NEVER_LINE = `<p class="charge">${esc(NEVER_TEXT)}</p>`;
+export const neverNoteProblems = (arts) => (arts || []).filter((a) => a && a.publish === true).flatMap((a) => {
+  const has = a.never_charged_note !== undefined && a.never_charged_note !== null;
+  if (a.charge === 'never' && a.never_charged_note !== NEVER_TEXT) return [`story ${a.id}: charge "never" needs never_charged_note to be exactly the site's line (${JSON.stringify(NEVER_TEXT)})`];
+  if (a.charge !== 'never' && has) return [`story ${a.id}: a never_charged_note without charge "never"`];
+  return [];
+});
 export function story(s, connected, more) {
   const up = '../../';
   // Linked references, and any not online, shown unlinked with its note (Editor, 12 Dec 09:28Z).

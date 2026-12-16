@@ -7,7 +7,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 let lastWarn = '';
-import { homeProblems } from './render.mjs';
+import { homeProblems, NEVER_TEXT, NEVER_LINE, neverNoteProblems } from './render.mjs';
 import { staleness, shapeOf, shapeDiffers } from './data.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -113,13 +113,20 @@ try {
   ok(/outbound link outside References: https:\/\/example\.org\//.test(gateOn(e.home.replace('<a class="btn" href="https://newsroom.sgit.ai/articles/where-journalists-start.html">', '<a class="btn" href="https://example.org/">'))), 'the gate refuses another outbound link on the home');
   ok(/a "From the editor" slot without a story that qualifies|the "From the editor" slot is not there exactly once/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<aside><h3>From the editor</h3></aside><h2 class="sec" id="wd-h">'))), 'the gate refuses a "From the editor" slot the record does not give');
   // Never-charged pages (cl-6.rights 90240c9, 0e1a00a): the flag needs its line once, and refuses any meter, price, advert or sponsor.
-  const nev = '<article class="story" data-charge="never"><p class="charge">This page is free and always will be.</p></article>';
+  const nev = `<article class="story" data-charge="never">${NEVER_LINE}</article>`;
   ok(!/never-charged|free for ever/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<h2 class="sec" id="wd-h">`))), 'a never-charged block with its line passes, the pinned beacon allowed there (cl-6.security, 03:07Z)');
   ok(/never-charged page carries a script, iframe or ins element \(only the pinned observability beacon tag is allowed there/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<script>x()</script><h2 class="sec" id="wd-h">`))), 'the gate refuses any other script on a never-charged page');
   ok(/shows its line 0 times/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<article class="story" data-charge="never"></article><h2 class="sec" id="wd-h">'))), 'the gate refuses a never-charged page without its line');
-  ok(/says it is free for ever without the never-charged flag/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', '<p class="charge">This page is free and always will be.</p><h2 class="sec" id="wd-h">'))), 'the gate refuses the line without the flag');
+  ok(/says it is free for ever without the never-charged flag/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${NEVER_LINE}<h2 class="sec" id="wd-h">`))), 'the gate refuses the line without the flag');
   ok(/meter, price, advert or sponsor element \(sponsor-box\)/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<div class="sponsor-box">x</div><h2 class="sec" id="wd-h">`))), 'the gate refuses a sponsor element on a never-charged page');
   ok(/meter, advert or sponsor label/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `${nev}<p>Advertisement</p><h2 class="sec" id="wd-h">`))), 'the gate refuses an advert label on a never-charged page');
+  // One wording, one place (cl-6.website, 16 Dec): each published record's never_charged_note is exactly the site's line.
+  ok(NEVER_LINE === '<p class="charge">This page is free and always will be.</p>', 'the never-charged line is unchanged until a new wording is recorded');
+  const rec = (o) => ({ id: 'sx', publish: true, ...o });
+  ok(neverNoteProblems([rec({ charge: 'never', never_charged_note: NEVER_TEXT }), rec({}), rec({ publish: false, never_charged_note: 'draft' })]).length === 0, 'a note equal to the line, no charge without a note, and a held draft all pass');
+  ok(/needs never_charged_note to be exactly/.test(neverNoteProblems([rec({ charge: 'never', never_charged_note: 'Free for ever.' })]).join()), 'a never-charged record whose note differs from the line is refused');
+  ok(/needs never_charged_note to be exactly/.test(neverNoteProblems([rec({ charge: 'never' })]).join()), 'a never-charged record without a note is refused');
+  ok(/a never_charged_note without charge "never"/.test(neverNoteProblems([rec({ never_charged_note: NEVER_TEXT })]).join()), 'a note without charge "never" is refused');
   // Beta (the Editor, 12 Dec): the tag and line only where a ready record says beta: true.
   ok(/a Beta tag or line with no ready beta story|a Beta tag that is not on a card or a beta story's own page/.test(gateOn(e.home.replace('<p class="meta kick">', '<p class="meta kick"><span class="beta">Beta</span>'))), 'the gate refuses a Beta tag no record asks for');
   ok(/the card for [a-z0-9-]+ carries the Beta tag against its record/.test(gateOn(e.home.replace(/(<p class="meta kick">[^<]*)<\/p>/, '$1 <span class="beta">Beta</span></p>'))), 'the gate refuses a Beta tag on the card of a story that is not beta');
