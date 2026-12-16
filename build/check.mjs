@@ -14,7 +14,7 @@ import { DATA_REPO, DATA_PINS, shapeDiffers } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
 import { OBS_READER_EN, OBS_READER_PT } from './render.mjs';
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
-import { BASE_TERMS, LAGOS_PAGE, cardFileAt, staleness } from './data.mjs';
+import { BASE_TERMS, LAGOS_PAGE, cardFileAt, staleness, eventsStaleProblems, lagosStaleAt } from './data.mjs';
 import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems, ADMIN_INDEX, ADMIN_INDEX_PAGE, ADMIN_INDEX_LINKS, adminIndexProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
@@ -509,6 +509,13 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
       const shape = Object.fromEntries(Object.keys(J[k]).sort().map((x) => [x, J[k][x] === null ? 'null' : Array.isArray(J[k][x]) ? 'array' : typeof J[k][x]]));
       if (shapeDiffers(k, shape)) fail.push(`${k}: its shape differs from News__Data 3c2e4794 (and the optional keys data.mjs allows)`);
     }
+    // events-pt's stale entries and flags (cl-6.website, 07:12Z 16 Dec): exactly their shapes, and its stale_note, free text
+    // from the data, on no page.
+    if (J.data_events) {
+      for (const q of eventsStaleProblems(J.data_events)) fail.push(`data_events: ${q}`);
+      const note = J.data_events.stale_note;
+      if (typeof note === 'string' && note.trim()) for (const [f, t] of text) if (t.includes(note) || t.includes(esc(note))) fail.push(`${f}: shows events-pt's stale_note, which the site never shows`);
+    }
     const want = dataWant;
     if (J.data_contracts) want.contracts = J.data_contracts.counts.contracts.toLocaleString('en-GB');
     if (J.data_tourism) {
@@ -520,7 +527,8 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     for (const [k, f] of [['contracts', 'data_contracts'], ['nights', 'data_tourism'], ['lagos', 'data_events']]) if (J[f] && k in want) dataReads[k] = J[f].read_at;
     dataLinks.terms = (J.data_contracts && J.data_contracts.provenance || {}).terms_page;
     dataLinks.fileAt = {};
-    for (const [k, f] of [['contracts', 'data_contracts'], ['nights', 'data_tourism']]) if (J[f] && k in want) dataLinks.fileAt[k] = cardFileAt[k](J[f]);
+    for (const [k, f] of [['contracts', 'data_contracts'], ['nights', 'data_tourism'], ['lagos', 'data_events']]) if (J[f] && k in want) dataLinks.fileAt[k] = cardFileAt[k](J[f]);
+    dataLinks.stale = { lagos: !!(J.data_events && lagosStaleAt(J.data_events)) };
     dataLinks.page = (J.data_events && J.data_events.provenance || {}).page;
     const shown = [...home.matchAll(/<b data-fig="([a-z]+)">([^<]*)<\/b>/g)];
     for (const [, k, v] of shown) if (!(k in want)) fail.push(`index.html: a data figure ${k} with no cleared, pinned source`); else if (v !== want[k]) fail.push(`index.html: data figure ${k} shows ${v}, the pinned bytes give ${want[k]}`);
@@ -581,7 +589,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   // (data.mjs staleness): each card shown is dated by its source file, else its read; the band says "Data as of" the oldest
   // read, and the masthead shows its date, only when every card shown is old and that read is over 36 hours old.
   const shownKeys = Object.keys(dataReads).filter((k) => /[1-9]/.test(dataWant[k]));
-  const fresh = staleness(Object.fromEntries(shownKeys.map((k) => [k, { readAt: dataReads[k], fileAt: (dataLinks.fileAt || {})[k] || null }])), m.build_at);
+  const fresh = staleness(Object.fromEntries(shownKeys.map((k) => [k, { readAt: dataReads[k], fileAt: (dataLinks.fileAt || {})[k] || null, stale: !!(dataLinks.stale || {})[k] }])), m.build_at);
   const reads = [fresh.oldestRead];
   const stale = fresh.bandStale;
   const mast = (/<div class="dl"><time datetime="([^"]*)">/.exec(home) || [])[1];

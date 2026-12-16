@@ -20,7 +20,10 @@ export const DATA_SHAPES = {
 // Top-level keys a file may carry or leave out, with their kind when present: base-gov-pt's latest_file_refused (cl-6.data
 // 9c1017e, passed by cl-6.security; 07:14Z 15 Dec), there only while IMPIC's newer file is refused. The site reads nothing
 // from it. Any other difference from DATA_SHAPES, or this key with another kind, still fails.
-export const DATA_OPTIONAL = { data_contracts: { latest_file_refused: 'object' } };
+// events-pt's stale and stale_note (cl-6.data fbecf2b; cl-6.website 07:12Z 16 Dec): a host that could not be read this run
+// keeps its last good events, each marked stale: true, listed in stale [{host, events, read_at}] with one stale_note. The
+// site never shows stale_note; eventsStaleProblems checks the rest.
+export const DATA_OPTIONAL = { data_contracts: { latest_file_refused: 'object' }, data_events: { stale: 'array', stale_note: 'string' } };
 export const shapeDiffers = (k, shape) => {
   const opt = DATA_OPTIONAL[k] || {};
   const rest = Object.fromEntries(Object.entries(shape).filter(([x, t]) => !(Object.hasOwn(opt, x) && opt[x] === t)));
@@ -37,6 +40,36 @@ export const scanProblems = (text) => {
   return out;
 };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$/;
+// events-pt's stale entries and per-event flags, in exactly these shapes (the build fails and the gate refuses otherwise):
+// stale is a list of {host, events, read_at} with a plain host, a whole count and an ISO time; each event under
+// places.<town>[] may carry stale only as a boolean; stale_note, if present, is a string.
+const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+export function eventsStaleProblems(events) {
+  const p = [];
+  if (!events || typeof events !== 'object') return p;
+  if (events.stale !== undefined) {
+    if (!Array.isArray(events.stale)) p.push('stale is not a list');
+    else for (const [i, s] of events.stale.entries()) {
+      if (!s || typeof s !== 'object' || Array.isArray(s) || Object.keys(s).sort().join() !== 'events,host,read_at') { p.push(`stale[${i}] is not exactly {host, events, read_at}`); continue; }
+      if (typeof s.host !== 'string' || !HOST.test(s.host)) p.push(`stale[${i}].host is not a plain host name`);
+      if (!int(s.events)) p.push(`stale[${i}].events is not a whole number`);
+      if (typeof s.read_at !== 'string' || !ISO.test(s.read_at)) p.push(`stale[${i}].read_at is not an ISO UTC time`);
+    }
+  }
+  if (events.stale_note !== undefined && typeof events.stale_note !== 'string') p.push('stale_note is not a string');
+  for (const [town, list] of Object.entries(events.places && typeof events.places === 'object' ? events.places : {})) {
+    if (!Array.isArray(list)) continue;
+    for (const [i, ev] of list.entries()) if (ev && typeof ev === 'object' && Object.hasOwn(ev, 'stale') && typeof ev.stale !== 'boolean') p.push(`places.${town}[${i}].stale is not a boolean`);
+  }
+  return p;
+}
+// If the Lagos council's host is listed as stale, the Lagos card's figure is from that older read: the card is dated by it
+// and always says "Data as of" it, whatever its age, so a stale count never shows as current (cl-6.website, 07:12Z 16 Dec).
+export const LAGOS_HOST = 'cm-lagos.pt';
+export const lagosStaleAt = (events) => {
+  const s = (Array.isArray(events && events.stale) ? events.stale : []).find((x) => x && typeof x.host === 'string' && x.host.replace(/^www\./, '') === LAGOS_HOST);
+  return s && typeof s.read_at === 'string' && ISO.test(s.read_at) ? s.read_at : null;
+};
 const int = (v) => Number.isInteger(v) && v >= 0;
 // The licence chips' links (Dinis's strategy, 11 Dec: a licence link on every value, never relicensed; designer
 // fcccfbd): Portal BASE's own dataset page on dados.gov.pt, which states its licence, and the Lagos council agenda
@@ -61,16 +94,17 @@ export function nightsFileAt(tourism) {
   return ms.length ? new Date(Math.max(...ms)).toISOString().slice(0, 19) + 'Z' : null;
 }
 // Each card's source-file date, from the pinned bytes; null where the source gives none.
-export const cardFileAt = { contracts: (j) => contractsFileAt(j), nights: (j) => nightsFileAt(j) };
+export const cardFileAt = { contracts: (j) => contractsFileAt(j), nights: (j) => nightsFileAt(j), lagos: (j) => lagosStaleAt(j) };
 export const FILE_OLD_MS = 36 * 3600e3;
 // Which cards are old, and whether the band and the masthead fall back (cl-6.website, 07:11Z 15 Dec). Each card shown is
 // dated by its source file where the source gives one, else by its read; over 36 hours before the build it carries its own
 // "Data as of" that date. A card with its own label already tells the reader how old its figure is, so it does not pull the
 // band and the masthead back: they fall back to the oldest read (the rule of Security 07b2767) only when every card shown is
-// old and that read is itself over 36 hours old. cards: { key: { readAt, fileAt|null } } for the cards shown.
+// old and that read is itself over 36 hours old. cards: { key: { readAt, fileAt|null, stale? } } for the cards shown; a card
+// whose source marks its figure stale (stale: true) is old whatever its age.
 export function staleness(cards, buildAt) {
   const per = {};
-  for (const [k, c] of Object.entries(cards)) { const at = c.fileAt || c.readAt; per[k] = { at, old: Date.parse(buildAt) - Date.parse(at) > FILE_OLD_MS }; }
+  for (const [k, c] of Object.entries(cards)) { const at = c.fileAt || c.readAt; per[k] = { at, old: c.stale === true || Date.parse(buildAt) - Date.parse(at) > FILE_OLD_MS }; }
   const keys = Object.keys(per), oldestRead = keys.map((k) => cards[k].readAt).sort()[0] || null;
   const bandStale = keys.length > 0 && keys.every((k) => per[k].old) && Date.parse(buildAt) - Date.parse(oldestRead) > FILE_OLD_MS;
   return { per, oldestRead, bandStale };
@@ -89,12 +123,14 @@ export function dataFigures({ contracts, tourism, events }) {
   const baseTerms = (contracts.provenance || {}).terms_page, lagosPage = (events.provenance || {}).page;
   if (!BASE_TERMS.test(baseTerms || '') || contracts.dataset.licence !== 'other-pd') fail('base-gov-pt terms_page or licence');
   if (!LAGOS_PAGE.test(lagosPage || '')) fail('events-pt provenance page');
+  const sp = eventsStaleProblems(events);
+  if (sp.length) fail(`events-pt ${sp.join('; ')}`);
   const fileAt = contractsFileAt(contracts), nightsAt = nightsFileAt(tourism);
   if (!fileAt) fail('base-gov-pt dataset files resource_modified');
   if (!nightsAt) fail('eurostat-tourism tour_occ_nin2 updated');
   return {
     contracts: { n: c.contracts, places: c.places, days: c.window_days, readAt: contracts.read_at, fileAt, terms: baseTerms },
     nights: { year: last.time, n: last.nights, prevYear: prev.time, prevN: prev.nights, dataset: 'tour_occ_nin2', readAt: tourism.read_at, fileAt: nightsAt },
-    lagos: { n: lagos, readAt: events.read_at, page: lagosPage },
+    lagos: { n: lagos, readAt: events.read_at, page: lagosPage, fileAt: lagosStaleAt(events), stale: !!lagosStaleAt(events) },
   };
 }

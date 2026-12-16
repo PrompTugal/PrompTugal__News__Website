@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 let lastWarn = '';
 import { homeProblems, NEVER_TEXT, NEVER_LINE, neverNoteProblems } from './render.mjs';
-import { staleness, shapeOf, shapeDiffers } from './data.mjs';
+import { staleness, shapeOf, shapeDiffers, eventsStaleProblems, lagosStaleAt, dataFigures } from './data.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let n = 0; const bad = [];
@@ -219,6 +219,29 @@ try {
   const withRefused = { ...contractsJson, latest_file_refused: { why: 'x' } };
   ok(!shapeDiffers('data_contracts', shapeOf(contractsJson)) && !shapeDiffers('data_contracts', shapeOf(withRefused)), 'base-gov-pt: its shape passes with or without latest_file_refused');
   ok(shapeDiffers('data_contracts', shapeOf({ ...contractsJson, latest_file_refused: 'x' })) && shapeDiffers('data_contracts', shapeOf({ ...contractsJson, other_key: {} })) && shapeDiffers('data_tourism', { ...shapeOf(contractsJson), latest_file_refused: 'object' }), 'the optional key with another kind, any other new key, or on another file still fails');
+  // events-pt's stale and stale_note (cl-6.data fbecf2b; cl-6.website 07:12Z 16 Dec): accepted in exactly their shapes, a stale
+  // Lagos count always labelled "Data as of" its own read, and stale_note on no page.
+  const lockJ = JSON.parse(readFileSync(join(root, 'content.lock.json'), 'utf8'));
+  const kept = (k) => JSON.parse(readFileSync(join(root, '.build', 'content', lockJ[k].sha256 + '.json'), 'utf8'));
+  const eventsJson = kept('data_events');
+  const { stale: _s, stale_note: _n, ...eventsBare } = eventsJson;
+  ok(!shapeDiffers('data_events', shapeOf(eventsJson)) && !shapeDiffers('data_events', shapeOf(eventsBare)), 'events-pt: its shape passes with or without stale and stale_note');
+  ok(shapeDiffers('data_events', shapeOf({ ...eventsBare, stale: {} })) && shapeDiffers('data_events', shapeOf({ ...eventsBare, stale_note: 1 })) && shapeDiffers('data_contracts', { ...shapeOf(contractsJson), stale: 'array' }), 'stale with another kind, or on another file, still fails');
+  ok(eventsStaleProblems(eventsJson).length === 0, `the pinned events-pt's stale entries pass (${eventsStaleProblems(eventsJson).join('; ') || 'no problems'})`);
+  const st = (s) => eventsStaleProblems({ ...eventsBare, stale: [s] }).join();
+  ok(/not exactly \{host, events, read_at\}/.test(st({ host: 'cm-tavira.pt', events: 1, read_at: '2026-12-15T18:04:38Z', why: 'x' })), 'a stale entry with another field is refused');
+  ok(/host is not a plain host name/.test(st({ host: 'https://cm-tavira.pt/', events: 1, read_at: '2026-12-15T18:04:38Z' })), 'a stale host that is not a plain host name is refused');
+  ok(/events is not a whole number/.test(st({ host: 'cm-tavira.pt', events: '47', read_at: '2026-12-15T18:04:38Z' })), 'a stale count that is not a whole number is refused');
+  ok(/read_at is not an ISO UTC time/.test(st({ host: 'cm-tavira.pt', events: 1, read_at: 'yesterday' })), 'a stale read_at that is not an ISO time is refused');
+  ok(/places\.tavira\[0\]\.stale is not a boolean/.test(eventsStaleProblems({ ...eventsBare, places: { tavira: [{ stale: 'yes' }] } }).join()), 'a per-event stale that is not a boolean is refused');
+  ok(/stale is not a list/.test(eventsStaleProblems({ ...eventsBare, stale: 'x' }).join()) && /stale_note is not a string/.test(eventsStaleProblems({ ...eventsBare, stale_note: 3 }).join()), 'stale not a list, or stale_note not a string, is refused');
+  ok(lagosStaleAt(eventsJson) === null && lagosStaleAt({ stale: [{ host: 'www.cm-lagos.pt', events: 61, read_at: '2026-12-15T07:04:00Z' }] }) === '2026-12-15T07:04:00Z' && lagosStaleAt({ stale: [{ host: 'cm-lagos.pt', events: 61, read_at: '2026-12-15T07:04:00Z' }] }) === '2026-12-15T07:04:00Z', 'Lagos counts as stale only when its own host is listed (with or without www.)');
+  const fig = dataFigures({ contracts: contractsJson, tourism: kept('data_tourism'), events: { ...eventsJson, stale: [...(eventsJson.stale || []), { host: 'www.cm-lagos.pt', events: 61, read_at: '2026-12-15T07:04:55Z' }] } });
+  ok(fig.lagos.stale === true && fig.lagos.fileAt === '2026-12-15T07:04:55Z', 'a stale Lagos host dates the Lagos card by its stale read');
+  const forced = staleness({ lagos: { readAt: '2026-12-16T07:04:55Z', fileAt: '2026-12-16T06:00:00Z', stale: true } }, '2026-12-16T07:10:00Z');
+  ok(forced.per.lagos.old && forced.per.lagos.at === '2026-12-16T06:00:00Z' && !forced.bandStale, 'a stale card is labelled "Data as of" whatever its age, without pulling the band back');
+  ok(!staleness({ lagos: { readAt: '2026-12-16T07:04:55Z', fileAt: null } }, '2026-12-16T07:10:00Z').per.lagos.old, 'a current Lagos read with nothing stale carries no label');
+  if (typeof eventsJson.stale_note === 'string') ok(/shows events-pt's stale_note, which the site never shows/.test(gateOn(e.home.replace('<h2 class="sec" id="wd-h">', `<p>${eventsJson.stale_note}</p><h2 class="sec" id="wd-h">`))), 'the gate refuses events-pt\'s stale_note on a page');
 } finally {
   for (const [f, b] of keep) writeFileSync(f, b);
   rmSync(join(root, outRel), { recursive: true, force: true });

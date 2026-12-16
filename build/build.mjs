@@ -260,7 +260,7 @@ const buildAt = args.today ? `${today}T12:00:00Z` : new Date().toISOString();
 const cardReads = data ? [data.contracts.n > 0 && data.contracts.readAt, data.nights.n > 0 && data.nights.readAt, data.lagos.n > 0 && data.lagos.readAt].filter(Boolean).sort() : [];
 const dataAsOf = cardReads[0] || null;
 // Each card's own "Data as of", and the band and masthead only when every card shown is old (data.mjs staleness).
-const fresh = staleness(data ? Object.fromEntries(['contracts', 'nights', 'lagos'].filter((k) => data[k].n > 0).map((k) => [k, { readAt: data[k].readAt, fileAt: data[k].fileAt || null }])) : {}, buildAt);
+const fresh = staleness(data ? Object.fromEntries(['contracts', 'nights', 'lagos'].filter((k) => data[k].n > 0).map((k) => [k, { readAt: data[k].readAt, fileAt: data[k].fileAt || null, stale: data[k].stale === true }])) : {}, buildAt);
 if (data) for (const k of ['contracts', 'nights', 'lagos']) data[k].cardAsOf = fresh.per[k] && fresh.per[k].old ? fresh.per[k].at : null;
 const dataStale = fresh.bandStale;
 if (dataStale) console.warn(`warning: the data cards are more than 36 hours old (oldest read ${dataAsOf}, build ${buildAt}); the home says "Data as of" and its masthead shows the data's date`);
