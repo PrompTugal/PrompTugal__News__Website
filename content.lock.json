@@ -2,11 +2,11 @@
   "about": "The content this site is built from: each repository pinned to a full commit; sha256 is the file as cl-6.security passed it. Moving a pin is a commit here.",
   "stories": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
-    "commit": "e73f8fe0ed47a30b5ccc76a6949a0170567549fa",
+    "commit": "8d2885ac5bc7ec5be02914d3080cd99c09d4b6c0",
     "path": "site/factory/dinis-cruz/account-f/lets/articles.json",
     "shape": "articles",
-    "sha256": "fd4daff094820945baf051df156b8e3f7d87621d6975d09d8260fb91c2630d07",
-    "passed": "cl-6.security 443f11e (s53 text) and in its review of the commit that sets this pin (Editor e73f8fe, on 5e0096d: s53 released, publish true, level 2; s35 claims and evidence carried inert until the renderer lands; s50 to s52 publish false)"
+    "sha256": "fa0e4826158627782c3a52cb3ccb48e01e1c0938e4f4b502064eb6db7fccc6a4",
+    "passed": "cl-6.security 43db886 (Editor 8d2885a, on e123b49: the s32 update with IMPIC's 16 Dec file, figures passed under 2e45427; 6e73609's charge never on 32 stories undone exactly), and in its review of the commit that sets this pin"
   },
   "towns": {
     "repo": "PrompTugal/PrompTugal__Agent__Editor",
