@@ -264,6 +264,12 @@
       "commit": "e6d4594438dae6ee5597d00beabdb02522676e75",
       "path": "site/factory/dinis-cruz/account-f/data/views/2026-12-15.json",
       "sha256": "ccfdfc30fe29f3fba46d570a608be46105dfa657c2f34e3735c5c157eeb53810"
+    },
+    {
+      "repo": "PrompTugal/PrompTugal__Agent__Observability",
+      "commit": "8aa35449111d8176a60b252bd862fa4a8d8f77ab",
+      "path": "site/factory/dinis-cruz/account-f/data/views/2026-12-16.json",
+      "sha256": "8cd0d0eea08811fc639fc57c61e777f1c9c07b6a5212fb2be25819c6fe590ec1"
     }
   ],
   "views_key": {
