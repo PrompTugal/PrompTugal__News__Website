@@ -13,7 +13,7 @@ export const DATA_MAX_BYTES = 10 * 1024 * 1024;
 // Top-level keys and their kinds, as at News__Data 3c2e4794 (part c): a file whose shape differs fails the gate.
 export const shapeOf = (j) => Object.fromEntries(Object.keys(j).sort().map((k) => [k, j[k] === null ? 'null' : Array.isArray(j[k]) ? 'array' : typeof j[k]]));
 export const DATA_SHAPES = {
-  data_contracts: { about: 'string', counts: 'object', dados_robots: 'object', dataset: 'object', note: 'string', places: 'object', provenance: 'object', read_at: 'string', shape: 'string', source: 'string', title: 'string' },
+  data_contracts: { about: 'string', counts: 'object', dados_robots: 'object', dataset: 'object', places: 'object', provenance: 'object', read_at: 'string', shape: 'string', source: 'string', title: 'string' },
   data_tourism: { about: 'string', country: 'string', counts: 'object', coverage: 'array', datasets: 'array', gaps: 'array', places: 'array', provenance: 'object', read_at: 'string', rows: 'array', source: 'string', title: 'string' },
   data_events: { about: 'string', counts: 'object', gaps: 'array', history: 'object', history_from: 'string', history_rolling_starts: 'object', places: 'object', provenance: 'object', read_at: 'string', source: 'string', title: 'string' },
 };
@@ -23,7 +23,7 @@ export const DATA_SHAPES = {
 // events-pt's stale and stale_note (cl-6.data fbecf2b; cl-6.website 07:12Z 16 Dec): a host that could not be read this run
 // keeps its last good events, each marked stale: true, listed in stale [{host, events, read_at}] with one stale_note. The
 // site never shows stale_note; eventsStaleProblems checks the rest.
-export const DATA_OPTIONAL = { data_contracts: { latest_file_refused: 'object' }, data_events: { stale: 'array', stale_note: 'string' } };
+export const DATA_OPTIONAL = { data_contracts: { latest_file_refused: 'object', note: 'string' }, data_events: { stale: 'array', stale_note: 'string' } };
 export const shapeDiffers = (k, shape) => {
   const opt = DATA_OPTIONAL[k] || {};
   const rest = Object.fromEntries(Object.entries(shape).filter(([x, t]) => !(Object.hasOwn(opt, x) && opt[x] === t)));
