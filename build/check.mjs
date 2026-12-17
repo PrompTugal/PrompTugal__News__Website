@@ -14,7 +14,7 @@ import { DATA_REPO, DATA_PINS, shapeDiffers } from './data.mjs';
 import { KEYS_LIST, readEntry, checkList, keyList, lockHistoryProblems } from './keys.mjs';
 import { OBS_READER_EN, OBS_READER_PT } from './render.mjs';
 import { esc, homeProblems, EXPLORE, EXPLORE_DATA, EXPLORE_HELD, chipFor, chipHtml, feedMeta, HOME_OUTBOUND, CONTACT_EMAIL, FEEDS, V3, STRATEGY_URL, JOURNALISTS_URL } from './render.mjs';
-import { BASE_TERMS, LAGOS_PAGE, cardFileAt, staleness, eventsStaleProblems, lagosStaleAt } from './data.mjs';
+import { BASE_TERMS, LAGOS_PAGE, cardFileAt, staleness, eventsStaleProblems, lagosStaleAt, CARD_ALWAYS } from './data.mjs';
 import { ADMIN, adminProblems, DESIGN_PROMPT, promptProblems, ADMIN_INDEX, ADMIN_INDEX_PAGE, ADMIN_INDEX_LINKS, adminIndexProblems } from './admin.mjs';
 import { VIEWS, viewsProblems } from './views.mjs';
 import { authorProblems, authorPieces } from './authors.mjs';
@@ -589,7 +589,7 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
   // (data.mjs staleness): each card shown is dated by its source file, else its read; the band says "Data as of" the oldest
   // read, and the masthead shows its date, only when every card shown is old and that read is over 36 hours old.
   const shownKeys = Object.keys(dataReads).filter((k) => /[1-9]/.test(dataWant[k]));
-  const fresh = staleness(Object.fromEntries(shownKeys.map((k) => [k, { readAt: dataReads[k], fileAt: (dataLinks.fileAt || {})[k] || null, stale: !!(dataLinks.stale || {})[k] }])), m.build_at);
+  const fresh = staleness(Object.fromEntries(shownKeys.map((k) => [k, { readAt: dataReads[k], fileAt: (dataLinks.fileAt || {})[k] || null, stale: !!(dataLinks.stale || {})[k], always: CARD_ALWAYS.has(k) }])), m.build_at);
   const reads = [fresh.oldestRead];
   const stale = fresh.bandStale;
   const mast = (/<div class="dl"><time datetime="([^"]*)">/.exec(home) || [])[1];
@@ -607,9 +607,10 @@ const LEGACY_TITLE = '<title>From the Web Summit edition | PrompTugal.news</titl
     for (const c of cards) {
       const k = (/<b data-fig="([a-z]+)">/.exec(c) || [])[1];
       const at = k && fresh.per[k] && fresh.per[k].at;
-      const old = !!at && fresh.per[k].old;
+      // The contracts card always carries its file date (CARD_ALWAYS, cl-6.website 07:39Z 17 Dec); any other card only when old.
+      const old = !!at && fresh.per[k].label;
       const labels = c.match(/<p class="casof">/g) || [];
-      if (old && (labels.length !== 1 || !c.includes(`<p class="casof"><b>Data as of</b> <time datetime="${at}">`))) fail.push(`index.html: the ${k} card's data is over 36 hours old (${at}) but the card does not say "Data as of" it`);
+      if (old && (labels.length !== 1 || !c.includes(`<p class="casof"><b>Data as of</b> <time datetime="${at}">`))) fail.push(`index.html: the ${k} card's data is ${CARD_ALWAYS.has(k) ? 'always dated' : 'over 36 hours old'} (${at}) but the card does not say "Data as of" it once`);
       if (!old && labels.length) fail.push(`index.html: a "Data as of" label on the ${k || 'weather'} card, whose data is current`);
     }
   }

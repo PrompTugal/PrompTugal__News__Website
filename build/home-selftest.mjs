@@ -194,26 +194,26 @@ try {
   ok(/^gate: OK/.test(c.gate), `12 Dec build passes the gate: ${c.gate.slice(0, 400)}`);
   ok(c.m.data_stale === false && !/<p class="asof">/.test(c.home) && !/warning:/.test(c.warn), 'current data: no label, no warning');
   ok(/<div class="dl"><time datetime="2026-12-12">Saturday 12 December 2026<\/time>/.test(c.home), 'current data: the masthead shows the build date');
-  // Each card's own label (cl-6.website, 18:15Z 13 Dec and 07:11Z 15 Dec), from the pinned bytes: a card whose source file is
-  // over 36 hours older than the build says "Data as of" that file's date, and any other card says nothing. The events card
-  // has no file date. Which cards are old follows the pins, so the expectation is worked out from them, not written in.
+  // Each card's own label (cl-6.website, 18:15Z 13 Dec, 07:11Z 15 Dec and 07:39Z 17 Dec), from the pinned bytes: the contracts
+  // card always says "Data as of" its IMPIC file's date; the Eurostat card says it only when its file is over 36 hours older
+  // than the build; the events card, with no file date, says nothing. Which cards are old follows the pins, so the
+  // expectation is worked out from them, not written in.
   const pinsJ = JSON.parse(readFileSync(join(root, 'content.lock.json'), 'utf8'));
   const pinned = (k) => JSON.parse(readFileSync(join(root, '.build', 'content', pinsJ[k].sha256 + '.json'), 'utf8'));
   const cBuild = '2026-12-12T12:00:00Z';
   const card = (k) => (new RegExp(`<li class="dbox"><span class="icw">(?:(?!<li )[\\s\\S])*?<b data-fig="${k}">[\\s\\S]*?</li>`).exec(c.home) || [''])[0];
   const fileOf = { contracts: contractsFileAt(pinned('data_contracts')), nights: nightsFileAt(pinned('data_tourism')) };
-  const oldCards = Object.entries(fileOf).filter(([, at]) => at && Date.parse(cBuild) - Date.parse(at) > 36 * 3600e3).map(([k]) => k);
-  const labelOk = (k) => { const cc = card(k), at = fileOf[k]; return oldCards.includes(k) ? cc.includes(`<p class="casof"><b>Data as of</b> <time datetime="${at}">`) : !/casof/.test(cc); };
-  ok(card('contracts') && card('nights') && card('lagos') && labelOk('contracts') && labelOk('nights') && !/casof/.test(card('lagos')), `source files: an old file's card says "Data as of" its date (old here: ${oldCards.join(', ') || 'none'}), a current one says nothing, and the events card, with no file date, says nothing`);
-  if (oldCards.length) {
-    const k = oldCards[0], cc = card(k);
-    ok(new RegExp(`the ${k} card's data is over 36 hours old`).test(gateOn(c.home.replace(cc, cc.replace(/<p class="casof">[\s\S]*?<\/p>/, '')))), `the gate refuses an old ${k} file shown without its label`);
-  }
-  const current = Object.keys(fileOf).find((k) => !oldCards.includes(k));
-  if (current) {
-    const cc = card(current);
-    ok(new RegExp(`a "Data as of" label on the ${current} card, whose data is current`).test(gateOn(c.home.replace(cc, cc.replace(/(<p class="src">[\s\S]*?<\/p>)/, `$1<p class="casof"><b>Data as of</b> <time datetime="${fileOf[current]}">x</time></p>`)))), `the gate refuses a "Data as of" label on the ${current} card, whose file is current`);
-  }
+  const labelled = Object.entries(fileOf).filter(([k, at]) => at && (k === 'contracts' || Date.parse(cBuild) - Date.parse(at) > 36 * 3600e3)).map(([k]) => k);
+  const labelOk = (k) => { const cc = card(k), at = fileOf[k]; return labelled.includes(k) ? (cc.match(/<p class="casof">/g) || []).length === 1 && cc.includes(`<p class="casof"><b>Data as of</b> <time datetime="${at}">`) : !/casof/.test(cc); };
+  ok(card('contracts') && card('nights') && card('lagos') && labelled.includes('contracts') && labelOk('contracts') && labelOk('nights') && !/casof/.test(card('lagos')), `source files: the contracts card always says "Data as of" its file's date, Eurostat only when old (labelled here: ${labelled.join(', ')}), and the events card says nothing`);
+  ok(/the contracts card's data is always dated .* but the card does not say "Data as of" it once/.test(gateOn(c.home.replace(card('contracts'), card('contracts').replace(/<p class="casof">[\s\S]*?<\/p>/, '')))), 'the gate refuses the contracts card without its file date, whatever its age');
+  ok(/the contracts card's data is always dated .* but the card does not say "Data as of" it once/.test(gateOn(c.home.replace(card('contracts'), card('contracts').replace(/(<p class="casof">[\s\S]*?<\/p>)/, '$1$1')))), 'the gate refuses the contracts card with its label twice');
+  if (labelled.includes('nights')) ok(/the nights card's data is over 36 hours old/.test(gateOn(c.home.replace(card('nights'), card('nights').replace(/<p class="casof">[\s\S]*?<\/p>/, '')))), 'the gate refuses an old Eurostat file shown without its label');
+  else ok(/a "Data as of" label on the nights card, whose data is current/.test(gateOn(c.home.replace(card('nights'), card('nights').replace(/(<p class="src">[\s\S]*?<\/p>)/, `$1<p class="casof"><b>Data as of</b> <time datetime="${fileOf.nights}">x</time></p>`)))), 'the gate refuses a label on the Eurostat card while its file is current');
+  const always = staleness({ contracts: { readAt: '2026-12-17T07:04:27Z', fileAt: '2026-12-16T23:25:18Z', always: true }, lagos: { readAt: '2026-12-17T07:05:07Z', fileAt: null } }, '2026-12-17T08:00:00Z');
+  ok(always.per.contracts.label && !always.per.contracts.old && always.per.contracts.at === '2026-12-16T23:25:18Z' && !always.per.lagos.label && !always.bandStale, 'a current contracts file is still labelled with its date, without counting as old for the band');
+  const allOldAlways = staleness({ contracts: { readAt: '2026-12-17T07:04:27Z', fileAt: '2026-12-16T23:25:18Z', always: true }, nights: { readAt: '2026-12-13T07:00:00Z', fileAt: '2026-10-20T21:00:00Z' } }, '2026-12-17T08:00:00Z');
+  ok(!allOldAlways.bandStale, 'an always-labelled card does not count as old, so it cannot pull the band and masthead back');
   const onLagos = c.home.replace(/(<b data-fig="lagos">[\s\S]*?<p class="src">[\s\S]*?<\/p>)/, '$1<p class="casof"><b>Data as of</b> <time datetime="2026-12-06T10:06:33Z">6 Dec 10:06 UTC</time></p>');
   ok(/a "Data as of" label on the lagos card, whose data is current/.test(gateOn(onLagos)), 'the gate refuses the card label on the events card while its read is current');
   // The band and masthead rule (cl-6.website, 07:11Z 15 Dec), on the shared function: one stale card with its own label does

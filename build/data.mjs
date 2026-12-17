@@ -101,10 +101,14 @@ export const FILE_OLD_MS = 36 * 3600e3;
 // "Data as of" that date. A card with its own label already tells the reader how old its figure is, so it does not pull the
 // band and the masthead back: they fall back to the oldest read (the rule of Security 07b2767) only when every card shown is
 // old and that read is itself over 36 hours old. cards: { key: { readAt, fileAt|null, stale? } } for the cards shown; a card
-// whose source marks its figure stale (stale: true) is old whatever its age.
+// whose source marks its figure stale (stale: true) is old whatever its age. per[k].label says whether the card shows
+// "Data as of": when it is old, or always for a card in CARD_ALWAYS. Only old (never label alone) counts for the band.
+// The contracts card always carries its IMPIC file's date (cl-6.website, 07:39Z 17 Dec, on the Editor's point): its figure
+// is a total over a window, so without a date it would look current every day.
+export const CARD_ALWAYS = new Set(['contracts']);
 export function staleness(cards, buildAt) {
   const per = {};
-  for (const [k, c] of Object.entries(cards)) { const at = c.fileAt || c.readAt; per[k] = { at, old: c.stale === true || Date.parse(buildAt) - Date.parse(at) > FILE_OLD_MS }; }
+  for (const [k, c] of Object.entries(cards)) { const at = c.fileAt || c.readAt; const old = c.stale === true || Date.parse(buildAt) - Date.parse(at) > FILE_OLD_MS; per[k] = { at, old, label: old || (c.always === true && !!c.fileAt) }; }
   const keys = Object.keys(per), oldestRead = keys.map((k) => cards[k].readAt).sort()[0] || null;
   const bandStale = keys.length > 0 && keys.every((k) => per[k].old) && Date.parse(buildAt) - Date.parse(oldestRead) > FILE_OLD_MS;
   return { per, oldestRead, bandStale };
