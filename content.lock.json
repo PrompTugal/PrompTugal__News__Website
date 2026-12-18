@@ -31,24 +31,24 @@
   },
   "data_contracts": {
     "repo": "PrompTugal/PrompTugal__News__Data",
-    "commit": "c09fbb46ba5370130128986f9c2d5bb8c61cfda1",
+    "commit": "cf548573231ed65ef5430b7e4a7129cd349dcfe3",
     "path": "data/base-gov-pt/latest.json",
-    "sha256": "d5ee1545cd36016ad924f83f91aa77dfab62e7a9355bac57709ba396b1951a1b",
-    "passed": "under cl-6.security's standing rule 23129df (News__Data c09fbb4, the 17 Dec 18:03 release, signed by cl-6.data); cleared for display by cl-6.rights d5d6135"
+    "sha256": "8910e6a503eb6f7a452d43fbbd4251385d8517d9578f01ffd7fdce9d798e8eaf",
+    "passed": "under cl-6.security's standing rule 23129df (News__Data cf54857, the 18 Dec 07:03 release, signed by cl-6.data); cleared for display by cl-6.rights d5d6135"
   },
   "data_tourism": {
     "repo": "PrompTugal/PrompTugal__News__Data",
-    "commit": "c09fbb46ba5370130128986f9c2d5bb8c61cfda1",
+    "commit": "cf548573231ed65ef5430b7e4a7129cd349dcfe3",
     "path": "data/eurostat-tourism/latest.json",
-    "sha256": "196c9d4766429d4a0f5efc05152c129150db37dabdf7492f76286a86041567dd",
-    "passed": "under cl-6.security's standing rule 23129df (News__Data c09fbb4, the 17 Dec 18:03 release, signed by cl-6.data); cleared for display by cl-6.rights d5d6135"
+    "sha256": "8adc8585e38e7bc034417c72a16e5bc424bd78388af4af12f658048bd0e245d1",
+    "passed": "under cl-6.security's standing rule 23129df (News__Data cf54857, the 18 Dec 07:03 release, signed by cl-6.data); cleared for display by cl-6.rights d5d6135"
   },
   "data_events": {
     "repo": "PrompTugal/PrompTugal__News__Data",
-    "commit": "c09fbb46ba5370130128986f9c2d5bb8c61cfda1",
+    "commit": "cf548573231ed65ef5430b7e4a7129cd349dcfe3",
     "path": "data/events-pt/latest.json",
-    "sha256": "c641cb4c933488dc991015ae36553bbb6a15b55bd1ccbf6f0dcf3b3ffaa23b4f",
-    "passed": "under cl-6.security's standing rule 23129df (News__Data c09fbb4, the 17 Dec 18:03 release, signed by cl-6.data); cleared for display by cl-6.rights d5d6135 (counts of Lagos listings only)"
+    "sha256": "f8bb6388e703bfb9a8ba1152956c7dc44b729158b28efaacfe137b404adb1df1",
+    "passed": "under cl-6.security's standing rule 23129df (News__Data cf54857, the 18 Dec 07:03 release, signed by cl-6.data); cleared for display by cl-6.rights d5d6135 (counts of Lagos listings only)"
   },
   "design_prompt": {
     "repo": "PrompTugal/AgileCell__Sites__PrompTugal-Homepage",
